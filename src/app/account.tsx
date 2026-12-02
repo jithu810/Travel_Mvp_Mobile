@@ -17,6 +17,7 @@ import { loadPublishedProfileJourneys } from '@/lib/profile/queries';
 import { loadOwnProfile } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { signOutAccount } from '@/lib/auth/queries';
+import { clearChatOutbox } from '@/lib/chat/outbox-store';
 import { creationRecovery } from '@/lib/create/recovery-store';
 import { tripPersistence } from '@/lib/journey/trip-recovery-store';
 import { loadSavedJourneys } from '@/lib/social/saved-queries';
@@ -97,7 +98,7 @@ export default function AccountScreen() {
     signOutLock.current = true;
     setBusy(true); setError(null); intent.cancel();
     // Unsaved Create work and unfinished-trip copies on this device belong to the signed-out account only.
-    try { await signOutAccount(); if (userId) { void creationRecovery.clearUser(userId); void tripPersistence.clearUser(userId); } setSettings(false); } catch { setError('Couldn’t sign out. Please retry.'); } finally { signOutLock.current = false; setBusy(false); }
+    try { await signOutAccount(); if (userId) { void creationRecovery.clearUser(userId); void tripPersistence.clearUser(userId); void clearChatOutbox(userId); } setSettings(false); } catch { setError('Couldn’t sign out. Please retry.'); } finally { signOutLock.current = false; setBusy(false); }
   }
   const profile = published.data?.profile;
   const name = profile?.displayName || (typeof metadata?.display_name === 'string' && metadata.display_name.trim() ? metadata.display_name.trim() : 'Traveler');

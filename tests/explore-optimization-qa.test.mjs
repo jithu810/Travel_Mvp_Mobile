@@ -40,6 +40,8 @@ function harness(source, { legacyInvalidation = false } = {}) {
       return cache;
     } },
     '../media/image-variants': { storedThumbnailsEnabled: () => false, thumbnailStoragePath: () => null },
+    // Detail cache is separate from the signing caches counted here; queries.ts only clears it.
+    './journey-detail-cache': { journeyDetailCache: { clear() {} } },
   });
   if (legacyInvalidation) {
     const invalidateCollection = api.invalidatePublicJourneys;

@@ -49,6 +49,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if(name==='@/hooks/session-context' && !(name in dependencies))return {useSessionState:()=>({session:null,loading:false})};
     if(name==='@/hooks/use-load' && !(name in dependencies))return {useLoad:()=>({data:null,refresh:()=>{}})};
     if(name==='@/lib/profile/edit-queries')return {loadOwnProfile:()=>Promise.resolve(null)};
+    if(name==='@/hooks/use-chat' && !(name in dependencies))return {useChatSummary:()=>null};
     if(name==='@/lib/discovery/model' && !(name in dependencies))return {safePhoto:()=>null,hideViewerJourneys:rows=>rows.map(r=>r.journey),discoveryJourneys:rows=>rows.map(r=>r.journey)};
     if(name==='@/hooks/use-discovery-viewer' && !(name in dependencies))return {useDiscoveryViewer:()=>({pending:false,id:null})};
     if(name==='expo-router')return {Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),...dependencies[name]};
@@ -63,8 +64,8 @@ function nodes(tree) {
   return [tree, ...[tree.props?.children].flat(Infinity).flatMap(nodes)];
 }
 const colors = { paper: '#fff' };
-test('shared Search route highlights only its selected entry point and Story detail stays on Story', () => {
-  for (const [path, view, active] of [['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'story'], ['/journey/a', undefined, 'story'], ['/customized/a', undefined, 'story'], ['/account', undefined, 'account']]) {
+test('shared Search route highlights Search, Messages highlights Messages and journey pages highlight no tab', () => {
+  for (const [path, view, active] of [['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'search'], ['/journey/a', undefined, null], ['/customized/a', undefined, null], ['/account', undefined, 'account'], ['/messages', undefined, 'messages']]) {
     const nav = load('src/components/floating-navigation.tsx', {
       'expo-router': { usePathname: () => path, useGlobalSearchParams: () => ({ view }) },
       'react-native-safe-area-context': {},
@@ -171,7 +172,7 @@ test('Home embeds place search; Account and navigation retain existing routes an
   }
   assert.deepEqual(tree.props.edges, ['left', 'right']);
   assert.ok(!all.some(n => n.type === 'Text' && ['JC', 'Journey Creator'].includes(n.props.children)));
-  for (const [label, route] of [['Open account', '/account'], ['Search journeys and creators', '/search?view=search'], ['Browse public stories', '/search?view=stories'], ['Create Journey from Home', '/create'], ['Create Journey', '/create']]) {
+  for (const [label, route] of [['Open account', '/account'], ['Search journeys and creators', '/search?view=search'], ['Open messages', '/messages'], ['Create Journey from Home', '/create'], ['Create Journey', '/create']]) {
     all.find(n => n.props?.accessibilityLabel === label).props.onPress();
     assert.equal(pushed.at(-1), route);
   }
@@ -421,7 +422,7 @@ test('sheet overlay clearance keeps peek/compact controls above pill and expande
   }
 });
 test('shared navigation selects each destination and frame includes only standard browsing routes', () => {
-  for (const active of ['explore', 'search', 'create', 'story', 'account', null]) {
+  for (const active of ['explore', 'search', 'create', 'messages', 'account', null]) {
     const routes = [];
     const nav = load('src/components/floating-navigation.tsx', {
       'expo-router': { useRouter: () => ({ navigate: route => routes.push(route) }) },
@@ -430,12 +431,12 @@ test('shared navigation selects each destination and frame includes only standar
     const tree = nav.FloatingNavigation({ active });
     const buttons = nodes(tree).filter(n => n.type === 'Pressable');
     assert.equal(buttons.length, 5);
-    for (const [i, key] of ['explore', 'search', 'create', 'story', 'account'].entries()) {
+    for (const [i, key] of ['explore', 'search', 'create', 'messages', 'account'].entries()) {
       assert.equal(buttons[i].props.accessibilityState.selected, active === key);
       const count = routes.length;
       buttons[i].props.onPress();
       if (active === key) assert.equal(routes.length, count);
-      else assert.equal(routes.at(-1), ['/discover', '/search?view=search', '/create', '/search?view=stories', '/account'][i]);
+      else assert.equal(routes.at(-1), ['/discover', '/search?view=search', '/create', '/messages', '/account'][i]);
     }
     assert.equal(tree.props.style[1].bottom, 32);
     assert.equal(tree.props.children.props.style[0].backgroundColor, 'rgba(21, 34, 56, 0.98)');

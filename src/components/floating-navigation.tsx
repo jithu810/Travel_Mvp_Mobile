@@ -10,10 +10,19 @@ import { useLoad } from '@/hooks/use-load';
 import { loadOwnProfile } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
+import { useChatSummary } from '@/hooks/use-chat';
 
 import { NavigationCompactContext, NavigationControlContext, useNavigationAnimation } from '@/hooks/use-navigation-scroll';
 
-type Destination = 'explore' | 'search' | 'create' | 'story' | 'account' | null;
+type Destination = 'explore' | 'search' | 'create' | 'messages' | 'account' | null;
+// Unread chats + waiting requests; shown as a small count on the Messages tab.
+function MessagesBadge() {
+  const styles = lightStyles_styles;
+  const summary = useChatSummary();
+  const count = summary ? summary.unreadChats + summary.pendingRequests : 0;
+  if (!count) return null;
+  return <View accessible={false} style={styles.badge}><Text style={styles.badgeText}>{count > 9 ? '9+' : count}</Text></View>;
+}
 function AccountAvatar() {
   const styles = lightStyles_styles;
   const { session } = useSessionState();
@@ -33,7 +42,7 @@ function NavigationIcon({ name }: { name: Exclude<Destination, null> }) {
   if (name === 'account') return <AccountAvatar />;
   if (name === 'create') return <View style={styles.createIcon}><View style={styles.plusHorizontal} /><View style={styles.plusVertical} /></View>;
   if (name === 'search') return <View style={styles.searchIcon}><View style={styles.searchHandle} /></View>;
-  if (name === 'story') return <View style={styles.book}><View style={styles.bookPage} /><View style={styles.bookPage} /></View>;
+  if (name === 'messages') return <View><View style={styles.bubble}><View style={styles.bubbleLine} /><View style={[styles.bubbleLine, styles.bubbleLineShort]} /></View><View style={styles.bubbleTail} /><MessagesBadge /></View>;
   return <View style={styles.globe}><View style={styles.meridian} /><View style={styles.equator} /></View>;
 }
 export function FloatingNavigation({ active, onHeight }: { active: Destination; onHeight?: (height: number) => void }) {
@@ -51,7 +60,7 @@ export function FloatingNavigation({ active, onHeight }: { active: Destination; 
     { key: 'explore', label: 'Explore', accessible: 'Explore', icon: '◎', route: '/discover' },
     { key: 'search', label: 'Search', accessible: 'Search journeys and creators', route: '/search?view=search' },
     { key: 'create', label: 'Create', accessible: 'Create Journey', route: '/create' },
-    { key: 'story', label: 'Story', accessible: 'Browse public stories', route: '/search?view=stories' },
+    { key: 'messages', label: 'Messages', accessible: 'Open messages', route: '/messages' },
     { key: 'account', label: 'Account', accessible: 'Open account', route: '/account' },
   ] as const;
   return <View {...protection} pointerEvents="box-none" style={[styles.slot, { bottom: Math.max(0, insets.bottom) + 8, left, right }]}
@@ -74,8 +83,9 @@ export function MainNavigationFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
   const [height, setHeight] = useState(56);
-  const visible = path === '/search' || path === '/create' || path === '/account' || (path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/') || path.startsWith('/profile/');
-  const active: Destination = path === '/search' ? view === 'stories' ? 'story' : 'search' : path === '/create' ? 'create' : path === '/account' ? 'account' : ((path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/')) ? 'story' : null;
+  const visible = path === '/search' || path === '/create' || path === '/account' || path === '/messages' || (path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/') || path.startsWith('/profile/');
+  // Journey pages highlight no tab (owner decision 2026-11-28: Story tab became Messages).
+  const active: Destination = path === '/search' ? 'search' : path === '/create' ? 'create' : path === '/account' ? 'account' : path === '/messages' ? 'messages' : null;
   const routeKey = path + ':' + (view || '');
   const [navigation, setNavigation] = useState({ routeKey, compact: false });
   const setCompact = useCallback((compact: boolean) => setNavigation(previous => previous.routeKey === routeKey && previous.compact === compact ? previous : { routeKey, compact }), [routeKey]);
@@ -105,8 +115,12 @@ const lightStyles_styles = darkPilotStyles(StyleSheet.create({
   createIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   plusHorizontal: { width: 17, height: 2, backgroundColor: '#283B56' },
   plusVertical: { position: 'absolute', width: 2, height: 17, backgroundColor: '#283B56' },
-  book: { flexDirection: 'row', width: 23, height: 20 },
-  bookPage: { flex: 1, borderWidth: 1.5, borderColor: '#283B56', borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  bubble: { width: 22, height: 17, borderRadius: 7, borderWidth: 1.5, borderColor: '#283B56', justifyContent: 'center', paddingHorizontal: 4, gap: 2 },
+  bubbleLine: { height: 1.5, backgroundColor: '#283B56', borderRadius: 1 },
+  bubbleLineShort: { width: 7 },
+  bubbleTail: { position: 'absolute', left: 4, bottom: -3, width: 6, height: 6, borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#283B56', transform: [{ skewY: '-30deg' }] },
+  badge: { position: 'absolute', top: -6, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: '#D6453D', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#FFFFFF', fontSize: 9, lineHeight: 11, fontWeight: '700' },
   accountIcon: { width: 23, height: 23, borderWidth: 1.5, borderColor: '#283B56', borderRadius: 12, alignItems: 'center', overflow: 'hidden' },
   accountHead: { width: 7, height: 7, borderRadius: 4, borderWidth: 1.2, borderColor: '#283B56', marginTop: 3 },
   accountBody: { width: 17, height: 12, borderRadius: 9, borderWidth: 1.2, borderColor: '#283B56', marginTop: 1 },

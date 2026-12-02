@@ -90,6 +90,9 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
       <Control label={friendLabel} accessibilityLabel={summary?.friendStatus === 'outgoing' ? 'Cancel friend request to ' + name : friendLabel + ' ' + name} disabled={blocked} onPress={requestAction} />
       <Control label={summary?.following ? 'Following' : 'Follow'} accessibilityLabel={(summary?.following ? 'Unfollow ' : 'Follow ') + name} selected={summary?.following ?? false} disabled={blocked}
         onPress={() => { if (summary) act(targetId, { action: 'follow', enabled: !summary.following, expectedRevision: summary.followRevision }); }} />
+      {/* Opens the existing chat with this person, or a new one; nothing is sent until they write. */}
+      <Control label="Message" accessibilityLabel={'Message ' + name}
+        onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', target: targetId, name } })} />
     </View>}
     {!collection && !dialog && feedback}
     <StorySheet visible={collection !== null} title={collection ? friendList ? 'Friends' : collectionNames[collection] : 'Connections'} onClose={() => controller.close()} scrollable={false}>
