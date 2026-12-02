@@ -161,11 +161,11 @@ const jsx = (type, props) => ({ type, props });
 const runtime = { jsx, jsxs: jsx, Fragment: 'Fragment' };
 const native = Object.fromEntries(['View', 'Text', 'Pressable', 'FlatList', 'TextInput', 'KeyboardAvoidingView', 'RefreshControl', 'Image', 'ActivityIndicator'].map(x => [x, x]));
 native.StyleSheet = { create: x => x }; native.Platform = { OS: 'android' }; native.Keyboard = { dismiss() {} };
-native.AppState = { addEventListener: () => ({ remove() {} }) };
+native.AppState = { addEventListener: () => ({ remove() {} }) }; native.Animated = { View: 'AnimatedView' };
 const all = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.props?.children].flat(Infinity).flatMap(all)];
 function load(path, modules, timers = globalThis) {
   modules={'@/components/first-outcome-hint':{FirstOutcomeHint:'FirstOutcomeHint'},'@/lib/first-outcome':{firstOutcomeRoute:goal=>goal==='find'?'/search':'/create'},...modules};
-  modules={'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...modules};
+  modules={'@/hooks/use-navigation-scroll':{useNavigationAnimation:()=>({compact:false,progress:{interpolate:({outputRange})=>outputRange[0]}})},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...modules};
   modules = {'@/hooks/use-journey-buddy':{useBuddyScreen(){}},'@/components/buddy/buddy-space':{BuddySpace:'BuddySpace'},...modules};
   if(path!=='src/lib/buddy/model.ts' && !('@/lib/buddy/model' in modules))modules['@/lib/buddy/model']=load('src/lib/buddy/model.ts',{});
   modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},...modules};

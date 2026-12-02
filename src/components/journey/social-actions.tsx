@@ -10,7 +10,9 @@ import type { PublicJourney } from '@/types/journey';
 import { StorySheet } from './story-sheet';
 import { colors } from '@/components/discovery/ui';
 import { useJourneySocial } from '@/hooks/use-journey-social';
-import { sharePublicJourney } from '@/lib/social/sharing';
+import { publicJourneyUrl, sharePublicJourney } from '@/lib/social/sharing';
+import { ShareToChatSheet } from '@/components/chat/share-to-chat-sheet';
+import { journeyShareDraft } from '@/lib/chat/start';
 
 export function SocialActions({ journey, compact = false, selectedMemoryId, layout, saveFirst = false, onOverlayChange }: { journey: PublicJourney; compact?: boolean; selectedMemoryId?: string | null; layout?: 'rail'; saveFirst?: boolean; onOverlayChange?: (open: boolean) => void }) {
   const pilotColor = usePilotColor();
@@ -46,8 +48,19 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
     // No success claim: Android cannot distinguish a dismissed sheet from delivery.
     setSharing(false); shareLock.current = false;
   }
+  // Share as it always worked: memory artwork when a memory is selected, otherwise the system sheet.
+  function shareOutside() {
+    const next = createShareArtwork(journey, selectedMemoryId, process.env.EXPO_PUBLIC_SITE_URL);
+    if (next && selectedMemoryId !== undefined) setArtwork(next); else void shareLink();
+  }
+  // Signed in + a public link available: Share first offers your chats, then "outside the app".
+  const [chatSheet, setChatSheet] = useState(false);
+  const chatUrl = publicJourneyUrl(journey.id, process.env.EXPO_PUBLIC_SITE_URL);
+  function onShare() {
+    if (social.auth.session && chatUrl) setChatSheet(true); else shareOutside();
+  }
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const overlayOpen = !!artwork || feedbackOpen || sharing;
+  const overlayOpen = !!artwork || feedbackOpen || sharing || chatSheet;
   useEffect(() => { onOverlayChange?.(overlayOpen); return () => onOverlayChange?.(false); }, [overlayOpen, onOverlayChange]);
   const likes = social.state?.likes;
   const feedback = <View style={styles.feedback}>
@@ -74,12 +87,17 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
       </Pressable>
       {!saveFirst && saveButton}
       <Pressable ref={shareButton} accessibilityRole="button" accessibilityLabel="Share public journey"
-        accessibilityState={{ disabled: sharing }} disabled={sharing} onPress={() => { const next = createShareArtwork(journey, selectedMemoryId, process.env.EXPO_PUBLIC_SITE_URL); if (next && selectedMemoryId !== undefined) setArtwork(next); else void shareLink(); }}
+        accessibilityState={{ disabled: sharing }} disabled={sharing} onPress={onShare}
         style={({ pressed }) => [styles.button, compact && styles.compactButton, rail && styles.railButton, pressed && styles.pressed]}>
         {sharing ? <ActivityIndicator color={rail ? '#FFFFFF' : pilotColor(colors.ink)} /> : rail ? <JourneyActionIcon name="share" color="#FFFFFF" /> : <Text style={[styles.label, compact && styles.compactLabel]}>{compact ? 'Share' : 'Share ↗'}</Text>}
       </Pressable>
       {overlayFeedback && (social.error || social.auth.error || social.message || shareMessage) && <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={'View journey action feedback: ' + (social.error || social.auth.error || social.message || shareMessage || '')} onPress={() => setFeedbackOpen(true)} style={[styles.status, rail && styles.railStatus]}><Text style={styles.label}>!</Text></Pressable>}
     </View>
+    {chatSheet && <ShareToChatSheet visible onClose={() => setChatSheet(false)}
+      onPick={chat => { setChatSheet(false); const draft = journeyShareDraft(journey.title, chatUrl);
+        router.push({ pathname: '/chat/[id]', params: { id: chat.id, name: chat.peer.displayName, ...(draft ? { draft } : {}) } }); }}
+      // Let this sheet close before the next one (artwork or system share) opens.
+      onOutside={() => { setChatSheet(false); setTimeout(shareOutside, 300); }} />}
     {artwork && <JourneyShareSheet key={artwork.memoryId || artwork.journeyId} artwork={artwork} message={shareMessage} onClose={() => setArtwork(null)} onShareLink={shareLink} />}
     {overlayFeedback ? <StorySheet visible={feedbackOpen} title="Journey actions" onClose={() => setFeedbackOpen(false)}>{feedback}</StorySheet> : feedback}
   </View>;

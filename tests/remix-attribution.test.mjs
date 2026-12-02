@@ -353,6 +353,7 @@ test('Account draft card shows the direct-source credit only for remixes', () =>
     '@/lib/discovery/model': { journeyFacts: () => '' }, './profile-styles': { profileUIStyles: {} },
     '@/components/delete-draft-action': { DeleteDraftAction: 'DeleteDraftAction' }, '@/hooks/use-buddy-geometry': buddyGeometryStub,
     '@/components/art/journey-art': { JourneyArt: 'JourneyArt' }, '@/lib/art/journey-art': { artSeed: () => 'seed' },
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
   });
   const credit = card => nodes(card).find(n => n.props?.testID === 'draft-remix-credit')?.props.children;
   const named = ProfileDraftCard({ draft: { id: draftId, title: 'Remix', sourceId, source }, onDeleted() {} });
