@@ -1,5 +1,5 @@
 import { darkPilotStyles } from '@/theme/dark-pilot';
-import { theme, primaryControl } from '@/theme/mobile-theme';
+import { theme } from '@/theme/mobile-theme';
 import { StyleSheet } from 'react-native';
 import { colors } from '@/components/discovery/ui';
 
@@ -28,21 +28,21 @@ export const profileUIStyles = darkPilotStyles(StyleSheet.create({
   brand: { flex: 1, color: colors.ink, fontSize: 16, fontWeight: '700', letterSpacing: -0.4 },
   back: { color: colors.ink, fontSize: 30, lineHeight: 34 }, gear: { color: colors.ink, fontSize: 25 },
   pressed: { opacity: 0.65 },
-  identity: { padding: 14, gap: 8, borderRadius: 26, backgroundColor: theme.surface, experimental_backgroundImage: theme.backgroundGradient, borderWidth: 1, borderColor: theme.white, overflow: 'hidden', boxShadow: '0 5px 12px rgba(20, 48, 50, 0.16)' },
+  identity: { padding: 12, gap: 5, borderRadius: 24, backgroundColor: theme.surface, experimental_backgroundImage: theme.backgroundGradient, borderWidth: 1, borderColor: theme.white, overflow: 'hidden', boxShadow: '0 5px 12px rgba(20, 48, 50, 0.16)' },
   identityRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   avatar: { overflow: 'hidden', backgroundColor: theme.lavender, borderWidth: 2, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  initial: { color: colors.ink, fontSize: 28, fontWeight: '600' }, identityCopy: { flex: 1, minWidth: 0, gap: 3 },
-  name: { color: theme.text, fontSize: 23, lineHeight: 28, letterSpacing: -0.6, fontWeight: '700' },
-  handle: { color: theme.muted, fontSize: 13, lineHeight: 19 }, bio: { color: theme.muted, fontSize: 13, lineHeight: 19 },
+  initial: { color: colors.ink, fontSize: 22, fontWeight: '600' }, identityCopy: { flex: 1, minWidth: 0, gap: 1 },
+  name: { color: theme.text, fontSize: 18, lineHeight: 22, letterSpacing: -0.4, fontWeight: '700' },
+  handle: { color: theme.muted, fontSize: 12, lineHeight: 16 }, bio: { color: theme.muted, fontSize: 12, lineHeight: 17 },
   bioRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' }, bioCopy: { flex: 1, minWidth: 0 },
   bioToggle: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   bioToggleText: { color: theme.accent, fontSize: 12, lineHeight: 18, fontWeight: '600' },
-  heroActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  edit: { minHeight: 48, flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.lavender, borderRadius: 16 },
-  editIcon: { color: theme.accent, fontSize: 19 }, editText: { color: theme.text, fontSize: 12, lineHeight: 18, fontWeight: '600' },
-  create: { ...primaryControl },
-  createIcon: { color: theme.white, fontSize: 23, lineHeight: 24 }, createText: { color: theme.white, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   count: { color: theme.muted, fontSize: 12, lineHeight: 18 },
+  badge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 1, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.lavender },
+  badgeIcon: { color: theme.accent }, badgeText: { color: theme.text, fontSize: 10, lineHeight: 14, fontWeight: '600' },
+  statsRow: { flexDirection: 'row' },
+  stat: { flex: 1, minWidth: 0, minHeight: 40, alignItems: 'center', justifyContent: 'center', gap: 0 }, statDisabled: { opacity: 0.55 },
+  statValue: { color: theme.text, fontSize: 18, lineHeight: 22, fontWeight: '700' }, statLabel: { color: theme.muted, fontSize: 11, lineHeight: 14 },
   atlas: { position: 'absolute', top: -30, right: -44, width: 230, height: 230, opacity: 0.23, transform: [{ rotate: '-22deg' }] },
   globe: { position: 'absolute', top: 16, left: 12, width: 192, height: 192, borderRadius: 96, borderWidth: 1, borderColor: theme.accent, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#7BBFA014' },
   meridian: { position: 'absolute', width: 90, height: 192, borderRadius: 96, borderWidth: 1, borderColor: theme.accent },

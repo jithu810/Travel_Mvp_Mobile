@@ -13,7 +13,8 @@ import { useActionIntent } from '@/hooks/action-intent';
 import { useLoad } from '@/hooks/use-load';
 import { loadPrivateDrafts, withDraftSources, type PrivateDraftSummary } from '@/lib/remix/queries';
 import { useDraftCredits } from '@/hooks/use-draft-credits';
-import { loadPublishedProfileJourneys } from '@/lib/profile/queries';
+import { loadProfileStats, loadPublishedProfileJourneys } from '@/lib/profile/queries';
+import { travellerLevel } from '@/lib/profile/badge';
 import { loadOwnProfile } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { signOutAccount } from '@/lib/auth/queries';
@@ -62,6 +63,9 @@ export default function AccountScreen() {
     return loadSavedJourneys(userId, signal);
   }, [tab, auth.loading, auth.error, userId, accessToken]);
   const saved = useLoad(savedLoader);
+  // Follower counts: fail-soft (null shows a dash), refreshed with the profile.
+  const statsLoader = useCallback((signal: AbortSignal) => userId ? loadProfileStats(userId, signal) : Promise.resolve(null), [userId]);
+  const stats = useLoad(statsLoader), refreshStats = stats.refresh;
   const [settings, setSettings] = useState(false), [busy, setBusy] = useState(false);
   const signOutLock = useRef(false);
   const [deleteMessage, setDeleteMessage] = useState('');
@@ -81,18 +85,18 @@ export default function AccountScreen() {
   const activeTab = useRef(tab);
   useEffect(() => { activeTab.current = tab; }, [tab]);
   useFocusEffect(useCallback(() => {
-    refreshDrafts(); refreshPublished();
+    refreshDrafts(); refreshPublished(); refreshStats();
     if (activeTab.current === 'saved') refreshSaved();
     if (activeTab.current === 'map') setMapRefresh(value => value + 1);
     const listener = AppState.addEventListener('change', next => {
       if (next !== 'active') return;
       if (activeTab.current === 'drafts') refreshDrafts();
       else if (activeTab.current === 'saved') refreshSaved();
-      else refreshPublished();
+      else { refreshPublished(); refreshStats(); }
       if (activeTab.current === 'map') setMapReload(value => value + 1);
     });
     return () => listener.remove();
-  }, [refreshDrafts, refreshPublished, refreshSaved]));
+  }, [refreshDrafts, refreshPublished, refreshSaved, refreshStats]));
   async function signOut() {
     if (signOutLock.current) return;
     signOutLock.current = true;
@@ -114,7 +118,7 @@ export default function AccountScreen() {
   // The map owns its own loading/error states; it refreshes alongside the published list.
   const loading = tab === 'map' ? false : collection.loading;
   const collectionError = tab === 'map' ? null : tab === 'saved' && !savedVisible ? auth.error || 'Sign in again to see your saved journeys.' : collection.error;
-  const refresh = tab === 'map' ? () => { refreshPublished(); setMapReload(value => value + 1); } : collection.refresh, retry = collection.retry;
+  const refresh = tab === 'map' ? () => { refreshPublished(); refreshStats(); setMapReload(value => value + 1); } : () => { collection.refresh(); refreshStats(); }, retry = collection.retry;
   const collectionTitle = tab === 'drafts' ? 'Private drafts' : tab === 'saved' ? 'Saved journeys' : tab === 'map' ? 'Travel map' : 'My journeys';
   const grid = tab === 'published' || tab === 'saved';
   const fullWidthCollection = grid || tab === 'map';
@@ -141,8 +145,10 @@ export default function AccountScreen() {
         renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
         ListHeaderComponent={<View style={fullWidthCollection ? s.accountInset : undefined} onLayout={event => { const next = event.nativeEvent.layout.height;if (next > 0) setHeaderHeight(previous => previous === next ? previous : next); }}>
           {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
-          <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar} owner count={null} onCreate={() => router.push('/create')}
-            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact /> : null} />
+          <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar}
+            badge={published.data ? travellerLevel(published.data.journeys) : null}
+            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats}
+              stats={{ journeys: published.data ? published.data.journeys.length : null, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} /> : null} />
           <ProfileCollections publishedCount={published.data ? published.data.journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
           {tab !== 'published' && tab !== 'map' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
           {(error || auth.error) && <Text accessibilityRole="alert" style={ui.body}>{error || auth.error}</Text>}

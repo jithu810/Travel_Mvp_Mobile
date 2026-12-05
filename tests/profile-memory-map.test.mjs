@@ -280,6 +280,7 @@ const native = Object.fromEntries(['View', 'Text', 'Image', 'Pressable', 'FlatLi
 native.StyleSheet = { create: s => s }; native.useWindowDimensions = () => ({ width: 360, height: 800, fontScale: 1 });
 native.AppState = { addEventListener: () => ({ remove() {} }) };
 const ui = { colors: {}, ui: {}, Action: 'Action', Message: 'Message' };
+const realBadge = {}; new Function('exports', ts.transpileModule(readFileSync('src/lib/profile/badge.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(realBadge);
 function load(path, modules, react) {
   const code = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
@@ -290,6 +291,7 @@ function load(path, modules, react) {
     if (name === 'react') return react; if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'Fragment' };
     if (name === 'react-native') return native; if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;
     if (name === '@/hooks/use-buddy-geometry') return buddyGeometryStub;
+    if (name === '@/lib/profile/badge' && !(name in modules)) return realBadge;
     if (name in modules) return modules[name];
     throw Error('Unexpected import ' + name);
   }, exports, false);
@@ -389,7 +391,7 @@ test('Map is an accessible option beside existing collections on own and public 
 function accountScreen() {
   const h = hooks(); const states = [];
   const make = data => { const state = { data, loading: false, refreshing: false, error: null, refreshCount: 0, retry() {} }; state.refresh = () => { state.refreshCount++; }; return state; };
-  const drafts = make([{ id: 'draft', title: 'Private draft' }]), published = make({ profile: null, journeys: [{ id: jid(1), title: 'Published', stops: [] }] }), saved = make([]);
+  const drafts = make([{ id: 'draft', title: 'Private draft' }]), published = make({ profile: null, journeys: [{ id: jid(1), title: 'Published', stops: [] }] }), saved = make([]), stats = make({ friends: 3, followers: 24, following: 11 });
   let calls = 0, focus, foreground;
   const components = Object.fromEntries(['ProfileHeader', 'ProfileIdentity', 'ProfileCollections', 'ProfileDraftCard', 'ProfileJourneyCard'].map(n => [n, n])); components.profileStyles = {};
   // Screen-level AppState listener for this harness (registered when focus runs).
@@ -402,14 +404,14 @@ function accountScreen() {
     '@/hooks/use-journey-buddy': { useBuddyScreen() {}, useBuddyGreetingsReset: () => () => {}, useBuddyPreference: () => ({ loaded: true, enabled: false }) },
     '@/hooks/session-context': { useSessionState: () => ({ loading: false, error: null, session: { access_token: 't', user: { id: owner, user_metadata: {} } } }) },
     '@/hooks/action-intent': { useActionIntent: () => ({ cancel() {} }) },
-    '@/hooks/use-load': { useLoad: () => { const state = [drafts, published, saved][calls++ % 3]; states.push(state); return state; } },
+    '@/hooks/use-load': { useLoad: () => { const state = [drafts, published, saved, stats][calls++ % 4]; states.push(state); return state; } },
     '@/lib/remix/queries': { loadPrivateDrafts: async () => [], withDraftSources: rows => rows }, '@/hooks/use-draft-credits': { useDraftCredits: () => new Map() },
-    '@/lib/profile/queries': { loadPublishedProfileJourneys: async () => [] }, '@/lib/profile/edit-queries': { loadOwnProfile: async () => ({}) },
+    '@/lib/profile/queries': { loadPublishedProfileJourneys: async () => [], loadProfileStats: async () => null }, '@/lib/profile/edit-queries': { loadOwnProfile: async () => ({}) },
     '@/lib/discovery/model': { safePhoto: () => null }, '@/lib/auth/queries': { signOutAccount: async () => {} },
     '@/lib/create/recovery-store': { creationRecovery: { clearUser: async () => {} } }, '@/lib/journey/trip-recovery-store': { tripPersistence: { clearUser: async () => {} } },
     '@/lib/social/saved-queries': { loadSavedJourneys: async () => [] },
   }, h.react);
-  return { render: () => h.render(Screen), drafts, published, focus: () => focus, foreground: state => foreground(state) };
+  return { render: () => h.render(Screen), drafts, published, stats, focus: () => focus, foreground: state => foreground(state) };
 }
 
 test('Account Map tab swaps the grid for the owner map (published-only component), keeps header/grid key and follows profile refreshes', () => {
@@ -453,28 +455,29 @@ test('Account map fills measured content below its header, removes Map footer an
 test('public profile Map tab shows the creator map for every viewer; Drafts still routes owners to Account', () => {
   const routes = []; let viewer = null; const h = hooks();
   const state = { data: { profile: { id: owner, username: 'creator', displayName: 'Creator', avatar: null, bio: null }, journeys: [{ id: jid(1) }] }, loading: false, refreshing: false, error: null, refresh() { profileRefreshes++; }, retry() {} };
-  let profileRefreshes = 0;
+  let profileRefreshes = 0, statsRefreshes = 0, useLoadCalls = 0;
+  const statsState = { data: { friends: 3, followers: 24, following: 11 }, loading: false, refreshing: false, error: null, refresh() { statsRefreshes++; }, retry() {} };
   let focus;
   const { default: Screen } = load('src/app/profile/[username].tsx', {
     'expo-router': { useFocusEffect: fn => { focus = fn; }, useRouter: () => ({ push: r => routes.push(r) }), useLocalSearchParams: () => ({ username: 'creator' }) },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/components/discovery/ui': ui, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' },
-    '@/components/profile/profile-ui': { ProfileHeader: 'ProfileHeader', ProfileIdentity: 'ProfileIdentity', ProfileJourneyCard: 'JourneyCard', ProfileTabs: 'ProfileTabs', profileStyles: {} },
+    '@/components/profile/profile-ui': { ProfileHeader: 'ProfileHeader', ProfileIdentity: 'ProfileIdentity', ProfileJourneyCard: 'JourneyCard', ProfileCollections: 'ProfileCollections', profileStyles: {} },
     '@/components/profile/profile-connections': { ProfileConnections: 'ProfileConnections' }, '@/components/profile/profile-memory-map': { ProfileMemoryMap: 'ProfileMemoryMap' },
     '@/hooks/use-journey-buddy': { useBuddyScreen() {} }, '@/hooks/session-context': { useSessionState: () => ({ session: viewer ? { user: { id: viewer } } : null }) },
-    '@/hooks/use-load': { useLoad: () => state }, '@/lib/profile/queries': { loadPublicProfile() {} },
+    '@/hooks/use-load': { useLoad: () => [state, statsState][useLoadCalls++ % 2] }, '@/lib/profile/queries': { loadPublicProfile() {}, loadProfileStats() {} },
   }, h.react);
   for (viewer of [null, other, owner]) {
     let list = all(h.render(Screen), 'FlatList')[0];
-    let tabs = all(list.props.ListHeaderComponent, 'ProfileTabs')[0];
+    let tabs = all(list.props.ListHeaderComponent, 'ProfileCollections')[0];
     assert.equal(tabs.props.selected, 'published'); assert.equal(list.props.data.length, 1);
     tabs.props.onSelect('map'); list = all(h.render(Screen), 'FlatList')[0];
     assert.deepEqual(list.props.data, []); const map = list.props.ListEmptyComponent;
     assert.equal(map.type, 'ProfileMemoryMap'); assert.equal(map.props.ownerId, owner, 'Same profile owner data for every viewer'); assert.equal(map.props.owner, viewer === owner);
-    const key = map.props.refreshKey, reload = map.props.reloadKey, before = profileRefreshes; list.props.refreshControl.props.onRefresh(); focus();
-    assert.equal(profileRefreshes, before + 2, 'Profile refreshes with its map');
+    const key = map.props.refreshKey, reload = map.props.reloadKey, before = profileRefreshes, statsBefore = statsRefreshes; list.props.refreshControl.props.onRefresh(); focus();
+    assert.equal(profileRefreshes, before + 2, 'Profile refreshes with its map'); assert.equal(statsRefreshes, statsBefore + 2, 'Counts refresh on pull and focus too');
     list = all(h.render(Screen), 'FlatList')[0];
     assert.equal(list.props.ListEmptyComponent.props.refreshKey, key + 1, 'Focus: soft'); assert.equal(list.props.ListEmptyComponent.props.reloadKey, reload + 1, 'Pull: forced');
-    tabs = all(list.props.ListHeaderComponent, 'ProfileTabs')[0]; assert.equal(tabs.props.selected, 'map');
+    tabs = all(list.props.ListHeaderComponent, 'ProfileCollections')[0]; assert.equal(tabs.props.selected, 'map');
     tabs.props.onSelect('drafts'); assert.equal(routes.length, viewer === owner ? 1 : 0);
     tabs.props.onSelect('published'); list = all(h.render(Screen), 'FlatList')[0]; assert.equal(list.props.data.length, 1, 'Journeys grid returns unchanged');
   }

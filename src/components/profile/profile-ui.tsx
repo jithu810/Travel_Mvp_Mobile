@@ -42,12 +42,15 @@ function AtlasDecoration() {
   </View>;
 }
 
-export function ProfileIdentity({ name, username, bio, avatar, count, owner = false, onCreate, connections }: {
-  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count: number | null; owner?: boolean; onCreate?: () => void; connections?: ReactNode;
+export type { ProfileIdentityStats } from './profile-stats-row';
+export type ProfileBadge = { label: string; level: 1 | 2 | 3 | 4 };
+
+// Card order: avatar + name + handle + level, then `connections` (counts row + stamp actions, owned by ProfileConnections), then bio.
+export function ProfileIdentity({ name, username, bio, avatar, count = null, connections, badge }: {
+  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; connections?: ReactNode; badge?: ProfileBadge | null;
 }) {
-  const router = useRouter();
   const { width } = useWindowDimensions();
-  const size = width < 360 ? 56 : 60;
+  const size = width < 360 ? 48 : 52;
   const [expandedBio, setExpandedBio] = useState<string | null>(null);
   const bioExpanded = expandedBio === bio;
   const protection = useBuddyProtectedBounds();
@@ -60,37 +63,33 @@ export function ProfileIdentity({ name, username, bio, avatar, count, owner = fa
       <View style={s.identityCopy}>
         <Text accessibilityRole="header" accessibilityLabel={name} numberOfLines={2} style={s.name}>{name}</Text>
         {username && <Text style={s.handle}>@{username}</Text>}
-        {connections}
+        {badge && <View accessible accessibilityLabel={'Traveller level: ' + badge.label} style={s.badge}>
+          <Feather name="award" size={11} accessible={false} style={s.badgeIcon} /><Text accessible={false} style={s.badgeText}>{badge.label}</Text>
+        </View>}
       </View>
     </View>
+    {connections}
     {bio && (bio.length > 90 ? <View style={s.bioRow}>
       <Text numberOfLines={bioExpanded ? undefined : 2} style={[s.bio, s.bioCopy]}>{bio}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={bioExpanded ? 'Show less biography' : 'Read full biography'} accessibilityState={{ expanded: bioExpanded }} onPress={() => setExpandedBio(bioExpanded ? null : bio)} style={({ pressed }) => [s.bioToggle, pressed && s.pressed]}><Text style={s.bioToggleText}>{bioExpanded ? 'Less' : 'More'}</Text></Pressable>
     </View> : <Text style={s.bio}>{bio}</Text>)}
     {count !== null && <Text style={s.count}>{count} public {count === 1 ? 'journey' : 'journeys'}</Text>}
-    {owner && <View style={s.heroActions}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => router.push('/profile/edit')} style={({ pressed }) => [s.edit, pressed && s.pressed]}>
-        <Text accessible={false} style={s.editIcon}>✎</Text><Text style={s.editText}>Edit profile</Text>
-      </Pressable>
-      {onCreate && <Pressable accessibilityRole="button" accessibilityLabel="Create Journey" onPress={onCreate} style={({ pressed }) => [s.edit, s.create, pressed && s.pressed]}>
-        <Text accessible={false} style={s.createIcon}>+</Text><Text style={s.createText}>New journey</Text>
-      </Pressable>}
-    </View>}
   </View>;
 }
 
 export type ProfileCollection = 'published' | 'saved' | 'drafts' | 'map';
 export const travelMapTabLabel = 'Travel map of published journey stops';
-export function ProfileCollections({ publishedCount, draftCount, savedCount = null, selected, onSelect }: {
-  publishedCount: number | null; draftCount: number | null; savedCount?: number | null; selected: ProfileCollection; onSelect: (tab: ProfileCollection) => void;
+// Visitors see only public collections; omit `items` for the full owner set.
+export function ProfileCollections({ publishedCount, draftCount, savedCount = null, selected, onSelect, items }: {
+  publishedCount: number | null; draftCount: number | null; savedCount?: number | null; selected: ProfileCollection; onSelect: (tab: ProfileCollection) => void; items?: readonly ProfileCollection[];
 }) {
   const protection = useBuddyProtectedBounds();
   return <View {...protection} accessibilityRole="tablist" style={s.collections}>
     {([{ key: 'published', count: publishedCount, icon: 'grid', label: 'Published journeys' },
       { key: 'saved', count: savedCount, icon: 'bookmark', label: 'Private saved journeys' },
       { key: 'drafts', count: draftCount, icon: 'edit', label: 'Private drafts' },
-      { key: 'map', count: null, icon: 'map', label: travelMapTabLabel }] as const).map(item => <Pressable key={item.key}
-      accessibilityRole="tab" accessibilityLabel={item.key === 'map' ? item.label : item.label + ', ' + (item.count === null ? 'count unavailable' : item.count)} accessibilityState={{ selected: selected === item.key }}
+      { key: 'map', count: null, icon: 'map', label: travelMapTabLabel }] as const).filter(item => !items || items.includes(item.key)).map(item => <Pressable key={item.key}
+      accessibilityRole="tab" accessibilityLabel={item.key === 'map' || (items && item.count === null) ? item.label : item.label + ', ' + (item.count === null ? 'count unavailable' : item.count)} accessibilityState={{ selected: selected === item.key }}
       onPress={() => onSelect(item.key)} style={({ pressed }) => [s.collection, selected === item.key && s.selectedCollection, pressed && s.pressed]}>
       <Feather name={item.icon} size={22} accessible={false} style={[s.collectionIcon, selected === item.key && s.selectedCollectionText]} />
     </Pressable>)}
