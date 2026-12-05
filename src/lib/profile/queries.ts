@@ -35,3 +35,18 @@ export async function loadPublishedProfileJourneys(ownerId: string, signal: Abor
   if (error) throw new Error('We couldn’t load your published journeys. Please try again.');
   return resolvePhotos(normalizeProfileJourneys(data, ownerId), signal);
 }
+
+export type ProfileStats = { followers: number; following: number };
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+// Fail-soft: the counts are decoration. Any error, abort or unexpected shape gives null (shown as "—"), never a thrown error.
+export async function loadProfileStats(targetId: string, signal: AbortSignal): Promise<ProfileStats | null> {
+  try {
+    const client = publicSupabase;
+    if (!isJourneyId(targetId) || !client) return null;
+    const { data, error } = await client.rpc('get_profile_stats', { target_id: targetId }).abortSignal(signal);
+    if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const { followers, following } = data as Record<string, unknown>;
+    return isCount(followers) && isCount(following) ? { followers, following } : null;
+  } catch { return null; }
+}

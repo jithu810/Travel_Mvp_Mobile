@@ -136,6 +136,7 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       if (!validSummary(root, targetId)) throw new Error('Invalid connection state.');
       publish({ summary: root, busy: null, uncertain: false, message: command.action === 'read' ? 'Notifications marked as read.' : 'Connection updated.' });
       if (snapshot.collection) void loadCollection(snapshot.collection);
+      return true;
     } catch (reason) {
       if (current(version)) publish({ summary: null, busy: null, uncertain: true, items: [], nextCursor: null,
         error: failure(reason, 'The update couldn’t be confirmed. It may have reached the server. Retry to check the current state before changing it again.') });

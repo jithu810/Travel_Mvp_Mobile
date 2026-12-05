@@ -20,19 +20,20 @@ const summary = (patch = {}) => ({ targetId: peer, friendStatus: 'none', request
 const inboxItem = (patch = {}) => ({ id: requestId, person: { id: peer, username: 'traveler', displayName: 'Traveler', avatar: 'profile-avatars/private/raw.jpg' }, requestId, revision: 3, status: 'pending', kind: 'friend_request', readAt: null, createdAt: '2026-11-02T00:00:00Z', ...patch });
 
 function uiHarness(patch = {}) {
-  let cursor = 0;const slots = [], calls = [], routes = [];
-  const controller = { requestFriend: () => calls.push(['request']), act: (id, command) => calls.push([id, command]), load: () => calls.push(['read']),
+  let cursor = 0;const slots = [], calls = [], routes = [], announced = [];
+  let actResult;
+  const controller = { requestFriend: () => calls.push(['request']), act: (id, command) => { calls.push([id, command]);return actResult; }, load: () => calls.push(['read']),
     select: collection => { state = { ...state, collection };calls.push(['select', collection]); }, close: () => { state = { ...state, collection: null }; }, retryList: () => calls.push(['retry-list']), more: () => calls.push(['more']) };
   let state = { summary: summary(), owner: false, auth: { loading: false, session: { user: { id: viewer } } }, loading: false, busy: null, uncertain: false, error: null, message: null, collection: null, items: [], nextCursor: null, listLoading: false, listError: null, ...patch, controller };
-  const native = Object.fromEntries(['View', 'Text', 'Pressable', 'ActivityIndicator', 'FlatList'].map(name => [name, name]));native.StyleSheet = { create: value => value };
+  const native = Object.fromEntries(['View', 'Text', 'Pressable', 'ActivityIndicator', 'FlatList'].map(name => [name, name]));native.StyleSheet = { create: value => value };native.AccessibilityInfo = { announceForAccessibility: text => announced.push(text) };
   const { ProfileConnections } = load('src/components/profile/profile-connections.tsx', {
-    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; } },
+    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); } },
     'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) },
     '@/hooks/use-profile-connections': { useProfileConnections: () => state }, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
-    '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc' } },
+    '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' }, primaryControl: { backgroundColor: '#64c' } }, '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
   });
-  const render = (compact = false) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact }); };
-  return { render, calls, routes, state: () => state, set: patch => { state = { ...state, ...patch }; } };
+  const render = (compact = false, onChanged) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged }); };
+  return { render, calls, routes, announced, state: () => state, set: patch => { state = { ...state, ...patch }; }, setActResult: value => { actResult = value; } };
 }
 const button = (tree, label) => nodes(tree).find(node => node.type === 'Pressable' && node.props.accessibilityLabel === label);
 
@@ -47,6 +48,43 @@ test('compact owner counts retain collection access and block unavailable or unc
   assert.equal(button(h.render(true), 'Friends, count unavailable').props.disabled, true);
   h.set({ summary: summary({ friendsCount: 0 }), uncertain: true });
   assert.equal(button(h.render(true), 'Friends, 0').props.disabled, true);
+});
+
+test('owner compact view is a row of Friends / Following / Inbox buttons with counts in the labels', () => {
+  const h = uiHarness({ owner: true });
+  const texts = nodes(h.render(true)).filter(node => node.type === 'Text').map(node => node.props.children);
+  for (const label of ['Friends · 2', 'Following · 4', 'Inbox · 1']) assert.ok(texts.includes(label), label);
+  const buttons = nodes(h.render(true)).filter(node => node.type === 'Pressable');
+  assert.deepEqual(buttons.map(node => node.props.accessibilityRole), ['button', 'button', 'button']);
+  h.set({ summary: null });
+  assert.ok(nodes(h.render(true)).some(node => node.type === 'Text' && node.props.children === 'Friends · —'), 'Unknown count is a dash');
+});
+
+test('profile actions are passport stamps: dashed ring, icon, label under it, filled when active', () => {
+  const stamps = tree => nodes(tree).filter(node => node.type === 'Pressable');
+  const icon = stamp => nodes(stamp).find(node => node.type === 'Feather').props;
+  const ring = stamp => nodes(stamp).find(node => node.type === 'View').props.style;
+  const h = uiHarness();let tree = h.render(true);
+  assert.equal(stamps(tree).length, 3);
+  assert.deepEqual(stamps(tree).map(s => icon(s).name), ['user-plus', 'compass', 'send']);
+  assert.deepEqual(stamps(tree).map(s => nodes(s).filter(n => n.type === 'Text')[0].props.children), ['Add buddy', 'Follow', 'Message']);
+  assert.equal(ring(stamps(tree)[0])[0].borderStyle, 'dashed');assert.ok(ring(stamps(tree)[0])[0].width >= 48);assert.equal(ring(stamps(tree)[0])[1], false, 'Inactive is not filled');
+  h.set({ summary: summary({ following: true, followRevision: 1, friendStatus: 'friends', requestId, requestRevision: 1 }) });tree = h.render(true);
+  assert.equal(ring(stamps(tree)[1])[1].borderStyle, 'solid');assert.equal(ring(stamps(tree)[1])[1].backgroundColor, '#64c');assert.equal(icon(stamps(tree)[1]).color, '#FFFFFF');
+  assert.equal(icon(stamps(tree)[0]).name, 'user-check');assert.equal(nodes(stamps(tree)[1]).filter(n => n.type === 'Text')[0].props.children, 'Following');
+  assert.equal(stamps(tree)[1].props.accessibilityLabel, 'Unfollow Traveler');assert.equal(stamps(tree)[1].props.accessibilityState.selected, true);
+  const owner = uiHarness({ owner: true });
+  assert.deepEqual(stamps(owner.render(true)).map(s => icon(s).name), ['users', 'compass', 'inbox']);
+  assert.equal(stamps(owner.render(true))[1].props.style({ pressed: true }).at(-1).opacity < 1, true, 'Pressed feedback');
+});
+
+test('onChanged fires only after a confirmed Follow/Unfollow write', async () => {
+  const h = uiHarness();let changed = 0;const onChanged = () => { changed++; };
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+  button(h.render(false, onChanged), 'Follow Traveler').props.onPress();await tick();assert.equal(changed, 0, 'act resolved without confirmation');
+  h.setActResult(true);button(h.render(false, onChanged), 'Follow Traveler').props.onPress();await tick();assert.equal(changed, 1);
+  button(h.render(false, onChanged), 'Add friend Traveler').props.onPress();await tick();assert.equal(changed, 1, 'Friend request does not touch the follow counts');
+  h.setActResult(false);button(h.render(false, onChanged), 'Follow Traveler').props.onPress();await tick();assert.equal(changed, 1, 'Unconfirmed write');
 });
 
 test('public profile friends and Follow are independent and confirmed incoming/outgoing states choose exact commands', () => {
@@ -118,4 +156,14 @@ test('actual connection hook isolates account/token/target and cleans focus/back
     auth = { loading: true, session: auth.session };render();assert.equal(requests.at(-1).signal.aborted, true);
     auth = { loading: false, session: null };render();assert.equal(writes, 0);
   } finally { h.dispose();assert.equal(listeners.size, 0); }
+});
+
+test('profile card hides success text (stamps show the result) but announces it; errors stay visible', () => {
+  const h = uiHarness({ message: 'Connection updated.' });
+  const texts = tree => nodes(tree).filter(node => node.type === 'Text').map(node => node.props.children).flat();
+  assert.ok(!texts(h.render()).includes('Connection updated.'), 'no success text on the card');
+  assert.ok(!texts(h.render()).some(t => typeof t === 'string' && t.startsWith('Checking the update')), 'no progress text on the card');
+  assert.ok(h.announced.includes('Connection updated.'), 'screen readers still hear the result');
+  h.set({ message: null, error: 'Couldn’t update this connection.' });
+  assert.ok(texts(h.render()).includes('Couldn’t update this connection.'), 'errors are shown');
 });

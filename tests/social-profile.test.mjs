@@ -213,6 +213,7 @@ test('creator and profile journey navigation reuse existing routes; future actio
   assert.ok(header.includes('params: { username: handle }'));
   assert.ok(card.includes("pathname: '/journey/[id]'"));
   assert.ok(profileScreen.includes('<JourneyCard journey={item}'));
+  assert.ok(profileScreen.includes("pathname: '/journey-feed'"), 'Profile tiles open the shared vertical viewer');
   assert.ok(readFileSync('src/lib/journey/snapshot.ts','utf8').includes("['Start Journey']"));
 });
 

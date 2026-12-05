@@ -8,6 +8,7 @@ import ts from 'typescript';
 const mobileTheme = {};
 new Function('exports', ts.transpileModule(readFileSync('src/theme/mobile-theme.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(mobileTheme);
 
+const realBadge={};new Function('exports',ts.transpileModule(readFileSync('src/lib/profile/badge.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(realBadge);
 const jsx=(type,props)=>({type,props});
 const native=Object.fromEntries(['View','Text','Image','Pressable','FlatList','ScrollView','Modal','ActivityIndicator','RefreshControl'].map(n=>[n,n]));
 native.StyleSheet={create:s=>s};let width=360;native.useWindowDimensions=()=>({width,height:800});
@@ -20,7 +21,7 @@ function hooks(){let slots=[],cursor=0,effects=[];return {
   render(fn){cursor=0;effects=[];const tree=fn();effects.forEach(f=>f());return tree;},
 };}
 function load(path,modules={},react=hooks().react){
-  modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},...modules};
+  modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/lib/profile/badge':realBadge,...modules};
   modules={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},...modules};
   modules={'@/components/BuddyChatPanel':{BuddyChatPanel:'BuddyChatPanel'},'@/lib/chat/outbox-store':{clearChatOutbox:async()=>{}},'@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},'@/components/profile/profile-memory-map':{ProfileMemoryMap:'ProfileMemoryMap'},'@/components/buddy/travel-preferences-settings':{TravelPreferencesSettings:'TravelPreferencesSettings'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async()=>{}}},...modules};const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   modules={'@/hooks/use-journey-buddy':{useBuddyScreen(state){buddyScreens.push(state);},useBuddyGreetingsReset:()=>()=>{},useBuddyPreference:()=>({loaded:true,enabled:false,error:null,setEnabled(){}})},...modules};
@@ -61,24 +62,24 @@ test('profile journey and draft cards retain their routes, truthful facts and ph
 
 const buddyScreens=[];
 function accountHarness(initialParams={}){const h=hooks(),routes=[],loaders=[],feedCalls=[];let params=initialParams;let auth={loading:false,session:{access_token:'token-owner',user:{id:uid,email:'private@example.test',user_metadata:{display_name:'Real owner'}}}},finish,fail=false,calls=0,cancels=0;const recoveryCleared=[],tripsCleared=[];
-  let draftRefreshes=0;const draftState={data:[{id:'draft',title:'Actual draft'}],refresh(){draftRefreshes++;},retry(){},loading:false};const publishedState={data:{profile:null,journeys:[journey]},refresh(){},retry(){},loading:false};const savedState={data:[],refresh(){},retry(){},loading:false};
+  let draftRefreshes=0;const draftState={data:[{id:'draft',title:'Actual draft'}],refresh(){draftRefreshes++;},retry(){},loading:false};const publishedState={data:{profile:null,journeys:[journey]},refresh(){},retry(){},loading:false};const savedState={data:[],refresh(){},retry(){},loading:false};let statsRefreshes=0;const statsState={data:{followers:24,following:11},refresh(){statsRefreshes++;},retry(){},loading:false};
   const components=Object.fromEntries(['ProfileHeader','ProfileIdentity','ProfileCollections','ProfileDraftCard','ProfileJourneyCard','ProfileTabs'].map(n=>[n,n]));components.profileStyles=load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}).profileStyles;
   const modules={'expo-router':{useLocalSearchParams:()=>params,useRouter:()=>({push:r=>routes.push(r),setParams:update=>{params={...params,...update};}}),useFocusEffect:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/profile/profile-ui':components,
     '@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:(...args)=>{feedCalls.push(args);return 'profile-session';}}},
     '@/hooks/session-context':{useSessionState:()=>auth},'@/hooks/action-intent':{useActionIntent:()=>({cancel(){cancels++;}})},
-    '@/hooks/use-load':{useLoad:fn=>{loaders.push(fn);return [draftState,publishedState,savedState][(loaders.length-1)%3];}},
-    '@/lib/remix/queries':{loadPrivateDrafts:async()=>draftState.data,withDraftSources:(drafts,cards)=>drafts.map(d=>d.sourceId&&cards.has(d.sourceId)?{...d,source:cards.get(d.sourceId)}:d)},'@/hooks/use-draft-credits':{useDraftCredits:()=>new Map()},'@/lib/profile/queries':{loadPublicProfile:async()=>null,loadPublishedProfileJourneys:async()=>[journey]},
+    '@/hooks/use-load':{useLoad:fn=>{loaders.push(fn);return [draftState,publishedState,savedState,statsState][(loaders.length-1)%4];}},
+    '@/lib/remix/queries':{loadPrivateDrafts:async()=>draftState.data,withDraftSources:(drafts,cards)=>drafts.map(d=>d.sourceId&&cards.has(d.sourceId)?{...d,source:cards.get(d.sourceId)}:d)},'@/hooks/use-draft-credits':{useDraftCredits:()=>new Map()},'@/lib/profile/queries':{loadPublicProfile:async()=>null,loadPublishedProfileJourneys:async()=>[journey],loadProfileStats:async()=>null},
     '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null})},'@/lib/discovery/model':{safePhoto:()=>null},'@/lib/auth/queries':{signOutAccount:()=>{calls++;return new Promise((resolve,reject)=>{finish=()=>fail?reject(Error('failure')):resolve();});}},
     '@/lib/social/saved-queries':{loadSavedJourneys:async()=>savedState.data},
     '@/lib/create/recovery-store':{creationRecovery:{clearUser:async user=>{recoveryCleared.push(user);}}},
     '@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async user=>{tripsCleared.push(user);}}}};
   const {default:Screen}=load('src/app/account.tsx',modules,h.react);
-  return {render:()=>h.render(Screen),routes,loaders,feedCalls,draftState,publishedState,savedState,setParams:v=>params=v,setAuth:v=>auth=v,setFail:v=>fail=v,finish:()=>finish(),calls:()=>calls,cancels:()=>cancels,draftRefreshes:()=>draftRefreshes,recoveryCleared,tripsCleared};
+  return {render:()=>h.render(Screen),routes,loaders,feedCalls,draftState,publishedState,savedState,statsState,statsRefreshes:()=>statsRefreshes,setParams:v=>params=v,setAuth:v=>auth=v,setFail:v=>fail=v,finish:()=>finish(),calls:()=>calls,cancels:()=>cancels,draftRefreshes:()=>draftRefreshes,recoveryCleared,tripsCleared};
 }
 
 test('Account tabs preserve private draft entry, published cards, settings actions and guarded sign-out failure',async()=>{
   const h=accountHarness();let tree=h.render(),list=all(tree,'FlatList')[0];assert.equal(list.props.data[0].kind,'published');assert.equal(list.props.numColumns,3);
-  const authoritative=await h.loaders.at(-2)(new AbortController().signal);assert.equal(authoritative.profile.username,'real');assert.equal(authoritative.profile.displayName,'Real owner');
+  const authoritative=await h.loaders.at(-3)(new AbortController().signal);assert.equal(authoritative.profile.username,'real');assert.equal(authoritative.profile.displayName,'Real owner');
   let header=list.props.ListHeaderComponent;assert.equal(all(header,'ProfileTabs').length,0,'Count tiles are the single Account collection selector');assert.equal(all(header,'ProfileIdentity')[0].props.name,'Real owner');assert.equal(all(header,'ProfileCollections')[0].props.publishedCount,1);assert.equal(all(header,'ProfileCollections')[0].props.draftCount,1);
   all(header,'ProfileCollections')[0].props.onSelect('published');tree=h.render();list=all(tree,'FlatList')[0];assert.equal(list.props.data[0].kind,'published');assert.equal(list.props.renderItem({item:list.props.data[0]}).type,'ProfileJourneyCard');
   all(tree,'ProfileHeader')[0].props.onSettings();tree=h.render();assert.equal(all(tree,'Modal')[0].props.visible,true);
@@ -107,10 +108,11 @@ test('only the Map tab permits a map Buddy and Account settings suppress it with
 test('public Profile exposes only published data and gates owner tab navigation',()=>{
   const routes=[];let viewer=null,state={data:{profile:{id:uid,username:'real',displayName:'Actual creator',avatar:null,bio:'Bio'},journeys:[journey]}};
   const modules={'expo-router':{useFocusEffect:()=>{},useRouter:()=>({push:r=>routes.push(r)}),useLocalSearchParams:()=>({username:'real'})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,
-    '@/components/profile/profile-ui':{ProfileHeader:'ProfileHeader',ProfileIdentity:'ProfileIdentity',ProfileJourneyCard:'JourneyCard',ProfileTabs:'ProfileTabs',profileStyles:{}},
-    '@/hooks/session-context':{useSessionState:()=>({session:viewer?{user:{id:viewer}}:null})},'@/hooks/use-load':{useLoad:()=>state},'@/lib/profile/queries':{loadPublicProfile(){}}};
-  const {default:Screen}=load('src/app/profile/[username].tsx',modules);let tree=Screen(),list=all(tree,'FlatList')[0];let tabs=all(list.props.ListHeaderComponent,'ProfileTabs')[0];assert.equal(tabs.props.drafts,false);tabs.props.onSelect('drafts');assert.equal(routes.length,0);
-  viewer=uid;list=all(Screen(),'FlatList')[0];tabs=all(list.props.ListHeaderComponent,'ProfileTabs')[0];assert.equal(tabs.props.drafts,true);tabs.props.onSelect('drafts');assert.deepEqual(routes.at(-1),{pathname:'/account',params:{collection:'drafts'}});
+    '@/components/profile/profile-ui':{ProfileHeader:'ProfileHeader',ProfileIdentity:'ProfileIdentity',ProfileJourneyCard:'JourneyCard',ProfileCollections:'ProfileCollections',profileStyles:{}},
+    '@/hooks/session-context':{useSessionState:()=>({session:viewer?{user:{id:viewer}}:null})},'@/hooks/use-load':{useLoad:()=>state},'@/lib/profile/queries':{loadPublicProfile(){},loadProfileStats(){}}};
+  const {default:Screen}=load('src/app/profile/[username].tsx',modules);let tree=Screen(),list=all(tree,'FlatList')[0];let tabs=all(list.props.ListHeaderComponent,'ProfileCollections')[0];assert.deepEqual([...tabs.props.items],['published','map'],'Visitors see public collections only');tabs.props.onSelect('drafts');tabs.props.onSelect('saved');assert.equal(routes.length,0);
+  viewer=uid;list=all(Screen(),'FlatList')[0];tabs=all(list.props.ListHeaderComponent,'ProfileCollections')[0];assert.deepEqual([...tabs.props.items],['published','saved','drafts','map']);tabs.props.onSelect('drafts');assert.deepEqual(routes.at(-1),{pathname:'/account',params:{collection:'drafts'}});
+  const card=list.props.renderItem({item:journey,index:0});assert.equal(card.props.edgeToEdge,true,'Same edge-to-edge grid as Account');
   state={data:null,error:'Offline',retry(){}};assert.equal(all(Screen(),'Message')[0].props.body,'Offline');state={loading:true};assert.equal(all(Screen(),'BrandedLoading').length,1);
 });
 
@@ -257,7 +259,7 @@ test('Saved profile tab loads lazily, isolates token/accounts, aborts stale read
     '@/components/profile/profile-ui':components,'@/hooks/session-context':{useSessionState:()=>auth},
     '@/hooks/action-intent':{useActionIntent:()=>({cancel(){}})},'@/hooks/use-load':{useLoad},
     '@/lib/remix/queries':{loadPrivateDrafts:async()=>[],withDraftSources:rows=>rows},'@/hooks/use-draft-credits':{useDraftCredits:()=>new Map()},
-    '@/lib/profile/queries':{loadPublishedProfileJourneys:async()=>[journey]},
+    '@/lib/profile/queries':{loadPublishedProfileJourneys:async()=>[journey],loadProfileStats:async()=>null},
     '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:auth.session?.user.id,displayName:'Owner'})},
     '@/lib/discovery/model':{safePhoto:()=>null},'@/lib/auth/queries':{signOutAccount:async()=>{}},
     '@/lib/create/recovery-store':{creationRecovery:{clearUser:async()=>{}}},
@@ -287,4 +289,46 @@ test('Saved profile tab loads lazily, isolates token/accounts, aborts stale read
     auth={...auth,error:null};tree=render();const leaving=requests.at(-1);choose(tree,'published');render();assert.equal(leaving.signal.aborted,true);
     auth={loading:false,session:null};assert.equal(all(render(),'FlatList').length,0);
   } finally {blur?.();assert.equal(foreground,null);h.dispose();native.AppState=previousAppState;}
+});
+
+test('identity card order: badge pill under the handle, three counts, connection buttons, then bio; unknown counts show a dash',()=>{
+  const components=shared(),connections={type:'ProfileConnections',props:{}};
+  const tree=components.ProfileIdentity({name:'Real traveler',username:'real_user',bio:'Real bio',stats:{journeys:6,followers:24,following:null},badge:{label:'Trailblazer',level:3},connections});
+  const kids=[tree.props.children].flat(Infinity).filter(Boolean);
+  const at=pred=>kids.findIndex(pred);
+  const statsAt=at(n=>all(n,'Text').some(t=>t.props.children==='Followers')),connAt=at(n=>n===connections),bioAt=at(n=>n.type==='Text'&&n.props.children==='Real bio');
+  assert.ok(statsAt>0&&connAt===statsAt+1&&bioAt===connAt+1,'identity row, counts, buttons, bio');
+  const labels=all(tree,'View').map(n=>n.props.accessibilityLabel).filter(Boolean);
+  assert.ok(labels.includes('6 journeys'));assert.ok(labels.includes('24 followers'));assert.ok(labels.includes('Following, count unavailable'));assert.ok(labels.includes('Traveller level: Trailblazer'));
+  assert.ok(all(tree,'Text').some(t=>t.props.children==='—'),'Unknown count is a dash, never zero');
+  const row=all(tree,'View')[1];assert.ok(all(row,'Text').some(t=>[t.props.children].flat().join('')==='@real_user'));assert.ok(all(row,'Text').some(t=>t.props.children==='Trailblazer'),'Pill sits in the name column');
+  assert.deepEqual(all(row,'Feather').map(n=>n.props.name),['award']);
+  assert.ok(all(components.ProfileIdentity({name:'N',stats:{journeys:1,followers:1,following:0}}),'View').some(n=>n.props.accessibilityLabel==='1 journey'),'Singular');
+  assert.equal(all(components.ProfileIdentity({name:'N',stats:{journeys:null,followers:null,following:null},badge:null}),'Feather').length,0,'No badge while journeys are loading');
+});
+
+test('visitor profile passes counts and level into the identity card and refreshes counts after Follow',()=>{
+  const j=n=>({id:'j'+n,stops:[{},{}]}),journeys=[j(1),j(2)];let refreshes=0;
+  const profile={id:uid,username:'real',displayName:'Actual creator',avatar:null,bio:null};
+  const loads=[{data:{profile,journeys}},{data:{followers:24,following:11},refresh(){refreshes++;}}];let n=0;
+  const modules={'expo-router':{useFocusEffect:fn=>fn(),useRouter:()=>({push(){}}),useLocalSearchParams:()=>({username:'real'})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,
+    '@/components/profile/profile-ui':{ProfileHeader:'ProfileHeader',ProfileIdentity:'ProfileIdentity',ProfileJourneyCard:'JourneyCard',ProfileCollections:'ProfileCollections',profileStyles:{}},
+    '@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},
+    '@/hooks/session-context':{useSessionState:()=>({session:null})},'@/hooks/use-load':{useLoad:()=>{const s=loads[n++%2];s.refresh??=()=>{};return s;}},'@/lib/profile/queries':{loadPublicProfile(){},loadProfileStats(){}}};
+  const {default:Screen}=load('src/app/profile/[username].tsx',modules);
+  const id=all(all(Screen(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];
+  assert.deepEqual(id.props.stats,{journeys:2,followers:24,following:11});assert.deepEqual(id.props.badge,{label:'Explorer',level:2});
+  assert.equal(id.props.count,undefined);refreshes=0;
+  id.props.connections.props.onChanged();assert.equal(refreshes,1,'Follow/Unfollow refreshes the counts');
+  loads[1]={data:null,refresh(){}};n=0;assert.deepEqual(all(all(Screen(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0].props.stats,{journeys:2,followers:null,following:null},'Failed counts fall back to dashes without an error');
+});
+
+test('Account passes counts and level into the identity card; badge hidden while journeys load',()=>{
+  const h=accountHarness();let id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];
+  assert.deepEqual(id.props.stats,{journeys:1,followers:24,following:11});assert.deepEqual(id.props.badge,{label:'New Explorer',level:1});assert.equal(id.props.count,undefined);
+  h.publishedState.data=null;id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];
+  assert.equal(id.props.stats.journeys,null);assert.equal(id.props.badge,null);
+  h.statsState.data=null;id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];assert.equal(id.props.stats.followers,null);
+  const before=h.statsRefreshes();id.props.connections.props.onChanged();
+  assert.equal(h.statsRefreshes(),before+1);
 });
