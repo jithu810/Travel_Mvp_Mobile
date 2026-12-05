@@ -145,10 +145,10 @@ export default function AccountScreen() {
         renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
         ListHeaderComponent={<View style={fullWidthCollection ? s.accountInset : undefined} onLayout={event => { const next = event.nativeEvent.layout.height;if (next > 0) setHeaderHeight(previous => previous === next ? previous : next); }}>
           {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
-          <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar} owner onCreate={() => router.push('/create')}
-            stats={{ journeys: published.data ? published.data.journeys.length : null, followers: stats.data?.followers ?? null, following: stats.data?.following ?? null }}
+          <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar}
             badge={published.data ? travellerLevel(published.data.journeys) : null}
-            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats} /> : null} />
+            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats}
+              stats={{ journeys: published.data ? published.data.journeys.length : null, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} /> : null} />
           <ProfileCollections publishedCount={published.data ? published.data.journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
           {tab !== 'published' && tab !== 'map' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
           {(error || auth.error) && <Text accessibilityRole="alert" style={ui.body}>{error || auth.error}</Text>}

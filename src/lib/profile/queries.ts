@@ -36,17 +36,19 @@ export async function loadPublishedProfileJourneys(ownerId: string, signal: Abor
   return resolvePhotos(normalizeProfileJourneys(data, ownerId), signal);
 }
 
-export type ProfileStats = { followers: number; following: number };
-const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+// Each count is null when the backend omits it or sends something that is not a safe non-negative integer.
+export type ProfileStats = { friends: number | null; followers: number | null; following: number | null };
+const count = (value: unknown): number | null => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 
-// Fail-soft: the counts are decoration. Any error, abort or unexpected shape gives null (shown as "—"), never a thrown error.
+// Fail-soft PER KEY: the counts are decoration. An error, abort or non-object gives null; a missing or invalid key gives
+// null for that number only (shown as "—") so one bad key never hides the others. Never throws.
 export async function loadProfileStats(targetId: string, signal: AbortSignal): Promise<ProfileStats | null> {
   try {
     const client = publicSupabase;
     if (!isJourneyId(targetId) || !client) return null;
     const { data, error } = await client.rpc('get_profile_stats', { target_id: targetId }).abortSignal(signal);
     if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
-    const { followers, following } = data as Record<string, unknown>;
-    return isCount(followers) && isCount(following) ? { followers, following } : null;
+    const { friends, followers, following } = data as Record<string, unknown>;
+    return { friends: count(friends), followers: count(followers), following: count(following) };
   } catch { return null; }
 }

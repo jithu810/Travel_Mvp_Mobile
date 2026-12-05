@@ -30,14 +30,15 @@ function all(tree,type){if(!tree||typeof tree!=='object')return [];return [...(t
 const uid='22222222-2222-4222-8222-222222222222';const journey={id:'real',title:'Hill journey',destination:'Ponmudi',cover:'https://test/cover.jpg',durationDays:1,stops:[{},{}]};
 function shared(routes=[]){return load('src/components/profile/profile-ui.tsx',{'expo-router':{useFocusEffect:()=>{},useRouter:()=>({canGoBack:()=>true,back:()=>routes.push('back'),push:r=>routes.push(r)})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/discovery/journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:j=>j.durationDays+' day · '+j.stops.length+' stops'}});}
 
-test('reference profile composition retains real identity/avatar, owner-only functional edit and responsive touch targets',()=>{
+test('reference profile composition retains real identity/avatar, a compact avatar, and no big owner buttons (Edit lives in the stamp row)',()=>{
   const routes=[],components=shared(routes);
   for(width of [320,360,393,412]){
     const tree=components.ProfileIdentity({name:'Real traveler',username:'real_user',bio:'Real bio',avatar:'https://test/avatar',count:1,owner:true});
     assert.equal(tree.props.style.overflow,'hidden');assert.equal(all(tree,'DiscoveryGlobe').length,0);assert.equal(all(tree,'JourneyPhoto')[0].props.uri,'https://test/avatar');
     assert.ok(all(tree,'Text').some(n=>n.props.children==='Real bio'));assert.ok(all(tree,'Text').some(n=>[n.props.children].flat().join('')==='@real_user'));
-    const button=all(tree,'Pressable')[0];assert.equal(button.props.disabled,undefined);assert.equal(typeof button.props.onPress,'function');button.props.onPress();assert.equal(routes.at(-1),'/profile/edit');assert.ok(button.props.style({pressed:false})[0].minHeight>=48);
-    const avatar=all(tree,'View').find(n=>Array.isArray(n.props.style)&&n.props.style[1]?.width);assert.equal(avatar.props.style[1].width,width<360?56:60);
+    assert.equal(all(tree,'Pressable').length,0,'No Edit profile / New journey buttons on the card');
+    assert.ok(!all(tree,'Text').some(n=>['Edit profile','New journey'].includes(n.props.children)));assert.deepEqual(routes,[]);
+    const avatar=all(tree,'View').find(n=>Array.isArray(n.props.style)&&n.props.style[1]?.width);assert.equal(avatar.props.style[1].width,width<360?48:52);
   }
   const visitor=components.ProfileIdentity({name:'Visitor',count:0});assert.equal(all(visitor,'Pressable').length,0);assert.equal(all(visitor,'JourneyPhoto').length,0);
   const tabs=components.ProfileTabs({selected:'published',onSelect(){}});assert.deepEqual(all(tabs,'Pressable').map(n=>n.props.accessibilityLabel),['Published journeys','Travel map of published journey stops'],'No private Drafts tab for a visitor');
@@ -62,7 +63,7 @@ test('profile journey and draft cards retain their routes, truthful facts and ph
 
 const buddyScreens=[];
 function accountHarness(initialParams={}){const h=hooks(),routes=[],loaders=[],feedCalls=[];let params=initialParams;let auth={loading:false,session:{access_token:'token-owner',user:{id:uid,email:'private@example.test',user_metadata:{display_name:'Real owner'}}}},finish,fail=false,calls=0,cancels=0;const recoveryCleared=[],tripsCleared=[];
-  let draftRefreshes=0;const draftState={data:[{id:'draft',title:'Actual draft'}],refresh(){draftRefreshes++;},retry(){},loading:false};const publishedState={data:{profile:null,journeys:[journey]},refresh(){},retry(){},loading:false};const savedState={data:[],refresh(){},retry(){},loading:false};let statsRefreshes=0;const statsState={data:{followers:24,following:11},refresh(){statsRefreshes++;},retry(){},loading:false};
+  let draftRefreshes=0;const draftState={data:[{id:'draft',title:'Actual draft'}],refresh(){draftRefreshes++;},retry(){},loading:false};const publishedState={data:{profile:null,journeys:[journey]},refresh(){},retry(){},loading:false};const savedState={data:[],refresh(){},retry(){},loading:false};let statsRefreshes=0;const statsState={data:{friends:3,followers:24,following:11},refresh(){statsRefreshes++;},retry(){},loading:false};
   const components=Object.fromEntries(['ProfileHeader','ProfileIdentity','ProfileCollections','ProfileDraftCard','ProfileJourneyCard','ProfileTabs'].map(n=>[n,n]));components.profileStyles=load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}).profileStyles;
   const modules={'expo-router':{useLocalSearchParams:()=>params,useRouter:()=>({push:r=>routes.push(r),setParams:update=>{params={...params,...update};}}),useFocusEffect:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/profile/profile-ui':components,
     '@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:(...args)=>{feedCalls.push(args);return 'profile-session';}}},
@@ -130,9 +131,9 @@ test('collection tiles use loaded counts, distinguish unknown from zero and sele
   const unknown=ProfileCollections({publishedCount:null,draftCount:null,selected:'drafts',onSelect(){}});
   assert.ok(all(unknown,'Pressable').slice(0,3).every(n=>n.props.accessibilityLabel.includes('count unavailable')));
 });
-test('account hero actions route correctly and deletion refreshes drafts and announces success',()=>{
+test('account card has no Create/Edit buttons (stamps and bottom navigation own them) and deletion refreshes drafts and announces success',()=>{
   const h=accountHarness({collection:'drafts'});let list=all(h.render(),'FlatList')[0],header=list.props.ListHeaderComponent;
-  all(header,'ProfileIdentity')[0].props.onCreate();assert.equal(h.routes.at(-1),'/create');
+  assert.equal(all(header,'ProfileIdentity')[0].props.onCreate,undefined);assert.equal(all(header,'ProfileIdentity')[0].props.owner,undefined);assert.deepEqual(h.routes,[]);
   const card=list.props.renderItem({item:list.props.data[0]});assert.equal(card.type,'ProfileDraftCard');
   assert.equal(h.draftRefreshes(),0);card.props.onDeleted();assert.equal(h.draftRefreshes(),1);
   list=all(h.render(),'FlatList')[0];assert.ok(all(list.props.ListHeaderComponent,'Text').some(n=>n.props.children==='Draft deleted.'));
@@ -291,44 +292,44 @@ test('Saved profile tab loads lazily, isolates token/accounts, aborts stale read
   } finally {blur?.();assert.equal(foreground,null);h.dispose();native.AppState=previousAppState;}
 });
 
-test('identity card order: badge pill under the handle, three counts, connection buttons, then bio; unknown counts show a dash',()=>{
+test('identity card order: badge pill under the handle, then the connections slot (counts + stamps), then bio',()=>{
   const components=shared(),connections={type:'ProfileConnections',props:{}};
-  const tree=components.ProfileIdentity({name:'Real traveler',username:'real_user',bio:'Real bio',stats:{journeys:6,followers:24,following:null},badge:{label:'Trailblazer',level:3},connections});
+  const tree=components.ProfileIdentity({name:'Real traveler',username:'real_user',bio:'Real bio',badge:{label:'Trailblazer',level:3},connections});
   const kids=[tree.props.children].flat(Infinity).filter(Boolean);
   const at=pred=>kids.findIndex(pred);
-  const statsAt=at(n=>all(n,'Text').some(t=>t.props.children==='Followers')),connAt=at(n=>n===connections),bioAt=at(n=>n.type==='Text'&&n.props.children==='Real bio');
-  assert.ok(statsAt>0&&connAt===statsAt+1&&bioAt===connAt+1,'identity row, counts, buttons, bio');
+  const connAt=at(n=>n===connections),bioAt=at(n=>n.type==='Text'&&n.props.children==='Real bio');
+  assert.ok(connAt>0&&bioAt===connAt+1,'identity row, connections (counts + stamps), bio');
   const labels=all(tree,'View').map(n=>n.props.accessibilityLabel).filter(Boolean);
-  assert.ok(labels.includes('6 journeys'));assert.ok(labels.includes('24 followers'));assert.ok(labels.includes('Following, count unavailable'));assert.ok(labels.includes('Traveller level: Trailblazer'));
-  assert.ok(all(tree,'Text').some(t=>t.props.children==='—'),'Unknown count is a dash, never zero');
+  assert.ok(labels.includes('Traveller level: Trailblazer'));
+  assert.equal(all(tree,'Text').some(t=>['Followers','Following','Buddies','Journeys'].includes(t.props.children)),false,'Counts are rendered by ProfileConnections, not the identity');
   const row=all(tree,'View')[1];assert.ok(all(row,'Text').some(t=>[t.props.children].flat().join('')==='@real_user'));assert.ok(all(row,'Text').some(t=>t.props.children==='Trailblazer'),'Pill sits in the name column');
   assert.deepEqual(all(row,'Feather').map(n=>n.props.name),['award']);
-  assert.ok(all(components.ProfileIdentity({name:'N',stats:{journeys:1,followers:1,following:0}}),'View').some(n=>n.props.accessibilityLabel==='1 journey'),'Singular');
-  assert.equal(all(components.ProfileIdentity({name:'N',stats:{journeys:null,followers:null,following:null},badge:null}),'Feather').length,0,'No badge while journeys are loading');
+  assert.equal(all(components.ProfileIdentity({name:'N',badge:null}),'Feather').length,0,'No badge while journeys are loading');
 });
 
 test('visitor profile passes counts and level into the identity card and refreshes counts after Follow',()=>{
   const j=n=>({id:'j'+n,stops:[{},{}]}),journeys=[j(1),j(2)];let refreshes=0;
   const profile={id:uid,username:'real',displayName:'Actual creator',avatar:null,bio:null};
-  const loads=[{data:{profile,journeys}},{data:{followers:24,following:11},refresh(){refreshes++;}}];let n=0;
+  const loads=[{data:{profile,journeys}},{data:{friends:3,followers:24,following:11},refresh(){refreshes++;}}];let n=0;
   const modules={'expo-router':{useFocusEffect:fn=>fn(),useRouter:()=>({push(){}}),useLocalSearchParams:()=>({username:'real'})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,
     '@/components/profile/profile-ui':{ProfileHeader:'ProfileHeader',ProfileIdentity:'ProfileIdentity',ProfileJourneyCard:'JourneyCard',ProfileCollections:'ProfileCollections',profileStyles:{}},
     '@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},
     '@/hooks/session-context':{useSessionState:()=>({session:null})},'@/hooks/use-load':{useLoad:()=>{const s=loads[n++%2];s.refresh??=()=>{};return s;}},'@/lib/profile/queries':{loadPublicProfile(){},loadProfileStats(){}}};
   const {default:Screen}=load('src/app/profile/[username].tsx',modules);
   const id=all(all(Screen(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];
-  assert.deepEqual(id.props.stats,{journeys:2,followers:24,following:11});assert.deepEqual(id.props.badge,{label:'Explorer',level:2});
+  assert.deepEqual(id.props.connections.props.stats,{journeys:2,friends:3,followers:24});assert.equal(id.props.stats,undefined);assert.equal(id.props.owner,undefined);assert.deepEqual(id.props.badge,{label:'Explorer',level:2});
   assert.equal(id.props.count,undefined);refreshes=0;
   id.props.connections.props.onChanged();assert.equal(refreshes,1,'Follow/Unfollow refreshes the counts');
-  loads[1]={data:null,refresh(){}};n=0;assert.deepEqual(all(all(Screen(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0].props.stats,{journeys:2,followers:null,following:null},'Failed counts fall back to dashes without an error');
+  loads[1]={data:null,refresh(){}};n=0;assert.deepEqual(all(all(Screen(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0].props.connections.props.stats,{journeys:2,friends:null,followers:null},'Failed counts fall back to dashes without an error');
+  loads[1]={data:{followers:24,following:11},refresh(){}};n=0;assert.deepEqual(all(all(Screen(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0].props.connections.props.stats,{journeys:2,friends:null,followers:24},'A missing friends key only blanks Buddies');
 });
 
 test('Account passes counts and level into the identity card; badge hidden while journeys load',()=>{
   const h=accountHarness();let id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];
-  assert.deepEqual(id.props.stats,{journeys:1,followers:24,following:11});assert.deepEqual(id.props.badge,{label:'New Explorer',level:1});assert.equal(id.props.count,undefined);
+  assert.deepEqual(id.props.connections.props.stats,{journeys:1,friends:3,followers:24});assert.deepEqual(id.props.badge,{label:'New Explorer',level:1});assert.equal(id.props.count,undefined);
   h.publishedState.data=null;id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];
-  assert.equal(id.props.stats.journeys,null);assert.equal(id.props.badge,null);
-  h.statsState.data=null;id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];assert.equal(id.props.stats.followers,null);
+  assert.equal(id.props.connections.props.stats.journeys,null);assert.equal(id.props.badge,null);
+  h.statsState.data=null;id=all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0];assert.equal(id.props.connections.props.stats.followers,null);assert.equal(id.props.connections.props.stats.friends,null);
   const before=h.statsRefreshes();id.props.connections.props.onChanged();
   assert.equal(h.statsRefreshes(),before+1);
 });

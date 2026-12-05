@@ -391,7 +391,7 @@ test('Map is an accessible option beside existing collections on own and public 
 function accountScreen() {
   const h = hooks(); const states = [];
   const make = data => { const state = { data, loading: false, refreshing: false, error: null, refreshCount: 0, retry() {} }; state.refresh = () => { state.refreshCount++; }; return state; };
-  const drafts = make([{ id: 'draft', title: 'Private draft' }]), published = make({ profile: null, journeys: [{ id: jid(1), title: 'Published', stops: [] }] }), saved = make([]), stats = make({ followers: 24, following: 11 });
+  const drafts = make([{ id: 'draft', title: 'Private draft' }]), published = make({ profile: null, journeys: [{ id: jid(1), title: 'Published', stops: [] }] }), saved = make([]), stats = make({ friends: 3, followers: 24, following: 11 });
   let calls = 0, focus, foreground;
   const components = Object.fromEntries(['ProfileHeader', 'ProfileIdentity', 'ProfileCollections', 'ProfileDraftCard', 'ProfileJourneyCard'].map(n => [n, n])); components.profileStyles = {};
   // Screen-level AppState listener for this harness (registered when focus runs).
@@ -456,7 +456,7 @@ test('public profile Map tab shows the creator map for every viewer; Drafts stil
   const routes = []; let viewer = null; const h = hooks();
   const state = { data: { profile: { id: owner, username: 'creator', displayName: 'Creator', avatar: null, bio: null }, journeys: [{ id: jid(1) }] }, loading: false, refreshing: false, error: null, refresh() { profileRefreshes++; }, retry() {} };
   let profileRefreshes = 0, statsRefreshes = 0, useLoadCalls = 0;
-  const statsState = { data: { followers: 24, following: 11 }, loading: false, refreshing: false, error: null, refresh() { statsRefreshes++; }, retry() {} };
+  const statsState = { data: { friends: 3, followers: 24, following: 11 }, loading: false, refreshing: false, error: null, refresh() { statsRefreshes++; }, retry() {} };
   let focus;
   const { default: Screen } = load('src/app/profile/[username].tsx', {
     'expo-router': { useFocusEffect: fn => { focus = fn; }, useRouter: () => ({ push: r => routes.push(r) }), useLocalSearchParams: () => ({ username: 'creator' }) },

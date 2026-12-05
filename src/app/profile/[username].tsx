@@ -70,9 +70,9 @@ export default function CreatorProfileScreen() {
         refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={refreshAll} tintColor={colors.ink} />}
         ListHeaderComponent={<View style={s.accountInset} onLayout={event => { const next = event.nativeEvent.layout.height;if (next > 0) setHeaderHeight(previous => previous === next ? previous : next); }}>
           {state.error && <Message title="Couldn’t refresh this profile" body={state.error} retry={state.refresh} />}
-          <ProfileIdentity name={name} username={value.profile.username} bio={value.profile.bio} avatar={value.profile.avatar} owner={owner}
-            stats={{ journeys: value.journeys.length, followers: stats.data?.followers ?? null, following: stats.data?.following ?? null }} badge={travellerLevel(value.journeys)}
-            connections={<ProfileConnections key={value.profile.id} targetId={value.profile.id} name={name} compact onChanged={refreshStats} />} />
+          <ProfileIdentity name={name} username={value.profile.username} bio={value.profile.bio} avatar={value.profile.avatar} badge={travellerLevel(value.journeys)}
+            connections={<ProfileConnections key={value.profile.id} targetId={value.profile.id} name={name} compact onChanged={refreshStats}
+              stats={{ journeys: value.journeys.length, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} />} />
           <ProfileCollections items={owner ? ownerCollections : visitorCollections} publishedCount={value.journeys.length} draftCount={null} selected={tab} onSelect={selectCollection} />
         </View>}
         ListEmptyComponent={tab === 'map' ? <ProfileMemoryMap key={value.profile.id} ownerId={value.profile.id} refreshKey={mapRefresh} reloadKey={mapReload} owner={owner} fullBleed mapHeight={mapHeight} onScreen={mapOnScreen} journeyCovers={value.journeys} />

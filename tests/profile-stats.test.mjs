@@ -35,19 +35,27 @@ function queries({ rpc, client = true, id = '11111111-1111-4111-8111-11111111111
 }
 
 test('loadProfileStats calls the anonymous RPC with the target id and returns validated counts', async () => {
-  const q = queries({ rpc: () => ({ data: { followers: 24, following: 0 }, error: null }) });
+  const q = queries({ rpc: () => ({ data: { friends: 3, followers: 24, following: 0 }, error: null }) });
   const signal = new AbortController().signal;
-  assert.deepEqual(await q.load(undefined, signal), { followers: 24, following: 0 });
+  assert.deepEqual(await q.load(undefined, signal), { friends: 3, followers: 24, following: 0 });
   assert.deepEqual(q.calls[0], ['get_profile_stats', { target_id: '11111111-1111-4111-8111-111111111111' }]);
   assert.equal(q.calls[1][1], signal);
 });
 
-test('loadProfileStats fails soft: errors, throws, bad ids, missing client and invalid shapes all give null', async () => {
-  const bad = [null, 'x', [], {}, { followers: 1 }, { followers: -1, following: 0 }, { followers: 1.5, following: 0 }, { followers: '3', following: 0 },
-    { followers: NaN, following: 0 }, { followers: Infinity, following: 0 }, { followers: Number.MAX_SAFE_INTEGER + 1, following: 0 }, { followers: 1, following: null }];
-  for (const data of bad) assert.equal(await queries({ rpc: () => ({ data, error: null }) }).load(), null, JSON.stringify(data));
-  assert.equal(await queries({ rpc: () => ({ data: { followers: 1, following: 1 }, error: { message: 'function does not exist' } }) }).load(), null, 'RPC not deployed yet');
+test('loadProfileStats is fail-soft per key: a missing or invalid key only nulls that number', async () => {
+  const load = data => queries({ rpc: () => ({ data, error: null }) }).load();
+  assert.deepEqual(await load({ followers: 24, following: 11 }), { friends: null, followers: 24, following: 11 }, 'friends not deployed yet');
+  assert.deepEqual(await load({ friends: 'x', followers: 24, following: 11 }), { friends: null, followers: 24, following: 11 });
+  assert.deepEqual(await load({ friends: 2, followers: -1, following: 1.5 }), { friends: 2, followers: null, following: null });
+  assert.deepEqual(await load({ friends: Infinity, followers: NaN, following: Number.MAX_SAFE_INTEGER + 1 }), { friends: null, followers: null, following: null });
+  assert.deepEqual(await load({ friends: null, followers: '3', following: 0 }), { friends: null, followers: null, following: 0 });
+  assert.deepEqual(await load({}), { friends: null, followers: null, following: null });
+});
+
+test('loadProfileStats fails soft: errors, throws, bad ids, missing client and non-object payloads give null', async () => {
+  for (const data of [null, 'x', [], 5]) assert.equal(await queries({ rpc: () => ({ data, error: null }) }).load(), null, JSON.stringify(data));
+  assert.equal(await queries({ rpc: () => ({ data: { friends: 1, followers: 1, following: 1 }, error: { message: 'function does not exist' } }) }).load(), null, 'RPC not deployed yet');
   assert.equal(await queries({ rpc: () => { throw new Error('network'); } }).load(), null);
-  assert.equal(await queries({ rpc: () => ({ data: { followers: 1, following: 1 }, error: null }) }).load('not-a-uuid'), null);
+  assert.equal(await queries({ rpc: () => ({ data: { friends: 1, followers: 1, following: 1 }, error: null }) }).load('not-a-uuid'), null);
   assert.equal(await queries({ client: false }).load(), null);
 });

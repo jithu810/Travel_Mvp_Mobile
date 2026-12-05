@@ -95,7 +95,7 @@ export function connectionPort(targetId: string, userId: string, _accessToken?: 
       return await Promise.race([(async () => { await verify(); const result = await operation(controller.signal); check(); await verify(); return result; })(), deadline]);
     } catch (reason) {
       const safeMessages = [unavailable, 'Sign in to use connections.', 'Connection changed. Refresh before trying again.',
-        'Too many friend requests. Please try later.', 'Connections request cancelled. Please retry.', 'Invalid connections list.', 'Invalid connection action.',
+        'Too many buddy requests. Please try later.', 'Connections request cancelled. Please retry.', 'Invalid connections list.', 'Invalid connection action.',
         'Couldn’t load connections. Please retry.', 'Couldn’t verify connections. Please retry.', 'Connection update unconfirmed. Refresh before trying again.'];
       const message = reason instanceof Error && safeMessages.includes(reason.message) ? reason.message
         : write ? 'Connection update unconfirmed. Refresh before trying again.' : 'Couldn’t load connections. Please retry.';
@@ -111,7 +111,7 @@ export function connectionPort(targetId: string, userId: string, _accessToken?: 
     if (error) {
       if (error.code === 'PGRST202' || error.code === '42883') throw new Error(unavailable);
       if (write && error.code === '40001') throw new Error('Connection changed. Refresh before trying again.');
-      if (write && error.code === '54000') throw new Error('Too many friend requests. Please try later.');
+      if (write && error.code === '54000') throw new Error('Too many buddy requests. Please try later.');
       throw new Error(write ? 'Connection update unconfirmed. Refresh before trying again.' : 'Couldn’t load connections. Please retry.');
     }
     return data;

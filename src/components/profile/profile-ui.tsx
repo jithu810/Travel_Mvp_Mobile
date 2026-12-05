@@ -42,18 +42,15 @@ function AtlasDecoration() {
   </View>;
 }
 
-export type ProfileIdentityStats = { journeys: number | null; followers: number | null; following: number | null };
+export type { ProfileIdentityStats } from './profile-stats-row';
 export type ProfileBadge = { label: string; level: 1 | 2 | 3 | 4 };
-const statItems = [{ id: 'journeys', one: 'journey', many: 'journeys', title: 'Journeys' }, { id: 'followers', one: 'follower', many: 'followers', title: 'Followers' }, { id: 'following', one: 'following', many: 'following', title: 'Following' }] as const;
 
-// Card order: avatar + name + handle + level, the three counts, connection buttons, then bio and owner actions.
-export function ProfileIdentity({ name, username, bio, avatar, count = null, owner = false, onCreate, connections, stats, badge }: {
-  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; owner?: boolean; onCreate?: () => void; connections?: ReactNode;
-  stats?: ProfileIdentityStats; badge?: ProfileBadge | null;
+// Card order: avatar + name + handle + level, then `connections` (counts row + stamp actions, owned by ProfileConnections), then bio.
+export function ProfileIdentity({ name, username, bio, avatar, count = null, connections, badge }: {
+  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; connections?: ReactNode; badge?: ProfileBadge | null;
 }) {
-  const router = useRouter();
   const { width } = useWindowDimensions();
-  const size = width < 360 ? 56 : 60;
+  const size = width < 360 ? 48 : 52;
   const [expandedBio, setExpandedBio] = useState<string | null>(null);
   const bioExpanded = expandedBio === bio;
   const protection = useBuddyProtectedBounds();
@@ -67,30 +64,16 @@ export function ProfileIdentity({ name, username, bio, avatar, count = null, own
         <Text accessibilityRole="header" accessibilityLabel={name} numberOfLines={2} style={s.name}>{name}</Text>
         {username && <Text style={s.handle}>@{username}</Text>}
         {badge && <View accessible accessibilityLabel={'Traveller level: ' + badge.label} style={s.badge}>
-          <Feather name="award" size={12} accessible={false} style={s.badgeIcon} /><Text accessible={false} style={s.badgeText}>{badge.label}</Text>
+          <Feather name="award" size={11} accessible={false} style={s.badgeIcon} /><Text accessible={false} style={s.badgeText}>{badge.label}</Text>
         </View>}
       </View>
     </View>
-    {stats && <View style={s.statsRow}>
-      {statItems.map(item => { const value = stats[item.id];
-        return <View key={item.id} accessible accessibilityLabel={value === null ? item.title + ', count unavailable' : value + ' ' + (value === 1 ? item.one : item.many)} style={s.stat}>
-          <Text accessible={false} style={s.statValue}>{value === null ? '—' : value}</Text><Text accessible={false} style={s.statLabel}>{item.title}</Text>
-        </View>; })}
-    </View>}
     {connections}
     {bio && (bio.length > 90 ? <View style={s.bioRow}>
       <Text numberOfLines={bioExpanded ? undefined : 2} style={[s.bio, s.bioCopy]}>{bio}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={bioExpanded ? 'Show less biography' : 'Read full biography'} accessibilityState={{ expanded: bioExpanded }} onPress={() => setExpandedBio(bioExpanded ? null : bio)} style={({ pressed }) => [s.bioToggle, pressed && s.pressed]}><Text style={s.bioToggleText}>{bioExpanded ? 'Less' : 'More'}</Text></Pressable>
     </View> : <Text style={s.bio}>{bio}</Text>)}
     {count !== null && <Text style={s.count}>{count} public {count === 1 ? 'journey' : 'journeys'}</Text>}
-    {owner && <View style={s.heroActions}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => router.push('/profile/edit')} style={({ pressed }) => [s.edit, pressed && s.pressed]}>
-        <Text accessible={false} style={s.editIcon}>✎</Text><Text style={s.editText}>Edit profile</Text>
-      </Pressable>
-      {onCreate && <Pressable accessibilityRole="button" accessibilityLabel="Create Journey" onPress={onCreate} style={({ pressed }) => [s.edit, s.create, pressed && s.pressed]}>
-        <Text accessible={false} style={s.createIcon}>+</Text><Text style={s.createText}>New journey</Text>
-      </Pressable>}
-    </View>}
   </View>;
 }
 
