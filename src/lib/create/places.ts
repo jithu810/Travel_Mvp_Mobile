@@ -13,7 +13,7 @@ export async function searchPlaces(query: string, destinationOnly: boolean, prox
   const term = query.trim();
   if (term.length < 3 || term.length > 200 || term.includes(';') || term.split(/\s+/).length > 20) throw new Error('Enter 3–200 characters, up to 20 words, without semicolons.');
   const url = new URL('https://api.mapbox.com/search/geocode/v6/forward');
-  url.search = new URLSearchParams({ q: term, access_token: token, autocomplete: 'true', permanent: 'true', limit: '5', language: 'en',
+  url.search = new URLSearchParams({ q: term, access_token: token, autocomplete: 'true', limit: '5', language: 'en',
     ...(destinationOnly ? { types: 'country,region,district,place,locality,neighborhood' } : {}),
     ...(proximity ? { proximity: proximity.longitude + ',' + proximity.latitude } : {}) }).toString();
   const controller = new AbortController(), abort = () => controller.abort();
