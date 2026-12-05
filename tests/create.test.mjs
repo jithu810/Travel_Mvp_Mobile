@@ -77,13 +77,13 @@ test('Mapbox normalization uses actual longitude/latitude and available place ID
   for (const geometry of [{ coordinates: [181,11] }, { coordinates: [22,91] }, { coordinates: ['22',11] }, {}]) assert.equal(places.normalizePlace({ ...feature, geometry }), null);
   assert.equal(places.normalizePlace({ ...feature, properties: {} }), null);
 });
-test('place transport requests permanent v6 search with real proximity and destination types', async () => {
+test('place transport requests temporary v6 search (no permanent flag) with real proximity and destination types', async () => {
   let requested;
   const result = await places.searchPlaces('Town', true, place, new AbortController().signal, 'pk.synthetic-test', async url => {
     requested = new URL(url); return { ok: true, json: async () => ({ features: [{ id: 'real', geometry: { coordinates: [22,11] }, properties: { name: 'Town' } }] }) };
   });
   assert.equal(requested.origin, 'https://api.mapbox.com'); assert.equal(requested.pathname, '/search/geocode/v6/forward');
-  assert.equal(requested.searchParams.get('permanent'), 'true'); assert.equal(requested.searchParams.get('proximity'), '0,0');
+  assert.equal(requested.searchParams.has('permanent'), false); assert.equal(requested.searchParams.get('proximity'), '0,0');
   assert.match(requested.searchParams.get('types'), /place/); assert.equal(result[0].latitude, 11);
 });
 test('search rejects missing token, invalid queries and failed/malformed transport without invented places', async () => {

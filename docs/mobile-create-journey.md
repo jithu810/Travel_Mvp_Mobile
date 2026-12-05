@@ -8,7 +8,7 @@ Created:
 - src/app/create.tsx — authenticated native creation form and save/publish feedback/navigation.
 - src/components/create/place-picker.tsx — labelled Mapbox destination and stop search/selection.
 - src/lib/create/model.ts — form validation, explicit payload construction, stop management, preview projection and submit guard.
-- src/lib/create/places.ts — permanent Geocoding v6 transport and strict coordinate projection.
+- src/lib/create/places.ts — temporary Geocoding v6 transport (permanent=true removed 2026-12-04: billed from the first request; storing temporary results is accepted for testing only until a storable geocoder replaces it) and strict coordinate projection.
 - src/lib/create/queries.ts — authenticated atomic save_journey RPC.
 - src/lib/create/id.ts — secure browser UUID generation with getRandomValues fallback.
 - src/lib/create/id.native.ts — optional Expo Crypto native module guard and UUID generation.
@@ -47,7 +47,7 @@ The existing Supabase client and SessionProvider are reused. The editor is keyed
 - KeyboardAvoidingView on iOS, scrollable safe-area layout, handled keyboard taps and drag dismissal.
 - No cover/stop photo upload in this milestone. Photos are optional in the existing save/publish validation; forms remain complete without them.
 
-Search reuses the web's https://api.mapbox.com/search/geocode/v6/forward endpoint, permanent=true, existing public token, geographic destination types, five-result limit, English labels and selected destination proximity for stops. Explicit Search limits requests while typing. In-flight results are aborted/invalidated when query changes, selection changes, saving disables the form, or the picker unmounts. Malformed results, missing tokens and invalid coordinates fail visibly instead of using fabricated locations.
+Search reuses the web's https://api.mapbox.com/search/geocode/v6/forward endpoint, temporary results (no permanent flag), existing public token, geographic destination types, five-result limit, English labels and selected destination proximity for stops. Explicit Search limits requests while typing. In-flight results are aborted/invalidated when query changes, selection changes, saving disables the form, or the picker unmounts. Malformed results, missing tokens and invalid coordinates fail visibly instead of using fabricated locations.
 
 Geocoding v6 searches towns/regions/streets/addresses; it is not a POI Search Box integration. This matches the inspected web transport. See [Mapbox API documentation](https://docs.mapbox.com/api/search/geocoding/).
 
@@ -80,7 +80,7 @@ The native UUID adapter uses requireOptionalNativeModule so an older client cann
 - TypeScript: passed.
 - ESLint with zero warnings: passed.
 - Full unit suite: 79/79 passed, including 62 prior auth/session/social/profile/Remix/private/map/story/discovery regressions and 17 new creation tests.
-- New tests cover required-field/range validation, private/public differences, optional rating/day values, repeated days, stop limits/IDs, duplicate location rejection, immutable reordering/removal projections, exact sequence/payload fields, actual coordinate ordering, missing-coordinate line gaps, permanent v6 request parameters, malformed/error search responses, synchronous save locks, safe/uncertain failures, auth enforcement, returned status/version checks, route expectations, secure v4 UUIDs and cancelled saves.
+- New tests cover required-field/range validation, private/public differences, optional rating/day values, repeated days, stop limits/IDs, duplicate location rejection, immutable reordering/removal projections, exact sequence/payload fields, actual coordinate ordering, missing-coordinate line gaps, temporary v6 request parameters (no permanent flag), malformed/error search responses, synchronous save locks, safe/uncertain failures, auth enforcement, returned status/version checks, route expectations, secure v4 UUIDs and cancelled saves.
 - Expo Doctor: 21/21 passed.
 - Expo dependency compatibility: packages up to date.
 - Android/iOS Hermes and web exports: passed. Bundle checks are not signed installable native builds or physical-device tests.
