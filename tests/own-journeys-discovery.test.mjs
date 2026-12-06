@@ -1,5 +1,6 @@
 import { appMobileTheme, lightPilotTheme } from './helpers/dark-pilot-harness.mjs';
 import { buddyGeometryStub } from './helpers/buddy-geometry-stub.mjs';
+import { arcPanelModules } from './helpers/arc-panel-stubs.mjs';
 import assert from 'node:assert/strict';
 import { test, after } from 'node:test';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -342,13 +343,16 @@ test('Home shows the only-own empty copy and the panel renders it in place of th
   const p = stateHarness();
   const { DiscoveryPanel } = load('src/components/discovery/discovery-panel.tsx', {
     './explore-tile': { ExploreTile: 'ExploreTile' },
-    react: p.hooks, 'react/jsx-runtime': runtime, 'react-native': { ...native, Animated: { View: 'AnimatedView', add: (a, b) => a + b } },
-    '@/lib/discovery/presentation': { discoveryCardWidth: () => 300 }, '@/hooks/use-discovery-sheet': { useDiscoverySheet: () => ({ height: 200, expanded: false, offset: { current: 0 }, responders: { handle: {}, content: {} } }) },
+    react: p.hooks, 'react/jsx-runtime': runtime, 'react-native': { ...native, Animated: { View: 'AnimatedView', add: (a, b) => a + b, FlatList: 'AnimatedFlatList' } },
+    ...arcPanelModules(), 'expo-router': { useFocusEffect() {} }, '@/hooks/use-discovery-sheet': { useDiscoverySheet: () => ({ height: 200, expanded: false, offset: { current: 0 }, responders: { handle: {}, content: {} } }) },
     './home-journey-card': { HomeJourneyCard: 'Card' }, './ui': { colors: {} },
   });
   const emptyCopy = props => {
     const tree = p.render(() => DiscoveryPanel({ journeys: [], selectedId: null, onLocate() {}, onOpen() {}, notice: '', onClear() {}, loading: false, refreshing: false, error: null, onRefresh() {}, onHeight() {}, onInteraction() {}, availableHeight: 720, availableWidth: 360, ...props }));
-    return all(list(tree).props.ListEmptyComponent).filter(n => n.type === 'Text').map(n => n.props.children).join(' ');
+    // The compact arc carousel is its own component; the panel hands it the empty-state element as `empty`.
+    const carousel = tree.find(n => n.props?.empty !== undefined && n.props.empty !== null);
+    assert.ok(carousel, 'Active compact layout passes the empty state to the carousel');
+    return all(carousel.props.empty).filter(n => n.type === 'Text').map(n => n.props.children).join(' ');
   };
   assert.equal(emptyCopy({ emptyText: 'Only your journeys so far. Find them in Search.' }), 'Only your journeys so far. Find them in Search.');
   assert.equal(emptyCopy({}), 'The next story is still to come. No public journeys yet.');
