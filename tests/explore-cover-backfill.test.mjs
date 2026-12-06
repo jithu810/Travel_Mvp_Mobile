@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildActivationSql, buildRollbackSql, validateOperation, TARGET, SOURCE_MANIFEST_SHA, REVIEW_PLAN_SHA } from '../scripts/explore-cover-backfill-plan.mjs';
 import { bindApprovedFiles, uploadVerifiedBatch, storageExistenceResult } from '../scripts/explore-cover-backfill-upload.mjs';

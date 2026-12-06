@@ -4,18 +4,26 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { arcPanelModules, arcRn, syncStore } from './helpers/arc-panel-stubs.mjs';
 // Execute the actual dependency-free shared theme in the component harness.
 const mobileTheme = {};
 new Function('exports', ts.transpileModule(readFileSync('src/theme/mobile-theme.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(mobileTheme);
 
 
+// The real pure carousel helpers (no React/RN imports), shared by the card and panel under test.
+const arcCarousel = {};
+new Function('exports', ts.transpileModule(readFileSync('src/lib/discovery/arc-carousel.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(arcCarousel);
+// react-native stub for the Home panel: Animated.FlatList is the compact arc carousel, FlatList the 3-column grid.
+const panelRn = arcRn();
+const socialReads = [];
+const panelSocial = arcPanelModules({ reads: socialReads });
 function load(file, dependencies, state = null, hookOverrides = {}) {
   dependencies={'@/hooks/use-navigation-scroll': { NavigationCompactContext: { Provider: 'CompactProvider' }, NavigationControlContext: { Provider: 'ControlProvider' }, useNavigationAnimation: () => ({ compact: false, progress: { interpolate: ({outputRange}) => outputRange[0] } }) }, './explore-tile':{ExploreTile:'ExploreTile'},...dependencies};
   dependencies={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},...dependencies};
   dependencies={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/hooks/use-journey-social':{useJourneySocial:()=>({state:null})},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...dependencies};
   const exports = {};
   const jsx = (type, props, key) => ({ type, props, key });
-  const react = { useRef:()=>({current:null}),useEffect:()=>{}, memo: fn => fn, useState: initial => typeof state === 'function' ? state(initial) : [state ?? initial, () => {}], useMemo: fn => fn(), useCallback: fn => fn, ...hookOverrides };
+  const react = { useRef:()=>({current:null}),useEffect:()=>{}, memo: fn => fn, useState: initial => typeof state === 'function' ? state(initial) : [state ?? initial, () => {}], useMemo: fn => fn(), useCallback: fn => fn, useSyncExternalStore: syncStore, ...hookOverrides };
   const rn = { StyleSheet: { create: value => value }, Platform: { OS: 'web' }, StatusBar: {}, useWindowDimensions: () => ({width:360,height:780}), Animated: {View:'View'} };
   for (const name of ['View', 'Text', 'Pressable', 'Image', 'TextInput']) rn[name] = name;
   const source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -23,6 +31,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if(name==='@/lib/first-outcome')return load('src/lib/first-outcome.ts',{});
     if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
     if(name==='@/lib/first-outcome')return load('src/lib/first-outcome.ts',{});
+    if(name==='@/lib/discovery/arc-carousel')return arcCarousel;
     if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return mobileTheme;
     if(name==='@/hooks/use-journey-buddy')return {useBuddyScreen(){}};
     if(name==='@/hooks/use-buddy-map-pins')return buddyMapPinsStub;
@@ -54,7 +63,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if(name==='@/hooks/use-discovery-viewer' && !(name in dependencies))return {useDiscoveryViewer:()=>({pending:false,id:null})};
     if(name==='expo-router')return {Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),...dependencies[name]};
     if (name in dependencies) return name==='@/lib/discovery/map'?{worldCamera:{centerCoordinate:[35,18]},...dependencies[name]}:dependencies[name];
-    if(name==='@/components/branded-loading')return {BrandedLoading:'BrandedLoading'};if(name==='@/components/buddy/buddy-intro')return {BuddyIntro:'BuddyIntro'};throw Error(name);
+    if(name in panelSocial&&name!=='@/lib/discovery/arc-carousel'&&name!=='@/hooks/session-context')return panelSocial[name];if(name==='@/components/branded-loading')return {BrandedLoading:'BrandedLoading'};if(name==='@/components/buddy/buddy-intro')return {BuddyIntro:'BuddyIntro'};throw Error(name);
   }, exports);
   return exports;
 }
@@ -213,47 +222,69 @@ test('Home embeds place search; Account and navigation retain existing routes an
   }
 });
 const journey = { id: 'journey-a', cover: 'https://example.invalid/portrait.jpg', title: 'Coastal weekend', destination: 'Coast', creatorName: 'Traveler', stops: [{ id: 'stop' }] };
-function card(cover = journey.cover, failed = null, expanded = true) {
+function card(cover = journey.cover, failed = null) {
   const calls = [];
   const component = load('src/components/discovery/home-journey-card.tsx', {
     '@/lib/discovery/model': { journeyFacts: j => j.stops.length + ' stops' }, './ui': { colors },
   }, failed);
-  return { calls, all: nodes(component.HomeJourneyCard({ journey: { ...journey, cover }, expanded, width: 300, selected: false, onOpen: id => calls.push(['open', id]), onLocate: id => calls.push(['locate', id]) })) };
+  return { calls, all: nodes(component.HomeJourneyCard({ journey: { ...journey, cover }, index: 0, liked: false, likes: null, width: 300, selected: false, onOpen: id => calls.push(['open', id]), onLocate: id => calls.push(['locate', id]) })) };
 }
-test('Home fills photo frames without blurred side panels and uses 16:9 expanded covers', () => {
-  for (const expanded of [false, true]) {
-    const { all } = card(journey.cover, null, expanded);
-    const images = all.filter(n => n.type === 'Image');
-    assert.equal(images.length, 1);
-    const photo = images[0];
-    assert.equal(photo.props.resizeMode, 'cover');
-    assert.equal(photo.props.accessibilityLabel, journey.title + ' cover photo');
-    assert.equal(photo.props.blurRadius, undefined);
-    assert.equal(photo.props.source.uri, journey.cover);
-    const frame = all.find(n => n.props?.children === photo);
-    const frameStyle = Object.assign({}, ...frame.props.style.filter(Boolean));
-    assert.equal(frameStyle.overflow, 'hidden');
-    assert.equal(frameStyle.width, expanded ? '100%' : 96);
-    assert.equal(frameStyle.height, expanded ? Math.round(300 * 9 / 16) : 84);
-    if (expanded) assert.equal(frameStyle.aspectRatio, 16 / 9);
-  }
+const action = (node, actionName) => node.props.onAccessibilityAction({ nativeEvent: { actionName } });
+test('Home fills the photo-forward card with the cover, a fixed arc card height and no side panels', () => {
+  const { all } = card();
+  const images = all.filter(n => n.type === 'Image');
+  assert.equal(images.length, 1);
+  const photo = images[0];
+  assert.equal(photo.props.resizeMode, 'cover');
+  assert.equal(photo.props.accessibilityLabel, journey.title + ' cover photo');
+  assert.equal(photo.props.blurRadius, undefined);
+  assert.equal(photo.props.source.uri, journey.cover);
+  const frame = all.find(n => n.props?.children === photo);
+  const frameStyle = Object.assign({}, ...[frame.props.style].flat().filter(Boolean));
+  assert.equal(frameStyle.overflow, 'hidden');
+  assert.equal(frameStyle.width, undefined, 'Cover fills the card (absolute fill), it no longer has a 96dp thumbnail frame');
+  assert.equal(frameStyle.height, undefined);
+  const root = Object.assign({}, ...all[0].props.style.filter(Boolean));
+  assert.equal(root.width, 300);
+  assert.equal(root.height, arcCarousel.ARC_CARD_HEIGHT, 'Compact card has one fixed height so the sheet budget is stable');
+  assert.equal(root.overflow, 'hidden');
+  const overlays = all.filter(n => n.type === 'View' && n.props.pointerEvents === 'none');
+  assert.equal(overlays.length, 2, 'Scrim and text overlay never intercept the card press');
 });
-test('Home retains title, author, count, Locate and both Story entry points (card and Explore journey)', () => {
+test('Home retains title, author and count; Locate and Open are card accessibility actions, not buttons', () => {
   const { all, calls } = card();
   const texts = all.filter(n => n.type === 'Text').map(n => [n.props.children].flat().join(''));
   for (const text of [journey.title, 'By Traveler', '1']) assert.ok(texts.includes(text));
   assert.ok(all.some(n => n.type === 'Feather' && n.props.name === 'map-pin'));
-  for (const label of ['Locate journey: Coastal weekend', 'Explore journey: Coastal weekend', 'Open journey: Coastal weekend, Coast, 1 stops']) all.find(n => n.props?.accessibilityLabel === label).props.onPress();
-  assert.deepEqual(calls, [['locate', journey.id], ['open', journey.id], ['open', journey.id]]);
+  const labels = all.map(n => String(n.props?.accessibilityLabel ?? ''));
+  assert.ok(!labels.some(label => label.startsWith('Locate journey') || label.startsWith('Explore journey')), 'Locate and Explore journey buttons are removed');
+  assert.equal(all.filter(n => n.type === 'Pressable').length, 1, 'One press target: the whole card');
+  const open = all.find(n => n.props?.accessibilityLabel === 'Open journey: Coastal weekend, Coast, 1 stops');
+  assert.equal(open.props.accessibilityRole, 'button');
+  assert.equal(open.props.accessibilityHint, 'Opens Journey Story');
+  assert.deepEqual(open.props.accessibilityActions, [{ name: 'activate', label: 'Open journey' }, { name: 'locate', label: 'Locate on globe' }]);
+  open.props.onPress(); action(open, 'locate'); action(open, 'activate'); action(open, 'magicTap');
+  assert.deepEqual(calls, [['open', journey.id], ['locate', journey.id], ['open', journey.id]], 'Unknown actions do nothing');
 });
-test('Home cards show a display-only like count, including 0, in compact and expanded layouts', () => {
-  for (const expanded of [false, true]) {
+test('Home card press can be overridden by the carousel (side tap centres) without touching the open action', () => {
+  const calls = [];
+  const component = load('src/components/discovery/home-journey-card.tsx', { '@/lib/discovery/model': { journeyFacts: () => '1 stops' } });
+  const all = nodes(component.HomeJourneyCard({ journey, index: 7, liked: false, likes: null, width: 300, selected: true, onOpen: id => calls.push(['open', id]), onLocate: id => calls.push(['locate', id]), onPress: index => calls.push(['press', index]) }));
+  const open = all.find(n => n.type === 'Pressable');
+  open.props.onPress();
+  assert.deepEqual(calls, [['press', 7]], 'onPress(index) replaces the default open');
+  action(open, 'activate');
+  assert.deepEqual(calls, [['press', 7], ['open', journey.id]], 'Screen-reader Open journey still opens directly');
+  assert.deepEqual(open.props.accessibilityState, { selected: true });
+});
+test('Home cards show a display-only like count, including 0', () => {
+  {
     for (const [likes, label] of [[0, '0 likes'], [1, '1 like'], [12, '12 likes']]) {
       const component = load('src/components/discovery/home-journey-card.tsx', {
         '@/lib/discovery/model': { journeyFacts: j => j.stops.length + ' stops' }, './ui': { colors },
       });
       const calls = [];
-      const all = nodes(component.HomeJourneyCard({ journey: { ...journey, likes }, expanded, width: 300, selected: false, onOpen: id => calls.push(['open', id]), onLocate: id => calls.push(['locate', id]) }));
+      const all = nodes(component.HomeJourneyCard({ journey, index: 0, liked: false, likes, width: 300, selected: false, onOpen: id => calls.push(['open', id]), onLocate: id => calls.push(['locate', id]) }));
       const count = all.filter(n => n.type === 'Text' && n.props.accessibilityLabel === label);
       assert.equal(count.length, 1, label);
       assert.equal([count[0].props.children].flat().join(''), '♡ ' + likes);
@@ -269,7 +300,7 @@ test('Home cards show a display-only like count, including 0, in compact and exp
       const open = all.find(n => n.props?.accessibilityLabel === 'Open journey: Coastal weekend, Coast, 1 stops, ' + label);
       assert.equal(open.props.accessibilityHint, 'Opens Journey Story');
       open.props.onPress();
-      for (const action of ['Locate journey: Coastal weekend', 'Explore journey: Coastal weekend']) all.find(n => n.props?.accessibilityLabel === action).props.onPress();
+      action(open, 'locate'); action(open, 'activate');
       assert.deepEqual(calls, [['open', journey.id], ['locate', journey.id], ['open', journey.id]]);
       assert.ok(!all.some(n => /like/i.test(String(n.props?.accessibilityLabel ?? '')) && n.type === 'Pressable' && !String(n.props.accessibilityLabel).startsWith('Open journey')), 'No like toggle on Home');
     }
@@ -277,7 +308,7 @@ test('Home cards show a display-only like count, including 0, in compact and exp
       const component = load('src/components/discovery/home-journey-card.tsx', {
         '@/lib/discovery/model': { journeyFacts: j => j.stops.length + ' stops' }, './ui': { colors },
       });
-      const all = nodes(component.HomeJourneyCard({ journey: { ...journey, likes }, expanded, width: 300, selected: false, onOpen() {}, onLocate() {} }));
+      const all = nodes(component.HomeJourneyCard({ journey, index: 0, liked: false, likes, width: 300, selected: false, onOpen() {}, onLocate() {} }));
       assert.ok(!all.some(n => n.type === 'Text' && [n.props.children].flat().join('').includes('♡')), 'Unknown count shows nothing');
       assert.ok(all.some(n => n.props?.accessibilityLabel === 'Open journey: Coastal weekend, Coast, 1 stops'));
     }
@@ -290,26 +321,25 @@ test('missing/failed photos retain fallback and a changed URI recovers', () => {
   assert.equal(card('https://example.invalid/new.jpg', journey.cover).all.filter(n => n.type === 'Image').length, 1);
 });
 
-test('Home heart fills red only for the verified current viewer and never writes', () => {
-  for (const expanded of [false, true]) for (const state of [null, { liked: false, likes: 12 }, { liked: true, likes: 13 }]) {
-    let writes = 0;
+test('Home heart fills red only for the verified current viewer; the card takes liked/likes props and never loads or writes', () => {
+  for (const [liked, likes] of [[false, 12], [true, 13]]) {
     const component = load('src/components/discovery/home-journey-card.tsx', {
       '@/lib/discovery/model': { journeyFacts: () => '1 stops' }, './ui': { colors },
-      '@/hooks/use-journey-social': { useJourneySocial: (id, initialLikes) => {
-        assert.equal(id, journey.id); assert.equal(initialLikes, 12);
-        return { state, act() { writes++; } };
-      } },
+      '@/hooks/use-journey-social': { useJourneySocial: () => assert.fail('The card must not own a per-cell social hook') },
     });
-    const all = nodes(component.HomeJourneyCard({ journey: { ...journey, likes: 12 }, expanded, width: 300, selected: false, onOpen() {}, onLocate() {} }));
-    const label = state?.liked ? '13 likes, liked by you' : '12 likes';
+    const all = nodes(component.HomeJourneyCard({ journey: { ...journey, likes: 99 }, index: 0, liked, likes, width: 300, selected: false, onOpen() {}, onLocate() {} }));
+    const label = liked ? '13 likes, liked by you' : '12 likes';
     const heart = all.find(n => n.props?.accessibilityLabel === label);
-    assert.ok(heart);
-    assert.equal([heart.props.children].flat().join(''), state?.liked ? '♥ 13' : '♡ 12');
+    assert.ok(heart, 'Props win over journey.likes');
+    assert.equal([heart.props.children].flat().join(''), liked ? '♥ 13' : '♡ 12');
     const style = Object.assign({}, ...heart.props.style.filter(Boolean));
-    assert.equal(style.color === '#FF5364', state?.liked === true);
+    assert.equal(style.color, liked ? '#FF8896' : '#FFFFFF', 'Liked heart is a lighter red that stays readable over photography');
     assert.equal(heart.props.onPress, undefined);
-    assert.equal(writes, 0);
+    assert.equal(heart.props.maxFontSizeMultiplier, 1.3);
   }
+  const component = load('src/components/discovery/home-journey-card.tsx', { '@/lib/discovery/model': { journeyFacts: () => '1 stops' } });
+  const texts = nodes(component.HomeJourneyCard({ journey, index: 0, liked: false, likes: 3, width: 300, selected: false, onOpen() {}, onLocate() {} })).filter(n => n.type === 'Text');
+  assert.ok(texts.length >= 5 && texts.every(n => n.props.maxFontSizeMultiplier === 1.3), 'Every card text caps font scaling so the fixed-height card cannot overflow');
 });
 
 test('Home image failure falls back, a new URI recovers and card measurement remains live', () => {
@@ -318,33 +348,13 @@ test('Home image failure falls back, a new URI recovers and card measurement rem
     '@/lib/discovery/model': { journeyFacts: j => j.stops.length + ' stops' }, './ui': { colors },
   }, () => [failedUri, value => { failedUri = value; }]);
   let measured;
-  const props = { journey, expanded: true, width: 300, selected: true, onOpen() {}, onLocate() {}, onHeight: value => { measured = value; } };
+  const props = { journey, width: 300, selected: true, onOpen() {}, onLocate() {}, onHeight: value => { measured = value; } };
   let tree = component.HomeJourneyCard(props);
-  tree.props.onLayout({ nativeEvent: { layout: { height: 310 } } });
-  assert.equal(measured, 310);
-  assert.equal(nodes(tree).find(n => n.props?.accessibilityLabel === 'Locate journey: Coastal weekend').props.accessibilityState.selected, true);
-  for (const label of ['Locate journey: Coastal weekend', 'Explore journey: Coastal weekend']) {
-    const action = nodes(tree).find(n => n.props?.accessibilityLabel === label);
-    const style = Object.assign({}, ...[action.props.style].flat().filter(Boolean));
-    assert.ok(style.minWidth >= 44 && style.minHeight >= 56);
-    assert.equal(style.height, undefined, 'Action can grow with larger text');
-    const text = nodes(action).find(n => n.type === 'Text');
-    assert.equal(text.props.children, label.startsWith('Locate') ? 'Locate' : 'Explore journey');
-    assert.equal(text.props.numberOfLines, undefined, 'Visible title can wrap at large font sizes');
-    const icon = nodes(action).find(n => n.props?.accessibilityElementsHidden);
-    assert.equal(icon.props.pointerEvents, 'none');
-    assert.equal(icon.props.accessible, false);
-    assert.equal(icon.props.importantForAccessibility, 'no-hide-descendants');
-    const glyph = nodes(icon).find(n => n.type === (label.startsWith('Locate') ? 'Ionicons' : 'MaterialCommunityIcons'));
-    assert.equal(glyph.props.name, label.startsWith('Locate') ? 'locate-outline' : 'book-outline');
-    assert.equal(glyph.props.size, 24);
-    assert.equal(glyph.props.color, label.startsWith('Locate') ? '#C1ADFF' : '#91BEFF');
-    const box = Object.assign({}, ...[icon.props.style].flat().filter(Boolean));
-    assert.equal(box.width, 24); assert.equal(box.height, 24, 'Glyph space is reserved before the icon font loads');
-    if (!label.startsWith('Locate')) assert.equal(action.props.accessibilityHint, 'Opens Journey Story');
-  }
-  const unselectedLocate = nodes(component.HomeJourneyCard({ ...props, selected: false })).find(n => n.props?.accessibilityLabel === 'Locate journey: Coastal weekend');
-  assert.equal(nodes(unselectedLocate).find(n => n.type === 'Ionicons').props.color, '#91BEFF');
+  tree.props.onLayout({ nativeEvent: { layout: { height: 132 } } });
+  assert.equal(measured, 132);
+  const openLabel = 'Open journey: Coastal weekend, Coast, 1 stops';
+  assert.equal(nodes(tree).find(n => n.props?.accessibilityLabel === openLabel).props.accessibilityState.selected, true);
+  assert.equal(nodes(component.HomeJourneyCard({ ...props, selected: false })).find(n => n.props?.accessibilityLabel === openLabel).props.accessibilityState.selected, false);
   nodes(tree).find(n => n.type === 'Image').props.onError();
   assert.equal(failedUri, journey.cover);
   assert.ok(nodes(component.HomeJourneyCard(props)).some(n => n.type === 'JourneyArt'));
@@ -356,20 +366,20 @@ test('Home image failure falls back, a new URI recovers and card measurement rem
 });
 
 test('Home missing and failed covers use deterministic journey art in the same frame, never the stock photo', () => {
-  for (const expanded of [false, true]) for (const [uri, failed] of [[null, null], [journey.cover, journey.cover]]) {
-    const { all } = card(uri, failed, expanded);
+  for (const [uri, failed] of [[null, null], [journey.cover, journey.cover]]) {
+    const { all } = card(uri, failed);
     const art = all.find(n => n.type === 'JourneyArt');
     assert.equal(art.props.accessibilityLabel, undefined, 'Decorative: the card Pressable already names the journey');
     assert.ok(all.some(n => n.type === 'Pressable' && n.props.accessibilityLabel === 'Open journey: Coastal weekend, Coast, 1 stops'));
     assert.equal(art.props.seed, 'seed:journey-a:1', 'Seeded from the journey');
     assert.equal(art.props.stops, journey.stops);
-    assert.equal(art.props.compact, !expanded);
+    assert.equal(art.props.compact, true);
     assert.equal(art.props.showDestination, undefined, 'The card already prints the destination');
     assert.equal(all.filter(n => n.type === 'Image').length, 0, 'No stock placeholder or map image is requested');
     const frame = all.find(n => [n.props?.children].flat().includes(art));
-    const frameStyle = Object.assign({}, ...frame.props.style.filter(Boolean));
-    assert.equal(frameStyle.width, expanded ? '100%' : 96, 'Card cover size is unchanged');
-    assert.equal(frameStyle.height, expanded ? Math.round(300 * 9 / 16) : 84);
+    const frameStyle = Object.assign({}, ...[frame.props.style].flat().filter(Boolean));
+    assert.equal(frameStyle.overflow, 'hidden', 'Art fills the same absolute cover frame as the photo');
+    assert.equal(frameStyle.width, undefined);
   }
 });
 test('Journey generic fallback has a distinct caption and honest accessibility label',()=>{
@@ -384,8 +394,7 @@ test('sheet overlay clearance keeps peek/compact controls above pill and expande
     let sheetArea, published, bounds;
     const offset = { current: 0 };
     const component = load('src/components/discovery/discovery-panel.tsx', {
-      'react-native': { Animated: { View: 'AnimatedView', add: (a, b) => a + b }, FlatList: 'FlatList' },
-      '@/lib/discovery/presentation': { discoveryCardWidth: () => 300 },
+      'react-native': panelRn,
       '@/hooks/use-discovery-sheet': { useDiscoverySheet: (area, onHeight, onInteraction, sizes) => {
         sheetArea = area; bounds = sizes; onHeight(44);
         return { height: 44, expanded, offset, responders: { handle: {}, content: {} } };
@@ -401,24 +410,26 @@ test('sheet overlay clearance keeps peek/compact controls above pill and expande
     assert.equal(tree.props.style[1].height, 44 + clearance);
     assert.ok(published <= availableHeight);
     const all = nodes(tree);
-    const lists = all.filter(n => n.type === 'FlatList');
+    const lists = all.filter(n => n.type === 'FlatList' || n.type === 'AnimatedFlatList');
     assert.equal(lists.length, 2);
-    const active = lists.find(n => n.props.horizontal === !expanded);
-    const hidden = lists.find(n => n !== active);
+    const compact = lists.find(n => n.type === 'AnimatedFlatList'), vertical = lists.find(n => n.type === 'FlatList');
+    assert.equal(compact.props.horizontal, true);
+    const active = expanded ? vertical : compact;
+    const hidden = expanded ? compact : vertical;
+    // One journey is never repeated by the loop, so the compact list holds exactly one cell.
     assert.equal(active.props.data.length, 1);
     assert.equal(hidden.props.data.length, 0, 'Hidden Home list cannot request image sources');
     assert.equal(hidden.props.ListEmptyComponent, null);
-    assert.equal(hidden.props.ListFooterComponent, null);
-    assert.equal(active.props.initialNumToRender, expanded ? 3 : 2);
+    assert.equal(hidden.props.ListFooterComponent ?? null, null);
+    assert.equal(active.props.initialNumToRender, expanded ? 3 : 5);
     assert.equal(active.props.maxToRenderPerBatch, 2);
-    assert.equal(active.props.windowSize, 3);
-    const vertical = lists.find(n => !n.props.horizontal);
+    assert.equal(active.props.windowSize, expanded ? 3 : 7);
     assert.ok(vertical.props.contentContainerStyle.at(-1).paddingBottom > clearance);
     vertical.props.onScroll({ nativeEvent: { contentOffset: { y: 60 } } });
     assert.equal(offset.current, 60);
-    const compact = lists.find(n => n.props.horizontal);
-    const parent = all.find(n => n.props?.children?.some?.(child => child?.props?.children === compact));
+    const parent = all.find(n => n.props?.style?.[1]?.marginBottom !== undefined);
     if (!expanded) assert.equal(parent.props.style[1].marginBottom, clearance);
+    else assert.equal(parent, undefined, 'Expanded list takes the clearance as its own bottom padding');
   }
 });
 test('shared navigation selects each destination and frame includes only standard browsing routes', () => {
@@ -499,25 +510,34 @@ test('Home retains light native-screen status icons during dark loading and glob
 test('Home image lists expose data only in active layout and More keeps every journey reachable',()=>{
  let expanded=false,cursor=0;const slots=[];const rows=Array.from({length:61},(_,i)=>({...journey,id:String(i)}));
  const component=load('src/components/discovery/discovery-panel.tsx',{
-  'react-native':{Animated:{View:'AnimatedView',add:(a,b)=>a+b},FlatList:'FlatList'},
-  '@/lib/discovery/presentation':{discoveryCardWidth:()=>300},'@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>({height:200,expanded,offset:{current:0},responders:{handle:{},content:{}}})},'./home-journey-card':{HomeJourneyCard:'Card'},'./ui':{colors},
+  'react-native':panelRn,
+  '@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>({height:200,expanded,offset:{current:0},responders:{handle:{},content:{}}})},'./home-journey-card':{HomeJourneyCard:'Card'},'./ui':{colors},
  },initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];});
- const render=()=>{cursor=0;return nodes(component.DiscoveryPanel({journeys:rows,availableHeight:720,availableWidth:360,onHeight(){}})).filter(n=>n.type==='FlatList');};
- for(const size of [24,48,61]) {
-  const lists=render(),active=lists.find(n=>n.props.horizontal===!expanded),hidden=lists.find(n=>n!==active);assert.equal(active.props.data.length,size);assert.equal(hidden.props.data.length,0);assert.equal(hidden.props.ListFooterComponent,null);assert.equal(hidden.props.ListEmptyComponent,null);
-  if(size<61){active.props.ListFooterComponent.props.onPress();expanded=!expanded;}
+ const render=()=>{cursor=0;return nodes(component.DiscoveryPanel({journeys:rows,availableHeight:720,availableWidth:360,onHeight(){}}));};
+ const compact=()=>render().find(n=>n.type==='AnimatedFlatList'),grid=()=>render().find(n=>n.type==='FlatList');
+ const ids=list=>[...new Set(list.props.data.map(cell=>cell.journey.id))];
+ // Compact: the first page only, as loop copies; the compact layout has no More footer any more.
+ assert.equal(ids(compact()).length,24);assert.equal(grid().props.data.length,0);assert.equal(grid().props.ListFooterComponent,null);assert.equal(grid().props.ListEmptyComponent,null);
+ assert.equal(compact().props.ListFooterComponent,undefined,'No compact More journeys footer');
+ // Expanded grid still pages with More, and the compact carousel then covers the same journeys.
+ expanded=true;
+ for(const size of [24,48]) {
+  const active=grid();assert.equal(active.props.data.length,size);assert.equal(compact().props.data.length,0);assert.equal(compact().props.ListEmptyComponent,null);
+  active.props.ListFooterComponent.props.onPress();
  }
+ assert.equal(grid().props.data.length,61);assert.equal(grid().props.ListFooterComponent.type,'Text','All journeys reached: end-of-list copy replaces More');
+ expanded=false;assert.equal(ids(compact()).length,61);assert.equal(grid().props.data.length,0);
 });
 
-test('expanded Home uses fixed three-column Search tiles with inner seams and retains compact cards and Locate',()=>{
+test('expanded Home uses fixed three-column Search tiles with inner seams; compact arc cards keep Open and Locate handlers',()=>{
  let expanded=true;const calls=[];const rows=Array.from({length:5},(_,i)=>({...journey,id:String(i)}));
  const {DiscoveryPanel}=load('src/components/discovery/discovery-panel.tsx',{
-  'react-native':{Animated:{View:'AnimatedView',add:(a,b)=>a+b},FlatList:'FlatList'},
-  '@/lib/discovery/presentation':{discoveryCardWidth:()=>300},'@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>({height:200,expanded,offset:{current:0},responders:{handle:{},content:{}}})},
+  'react-native':panelRn,
+  '@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>({height:200,expanded,offset:{current:0},responders:{handle:{},content:{}}})},
   './home-journey-card':{HomeJourneyCard:'Card'},'./ui':{colors},
  });
  const render=()=>nodes(DiscoveryPanel({journeys:rows,selectedId:'1',availableHeight:720,availableWidth:360,onOpen:id=>calls.push(['open',id]),onLocate:id=>calls.push(['locate',id])}));
- let tree=render();const grid=tree.find(n=>n.type==='FlatList'&&!n.props.horizontal);
+ let tree=render();const grid=tree.find(n=>n.type==='FlatList');
  assert.equal(grid.key,'home-grid-3');assert.equal(grid.props.numColumns,3);assert.equal(grid.props.columnWrapperStyle.gap,0);
  const container=Object.assign({},...grid.props.contentContainerStyle.filter(Boolean));assert.equal(container.paddingHorizontal,0);assert.equal(container.gap,0);
  for(let index=0;index<5;index++) {
@@ -525,9 +545,15 @@ test('expanded Home uses fixed three-column Search tiles with inner seams and re
   assert.deepEqual(tile.props.separators,{left:index%3!==0,top:index>=3});assert.equal(tile.props.selected,index===1);
  }
  const tile=grid.props.renderItem({item:rows[1],index:1});tile.props.onOpen();tile.props.onLocate();assert.deepEqual(calls,[['open','1'],['locate','1']]);
- expanded=false;tree=render();const compact=tree.find(n=>n.type==='FlatList'&&n.props.horizontal);assert.equal(compact.key,'home-horizontal');assert.equal(compact.props.numColumns,1);
- const card=compact.props.renderItem({item:rows[0],index:0});assert.equal(card.type,'Card');assert.equal(card.props.expanded,false);assert.equal(card.props.width,300);assert.equal(typeof card.props.onHeight,'function');
- assert.equal(tree.find(n=>n.type==='FlatList'&&!n.props.horizontal).key,grid.key,'Hidden and active grids keep one stable layout identity');
+ calls.length=0;
+ expanded=false;tree=render();const compact=tree.find(n=>n.type==='AnimatedFlatList');assert.equal(compact.props.horizontal,true);assert.equal(compact.props.numColumns,undefined);
+ assert.equal(compact.props.snapToInterval,arcCarousel.arcInterval(arcCarousel.arcCardWidth(360)),'One snap step per card');
+ assert.equal(compact.props.data.length,5*rows.length,'5 loop copies for 5 journeys');
+ assert.equal(compact.props.keyExtractor(compact.props.data[7]),'2:1','Cell key is journey id plus loop copy, so repeats stay unique');
+ const cell=compact.props.renderItem({item:{journey:rows[0],copy:0},index:12});const card=cell.props.children;
+ assert.equal(card.type,'Card');assert.equal(card.props.expanded,undefined,'expanded prop is gone');assert.equal(card.props.width,arcCarousel.arcCardWidth(360));assert.equal(typeof card.props.onHeight,'function');assert.equal(typeof card.props.onPress,'function');
+ card.props.onOpen('x');card.props.onLocate('y');assert.deepEqual(calls,[['open','x'],['locate','y']]);
+ assert.equal(tree.find(n=>n.type==='FlatList').key,grid.key,'Hidden and active grids keep one stable layout identity');
 });
 
 test('Home explicit refresh retries failed cached images without resetting panel, list or More state',()=>{
@@ -545,19 +571,22 @@ test('Home explicit refresh retries failed cached images without resetting panel
   '@/lib/discovery/presentation':{spaceColor:'#080F1E'},'@/lib/discovery/queries':{loadPublicJourney(){},loadDiscoveryEntries(){}},
  },homeState.hook).default;
  const Panel=load('src/components/discovery/discovery-panel.tsx',{
-  'react-native':{Animated:{View:'AnimatedView',add:(a,b)=>a+b},FlatList:'FlatList'},
-  '@/lib/discovery/presentation':{discoveryCardWidth:()=>300},'@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>({height:200,expanded,offset,responders:{handle:{},content:{}}})},'./home-journey-card':{HomeJourneyCard:'Card'},'./ui':{colors},
+  'react-native':panelRn,
+  '@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>({height:200,expanded,offset,responders:{handle:{},content:{}}})},'./home-journey-card':{HomeJourneyCard:'Card'},'./ui':{colors},
  },panelState.hook).DiscoveryPanel;
  const props=()=>{homeState.reset();return nodes(Home()).find(n=>n.type==='Panel').props;};
- let panelProps=props();const list=()=>{panelState.reset();return nodes(Panel({...panelProps,availableHeight:720,availableWidth:360})).find(n=>n.type==='FlatList'&&n.props.horizontal===!expanded);};
- list().props.ListFooterComponent.props.onPress();expanded=layoutExpanded;assert.equal(list().props.data.length,48);
+ let panelProps=props();const list=()=>{panelState.reset();return nodes(Panel({...panelProps,availableHeight:720,availableWidth:360})).find(n=>n.type===(expanded?'FlatList':'AnimatedFlatList'));};
+ const shown=()=>expanded?list().props.data.length:new Set(list().props.data.map(c=>c.journey.id)).size;
+ expanded=true;list().props.ListFooterComponent.props.onPress();expanded=layoutExpanded;assert.equal(shown(),48);
  let key,cardState,Card;
- const image=()=>{const cell=list().props.renderItem({item:rows[0],index:0});if(key!==cell.key){key=cell.key;cardState=state();const components=load(expanded?'src/components/discovery/explore-tile.tsx':'src/components/discovery/home-journey-card.tsx',{'expo-router':{useRouter:()=>({})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors}},cardState.hook);Card=expanded?components.ExploreTile:components.HomeJourneyCard;}cardState.reset();return nodes(Card(cell.props)).find(n=>n.type==='Image'||n.type==='JourneyPhoto');};
+ const image=()=>{const el=list().props.renderItem(expanded?{item:rows[0],index:0}:{item:{journey:rows[0],copy:0},index:0});const cell=expanded?el:el.props.children;if(key!==cell.key){key=cell.key;cardState=state();const components=load(expanded?'src/components/discovery/explore-tile.tsx':'src/components/discovery/home-journey-card.tsx',{'expo-router':{useRouter:()=>({})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors}},cardState.hook);Card=expanded?components.ExploreTile:components.HomeJourneyCard;}cardState.reset();return nodes(Card(cell.props)).find(n=>n.type==='Image'||n.type==='JourneyPhoto');};
  const uri=()=>{const media=image();return media?.props.uri??media?.props.source?.uri;};
  assert.equal(uri(),photo.coverThumbnail);image().props.onError();assert.equal(uri(),photo.cover);image().props.onError();assert.equal(image(),undefined);
  const failedKey=key,listKey=list().key;panelProps.onRefresh();panelProps=props();assert.equal(panelProps.photoRetry,1);
  assert.equal(uri(),photo.coverThumbnail,'Retry retains the same cacheable signed URL');assert.notEqual(key,failedKey);
- assert.equal(list().key,listKey);assert.equal(list().props.extraData,1);assert.equal(list().props.data.length,48);assert.equal(expanded,layoutExpanded);assert.equal(offset.current,87);
+ if(expanded){assert.equal(list().key,listKey);assert.equal(list().props.extraData,1);}
+ else{assert.equal(Number(listKey.split(':').at(-3)),0);assert.equal(Number(list().key.split(':').at(-3)),1,'Explicit refresh re-keys the carousel (it reopens on the newest journey by design)');assert.ok(String(list().props.extraData).startsWith('1:'));}
+ assert.equal(shown(),48);assert.equal(expanded,layoutExpanded);assert.equal(offset.current,87);
  }
 });
 test('R2: Home shows "Unfinished trip" with Resume for the signed-in user copy and keeps the panel clear',()=>{

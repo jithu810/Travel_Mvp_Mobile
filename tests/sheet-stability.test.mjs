@@ -1,5 +1,6 @@
 import { lightPilotTheme } from './helpers/dark-pilot-harness.mjs';
 import { buddyGeometryStub } from './helpers/buddy-geometry-stub.mjs';
+import { arcPanelModules, arcRn, syncStore } from './helpers/arc-panel-stubs.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ function harness() {
     useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial }; },
     useMemo(factory, deps) { const index = cursor++; if (!same(slots[index]?.deps, deps)) slots[index] = { deps, value: factory() }; return slots[index].value; },
     useCallback(callback, deps) { return react.useMemo(() => callback, deps); },
+    useSyncExternalStore: syncStore,
     useEffect(effect, deps) { const index = cursor++; if (!same(slots[index]?.deps, deps)) { const previous = slots[index]; slots[index] = { deps, cleanup: previous?.cleanup }; effects.push(() => { slots[index].cleanup?.(); slots[index].cleanup = effect(); }); } },
   };
   class Value {
@@ -26,10 +28,15 @@ function harness() {
     setValue(value) { this.writes.push(value); this.value = value; this.listeners.forEach(callback => callback({ value })); }
     stopAnimation() { const active = this.active; this.active = null; active?.({ finished: false }); }
   }
+  const arc = arcRn();
   const rn = { StyleSheet: { create: value => value }, Animated: { View: 'AnimatedView', Value,
     add: (value, clearance) => ({ value, clearance, id: ++additions }),
+    // Arc carousel (Animated.FlatList + scroll-linked Animated.event); interpolation itself is covered in arc-carousel.test.mjs.
+    FlatList: 'AnimatedFlatList',
+    event: (_mapping, options) => event => options?.listener?.(event),
     spring(value, config) { return { start(callback) { value.active = callback; springs.push({ config, callback, finish() { value.active = null; value.setValue(config.toValue); callback({ finished: true }); } }); } }; },
-  }, PanResponder: { create: handlers => ({ panHandlers: handlers }) } };
+  }, PanResponder: { create: handlers => ({ panHandlers: handlers }) },
+    AccessibilityInfo: arc.AccessibilityInfo, AppState: arc.AppState };
   for (const name of ['View', 'Pressable', 'Text', 'FlatList', 'ActivityIndicator']) rn[name] = name;
   const jsx = (type, props, key) => ({ type, props, key });
   function load(path, dependencies = {}) {
@@ -49,7 +56,9 @@ function harness() {
   const model = load('src/lib/discovery/sheet.ts', { './presentation': presentation });
   const hook = load('src/hooks/use-discovery-sheet.ts', { '@/lib/discovery/sheet': model });
   const panel = load('src/components/discovery/discovery-panel.tsx', {
-    './explore-tile': { ExploreTile: 'ExploreTile' },
+    './explore-tile': { ExploreTile: 'ExploreTile' }, ...arcPanelModules(),
+    // Run the focus callback as an effect, like a focused screen.
+    'expo-router': { useFocusEffect: callback => react.useEffect(() => callback(), [callback]) },
     '@/lib/discovery/presentation': presentation, '@/hooks/use-discovery-sheet': hook,
     './home-journey-card': { HomeJourneyCard: 'Card' }, './ui': { colors: {} },
   });
@@ -58,11 +67,20 @@ function harness() {
     onHeight(value) { heights.push(value); if (measured !== value) { measured = value; dirty = true; } },
     onInteraction(value) { interactions.push(value); if (interaction !== value) { interaction = value; dirty = true; } },
   };
+  // Render function components (the arc carousel) depth-first in order, like React, sharing the hook cursor.
+  // Props and identities of host nodes are preserved so existing graph assertions keep working.
+  function expand(node) {
+    if (!node || typeof node !== 'object') return node;
+    if (typeof node.type === 'function') return expand(node.type(node.props));
+    if (node.props?.children === undefined) return node;
+    const children = Array.isArray(node.props.children) ? node.props.children.map(expand) : expand(node.props.children);
+    return { ...node, props: { ...node.props, children } };
+  }
   function render(force = false) {
     if (force) dirty = true;
     for (let rounds = 0; dirty; rounds++) {
       assert.ok(rounds < 30, 'Render/layout feedback must settle'); dirty = false; cursor = 0;
-      tree = panel.DiscoveryPanel(props); effects.splice(0).forEach(effect => effect());
+      tree = expand(panel.DiscoveryPanel(props)); effects.splice(0).forEach(effect => effect());
     }
     return tree;
   }
@@ -79,12 +97,15 @@ test('horizontal card browsing retains the height graph and never marks the whol
   const h = harness(), node = h.tree.props.style[1].height, responder = h.responder().onPanResponderGrant;
   const keys = () => h.nodes().filter(n => n.key !== undefined).map(n => n.key);
   const lists = keys();
-  assert.deepEqual(lists, ['false', 'home-horizontal', 'true', 'home-grid-3']);
+  assert.equal(lists.length, 4);
+  assert.deepEqual([lists[0], lists[2], lists[3]], ['false', 'true', 'home-grid-3']);
+  assert.ok(lists[1].startsWith('real-id'), 'Arc carousel is keyed by the loaded journeys, not by sheet state');
   const interactionCount = h.interactions.length;
   for (let i = 0; i < 8; i++) {
     assert.equal(h.responder().onMoveShouldSetPanResponderCapture(null, { dx: 80, dy: 3, numberActiveTouches: 1 }), false);
-    const cards = h.nodes().find(n => n.type === 'FlatList' && n.props.horizontal);
-    assert.equal(cards.props.onScrollBeginDrag, undefined, 'Compact carousel never acquires the global geometry-motion lease');
+    const cards = h.nodes().find(n => n.type === 'AnimatedFlatList' && n.props.horizontal);
+    assert.equal(typeof cards.props.onScrollBeginDrag, 'function', 'Carousel only resets its own locate guard on drag');
+    cards.props.onScrollBeginDrag();
     cards.props.onScroll({ nativeEvent: { contentOffset: { x: i * 100, y: 0 } } }); h.render(true);
   }
   assert.equal(h.interactions.length, interactionCount, 'Card browsing cannot hide/remount the floating Buddy');
@@ -196,8 +217,8 @@ test('late card measurement cannot reset the dragged sheet or replace the active
   const active = content();
   active.onPanResponderGrant(); active.onPanResponderMove(null, { dy: -70 }); h.render();
   const draggedHeight = h.value.value;
-  const list = h.nodes().find(n => n.type === 'FlatList' && n.props.horizontal);
-  list.props.renderItem({ item: { id: 'real-id' } }).props.onHeight(170);
+  const list = h.nodes().find(n => n.type === 'AnimatedFlatList' && n.props.horizontal);
+  list.props.renderItem({ item: { journey: { id: 'real-id' }, copy: 0 }, index: 0 }).props.children.props.onHeight(170);
   h.render();
   assert.equal(h.value.value, draggedHeight, 'A card layout update must not reset to the last collapsed snap');
   assert.equal(content().onPanResponderMove, active.onPanResponderMove, 'Responder must survive measurement updates');

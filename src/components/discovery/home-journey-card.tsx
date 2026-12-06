@@ -1,83 +1,75 @@
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { memo, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import type { PublicJourney } from '@/types/journey';
 import { journeyFacts } from '@/lib/discovery/model';
-import { colors } from './ui';
-import { HomeControlIcon } from './home-control-icon';
+import { ARC_CARD_HEIGHT } from '@/lib/discovery/arc-carousel';
 import { JourneyArt } from '@/components/art/journey-art';
 import { artSeed } from '@/lib/art/journey-art';
-import { useJourneySocial } from '@/hooks/use-journey-social';
 
-export const HomeJourneyCard = memo(function HomeJourneyCard({ journey, expanded, width, selected, onOpen, onLocate, onHeight }: {
-  journey: PublicJourney; expanded: boolean; width: number; selected: boolean;
-  onOpen: (id: string) => void; onLocate: (id: string) => void; onHeight?: (height: number) => void;
+// Photo-forward compact card for the Home arc carousel. Locate is automatic (the carousel locates
+// the centred card) and stays available to screen readers through the custom "locate" action.
+// Like state comes from the carousel (one shared social load per journey), never from a per-cell hook.
+// `index` lets the parent pass one stable onPress for every cell, so this memo holds.
+export const HomeJourneyCard = memo(function HomeJourneyCard({ journey, index, width, selected, liked, likes: likeCount, onOpen, onLocate, onPress, onHeight }: {
+  journey: PublicJourney; index: number; width: number; selected: boolean; liked: boolean; likes: number | null;
+  onOpen: (id: string) => void; onLocate: (id: string) => void; onPress?: (index: number) => void; onHeight?: (height: number) => void;
 }) {
   const s = lightStyles_s;
-  const social = useJourneySocial(journey.id, journey.likes);
-  const liked = social.state?.liked === true;
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const thumbnail = journey.coverThumbnail && journey.coverThumbnail !== failedThumbnail ? journey.coverThumbnail : null;
   const cover = thumbnail || journey.cover;
-  const currentLikes = social.state?.likes ?? journey.likes;
-  const likes = typeof currentLikes === 'number' && Number.isSafeInteger(currentLikes) && currentLikes >= 0 ? currentLikes : null;
+  const likes = typeof likeCount === 'number' && Number.isSafeInteger(likeCount) && likeCount >= 0 ? likeCount : null;
   const likesLabel = likes === null ? null : likes + (likes === 1 ? ' like' : ' likes');
-  return <View style={[s.card, !expanded && s.connectedCard, { width }, selected && s.selected]} onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
+  const onAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === 'locate') onLocate(journey.id);
+    else if (event.nativeEvent.actionName === 'activate') onOpen(journey.id);
+  };
+  return <View style={[s.card, { width }, selected && s.selected]} onLayout={event => onHeight?.(event.nativeEvent.layout.height)}>
     <Pressable accessibilityRole="button" accessibilityLabel={'Open journey: ' + journey.title + ', ' + journey.destination + ', ' + journeyFacts(journey) + (likesLabel ? ', ' + likesLabel : '')}
-      accessibilityHint="Opens Journey Story" onPress={() => onOpen(journey.id)} style={[s.story, expanded && s.expandedStory]}>
-      <View style={[s.cover, expanded && s.expandedCover, expanded && { height: Math.round(width * 9 / 16) }]}>
+      accessibilityHint="Opens Journey Story" accessibilityState={{ selected }}
+      accessibilityActions={[{ name: 'activate', label: 'Open journey' }, { name: 'locate', label: 'Locate on globe' }]} onAccessibilityAction={onAction}
+      onPress={() => (onPress ? onPress(index) : onOpen(journey.id))} style={s.story}>
+      <View style={s.cover}>
         {cover && failedUri !== cover
           ? <Image key={cover} source={{ uri: cover }} accessibilityLabel={journey.title + ' cover photo'} style={s.image} resizeMode="cover" onError={() => { if (thumbnail) setFailedThumbnail(thumbnail); else setFailedUri(cover); }} />
-          : <JourneyArt seed={artSeed(journey.id, journey.stops)} stops={journey.stops} compact={!expanded} />}
+          : <JourneyArt seed={artSeed(journey.id, journey.stops)} stops={journey.stops} compact />}
       </View>
-      <View style={[s.content, expanded && s.expandedContent]}>
-        <Text numberOfLines={1} style={s.destination}>{journey.destination}</Text>
-        <Text numberOfLines={expanded ? 2 : 1} style={s.title}>{journey.title}</Text>
-        <Text numberOfLines={1} style={s.creator}>By {journey.creatorName}</Text>
+      <View pointerEvents="none" style={s.scrim} />
+      <View pointerEvents="none" style={s.content}>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.destination}>{journey.destination}</Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={2} style={s.title}>{journey.title}</Text>
+        <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={s.creator}>By {journey.creatorName}</Text>
         <View style={s.factsRow}>
           <View accessible={false} importantForAccessibility="no-hide-descendants" accessibilityLabel={journeyFacts(journey)} style={s.facts}>
-            {journey.durationDays ? <View style={s.fact}><Feather name="calendar" size={11} accessible={false} style={s.factIcon} /><Text style={s.factCount}>{journey.durationDays}</Text></View> : null}
-            <View style={s.fact}><Feather name="map-pin" size={11} accessible={false} style={s.factIcon} /><Text style={s.factCount}>{journey.stops.length}</Text></View>
+            {journey.durationDays ? <View style={s.fact}><Feather name="calendar" size={11} accessible={false} style={s.factIcon} /><Text maxFontSizeMultiplier={1.3} style={s.factCount}>{journey.durationDays}</Text></View> : null}
+            <View style={s.fact}><Feather name="map-pin" size={11} accessible={false} style={s.factIcon} /><Text maxFontSizeMultiplier={1.3} style={s.factCount}>{journey.stops.length}</Text></View>
           </View>
-          {likesLabel !== null && <Text numberOfLines={1} style={[s.likes, liked && s.liked]} accessibilityLabel={likesLabel + (liked ? ', liked by you' : '')}>{liked ? '♥' : '♡'} {likes}</Text>}
+          {likesLabel !== null && <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.likes, liked && s.liked]} accessibilityLabel={likesLabel + (liked ? ', liked by you' : '')}>{liked ? '♥' : '♡'} {likes}</Text>}
         </View>
       </View>
     </Pressable>
-    <View style={s.actions}>
-      <Pressable accessibilityRole="button" accessibilityLabel={'Locate journey: ' + journey.title} accessibilityState={{ selected }}
-        onPress={() => onLocate(journey.id)} style={s.locate}><View style={[s.actionPill, selected && s.selectedAction]}><HomeControlIcon name="locate" selected={selected} size={24} /><Text style={[s.actionLabel, selected && s.selectedLabel]}>Locate</Text></View></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={'Explore journey: ' + journey.title} accessibilityHint="Opens Journey Story"
-        onPress={() => onOpen(journey.id)} style={s.locate}><View style={s.actionPill}><HomeControlIcon name="explore" size={24} /><Text style={s.actionLabel}>Explore journey</Text></View></Pressable>
-    </View>
   </View>;
 });
+// Text sits over photography, so it stays white (the dark-pilot map leaves #FFFFFF text unchanged).
 const lightStyles_s = darkPilotStyles(StyleSheet.create({
-  card: { borderRadius: 18, backgroundColor: colors.white, borderWidth: 1, borderColor: '#E1E8F4', overflow: 'hidden' },
-  connectedCard: { borderRadius: 0, borderWidth: 0, borderRightWidth: 1 },
-  selected: { borderColor: '#3873CE', backgroundColor: '#F0F6FF' },
-  story: { flexDirection: 'row', padding: 10, paddingBottom: 4, gap: 10 },
-  expandedStory: { flexDirection: 'column', padding: 0, gap: 0 },
-  cover: { width: 96, height: 84, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.pale },
-  expandedCover: { width: '100%', height: undefined, aspectRatio: 16 / 9, borderRadius: 0 },
+  card: { height: ARC_CARD_HEIGHT, borderRadius: 20, backgroundColor: '#152238', borderWidth: 2, borderColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
+  selected: { borderColor: '#91BEFF' },
+  story: { flex: 1 },
+  cover: { ...StyleSheet.absoluteFill, backgroundColor: '#1C2D46', overflow: 'hidden' },
   image: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  content: { flex: 1, minWidth: 0, gap: 3, paddingHorizontal: 4, paddingVertical: 4 },
-  expandedContent: { paddingHorizontal: 14, paddingTop: 10 },
-  destination: { color: '#2C63AF', fontSize: 10, fontWeight: '600' },
-  title: { color: '#14243F', fontSize: 15, lineHeight: 19, fontWeight: '700' },
-  creator: { color: colors.muted, fontSize: 10, lineHeight: 14 },
+  scrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '78%', experimental_backgroundImage: 'linear-gradient(180deg, rgba(5,15,30,0) 0%, rgba(5,15,30,0.86) 100%)' },
+  content: { position: 'absolute', left: 0, right: 0, bottom: 0, minWidth: 0, gap: 2, paddingHorizontal: 12, paddingBottom: 8 },
+  destination: { color: '#FFFFFF', opacity: 0.85, fontSize: 10, lineHeight: 13, fontWeight: '600' },
+  title: { color: '#FFFFFF', fontSize: 15, lineHeight: 19, fontWeight: '700' },
+  creator: { color: '#FFFFFF', opacity: 0.8, fontSize: 10, lineHeight: 14 },
   factsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  factIcon: { color: colors.muted },
-  factCount: { color: colors.muted, fontSize: 10, lineHeight: 14 },
-  likes: { color: colors.muted, fontSize: 10, lineHeight: 14, flexShrink: 0 },
-  liked: { color: '#FF5364' },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingBottom: 4, gap: 8 },
-  locate: { minWidth: 76, minHeight: 58, flexShrink: 1, paddingHorizontal: 10, paddingVertical: 6, gap: 4, justifyContent: 'center', alignItems: 'center', borderRadius: 16 },
-  actionPill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12, backgroundColor: '#EAF0F9', borderWidth: 1, borderColor: '#E1E8F4', maxWidth: '100%' },
-  actionLabel: { color: '#2C63AF', fontSize: 10, lineHeight: 14, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
-  selectedLabel: { color: '#6555CF' },
-  selectedAction: { backgroundColor: '#E6E0FF' },
+  factIcon: { color: '#FFFFFF' },
+  factCount: { color: '#FFFFFF', fontSize: 10, lineHeight: 14 },
+  likes: { color: '#FFFFFF', fontSize: 10, lineHeight: 14, flexShrink: 0 },
+  liked: { color: '#FF8896' },
 }));

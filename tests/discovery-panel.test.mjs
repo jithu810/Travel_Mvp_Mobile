@@ -50,12 +50,21 @@ test('native space styling uses the supported atmosphere API with restrained sta
   assert.ok(native.includes('Mapbox.StyleURL.SatelliteStreet'));
   assert.ok(native.includes('onMapLoadingError={mapError}'));
 });
-test('panel has an explicit accessible toggle, vertical expanded scrolling, real photo and separate Locate action', () => {
+test('panel has an explicit accessible toggle, vertical expanded grid, looping arc carousel, real photo and Locate/Open actions', () => {
   const panel = readFileSync('src/components/discovery/discovery-panel.tsx', 'utf8');
   assert.ok(panel.includes('accessibilityState={{ expanded }}'));
-  assert.ok(panel.includes('horizontal={!listExpanded}'));
+  assert.ok(panel.includes('<Animated.FlatList') && panel.includes('horizontal data={cells}'), 'Compact layout is the horizontal arc carousel');
+  assert.ok(panel.includes('numColumns={3}') && panel.includes('key="home-grid-3"'), 'Expanded layout stays the fixed three-column grid');
   assert.ok(panel.includes("display: expanded === listExpanded ? 'flex' : 'none'"));
-  assert.ok(!panel.includes('scrollTo') && !panel.includes('key={expanded'));
+  assert.ok(!panel.includes('scrollToEnd') && !panel.includes('key={expanded'));
+  // Programmatic scrolling is limited to the carousel (animated side-tap centring and the silent loop re-centre).
+  const carousel = panel.slice(panel.indexOf('function ArcCarousel'), panel.indexOf('const lightStyles_s'));
+  assert.equal((panel.match(/scrollToOffset/g) || []).length, (carousel.match(/scrollToOffset/g) || []).length);
+  assert.ok(carousel.includes('onMomentumScrollEnd={settle}') && carousel.includes('snapToInterval={interval}') && carousel.includes('disableIntervalMomentum'));
+  assert.ok(carousel.includes('shouldLocateOnSettle') && carousel.includes('arcRecentreIndex') && carousel.includes('animated: false'), 'Settle locates once per real id and re-centres silently');
+  assert.ok(carousel.includes('isReduceMotionEnabled'), 'Reduce motion is honoured');
+  assert.ok(!carousel.includes('ListFooterComponent') && !carousel.includes('More journeys'), 'Compact carousel has no More journeys footer');
+  assert.equal((panel.match(/More journeys/g) || []).length, 2, 'More journeys remains only for the grid (label + copy)');
   assert.ok(panel.includes('sheet.responders.handle') && panel.includes('sheet.responders.content'));
   assert.ok(!panel.includes('PanResponder'));
   const card = readFileSync('src/components/discovery/home-journey-card.tsx', 'utf8');
@@ -65,6 +74,14 @@ test('panel has an explicit accessible toggle, vertical expanded scrolling, real
   assert.ok(!card.includes('accessibilityLabel={\'Journey art'), 'Art inside the labelled card stays decorative');
   assert.ok(card.includes('onLocate(journey.id)'));
   assert.ok(card.includes('onOpen(journey.id)'));
+  assert.ok(!card.includes('Locate journey:') && !card.includes('Explore journey:') && !card.includes('HomeControlIcon'), 'Locate/Explore journey buttons are removed');
+  assert.ok(card.includes("{ name: 'activate', label: 'Open journey' }") && card.includes("{ name: 'locate', label: 'Locate on globe' }"));
+  assert.ok(card.includes('onPress ? onPress(index) : onOpen(journey.id)'), 'Carousel can override the press with the card index (side tap centres)');
+  assert.ok(!card.includes('useJourneySocial'), 'No per-cell social hook: the carousel owns one controller per journey');
+  assert.ok(card.includes('maxFontSizeMultiplier={1.3}'));
+  assert.ok(carousel.includes('isScreenReaderEnabled') && carousel.includes("'screenReaderChanged'") && carousel.includes('arcCopies(data.length, loop)'), 'Screen reader turns the loop off');
+  assert.ok(carousel.includes('arcAtSnapPoint(') && carousel.includes('< 0.05'), 'Drag end settles only when stopped on a snap point');
+  assert.ok(panel.includes('function useCarouselSocial') && panel.includes('createSocialController') && panel.includes('d <= 2'), 'One controller per journey id, lazy for the centred +/-2');
   const home = readFileSync('src/app/discover.tsx', 'utf8');
   assert.ok(home.includes("<Stack.Screen options={{ statusBarStyle: initialLoading && !dark ? 'dark' : 'light' }} />"));
   assert.ok(!home.includes('StatusBar.pushStackEntry'));
