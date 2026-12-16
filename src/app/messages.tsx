@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, colors, Message, ScreenHeader, ui } from '@/components/discovery/ui';
@@ -8,6 +8,7 @@ import { useChatPort, useChatSignals, useChatUser } from '@/hooks/use-chat';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import type { ChatConversation, ChatCursor, ChatFolder, ChatSummary } from '@/lib/chat/types';
+import { messagesEnabled } from '@/lib/release-flags';
 
 type ListState = { folder: ChatFolder; items: ChatConversation[]; cursor: ChatCursor | null; summary: ChatSummary | null; loading: boolean; more: boolean; error: string | null };
 const empty = (folder: ChatFolder): ListState => ({ folder, items: [], cursor: null, summary: null, loading: true, more: false, error: null });
@@ -41,7 +42,12 @@ function Row({ item, onOpen }: { item: ChatConversation; onOpen: () => void }) {
   </Pressable>;
 }
 
-export default function MessagesScreen() {
+// Release flag: with Messages off, deep links to /messages land on Home and no chat reads start.
+export default function MessagesRoute() {
+  return messagesEnabled() ? <MessagesScreen /> : <Redirect href="/" />;
+}
+
+function MessagesScreen() {
   const s = styles;
   const router = useRouter();
   const { userId, loading: sessionLoading } = useChatUser();

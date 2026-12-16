@@ -8,6 +8,7 @@ import { ProfileStatsRow, type ProfileIdentityStats } from '@/components/profile
 import type { ConnectionCollection, ConnectionCommand, ConnectionItem } from '@/lib/connections/types';
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { primaryControl, theme } from '@/theme/mobile-theme';
+import { messagesEnabled } from '@/lib/release-flags';
 
 type Dialog = 'respond' | 'remove' | 'signin' | 'buddy' | null;
 const collectionNames: Record<ConnectionCollection, string> = { friends: 'Buddies', following: 'Following', incoming: 'Requests', outgoing: 'Sent', inbox: 'Inbox' };
@@ -97,8 +98,8 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
       <StampAction icon={summary?.friendStatus === 'friends' || summary?.friendStatus === 'outgoing' ? 'user-check' : 'user-plus'} label={friendLabel} active={summary?.friendStatus === 'friends'}
         accessibilityLabel={summary?.friendStatus === 'outgoing' ? 'Cancel buddy request to ' + name : friendLabel + ' ' + name} disabled={blocked} onPress={requestAction} />
       {/* Opens the existing chat with this person, or a new one; nothing is sent until they write. */}
-      <StampAction icon="send" label="Message" accessibilityLabel={'Message ' + name}
-        onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', target: targetId, name } })} />
+      {messagesEnabled() && <StampAction icon="send" label="Message" accessibilityLabel={'Message ' + name}
+        onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', target: targetId, name } })} />}
     </View>}
     {!collection && !dialog && cardFeedback}
     <StorySheet visible={collection !== null} title={collection ? friendList ? 'Buddies' : collectionNames[collection] : 'Connections'} onClose={() => controller.close()} scrollable={false}>

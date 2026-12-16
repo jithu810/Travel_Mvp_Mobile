@@ -11,6 +11,7 @@ import { loadOwnProfile } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 import { useChatSummary } from '@/hooks/use-chat';
+import { messagesEnabled } from '@/lib/release-flags';
 
 import { NavigationCompactContext, NavigationControlContext, useNavigationAnimation } from '@/hooks/use-navigation-scroll';
 
@@ -56,13 +57,15 @@ export function FloatingNavigation({ active, onHeight }: { active: Destination; 
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
   const available = measuredWidth ?? width - left - right;
   const inset = progress.interpolate({ inputRange: [0, 1], outputRange: [0, Math.max(0, (available - 262) / 2)] });
-  const items = [
+  const allItems = [
     { key: 'explore', label: 'Explore', accessible: 'Explore', icon: '◎', route: '/discover' },
     { key: 'search', label: 'Search', accessible: 'Search journeys and creators', route: '/search?view=search' },
     { key: 'create', label: 'Create', accessible: 'Create Journey', route: '/create' },
     { key: 'messages', label: 'Messages', accessible: 'Open messages', route: '/messages' },
     { key: 'account', label: 'Account', accessible: 'Open account', route: '/account' },
   ] as const;
+  // Release flag: store builds without Messages show four tabs (the badge's chat reads never start).
+  const items = messagesEnabled() ? allItems : allItems.filter(item => item.key !== 'messages');
   return <View {...protection} pointerEvents="box-none" style={[styles.slot, { bottom: Math.max(0, insets.bottom) + 8, left, right }]}
     onLayout={event => { protection.onLayout(); setMeasuredWidth(event.nativeEvent.layout.width); onHeight?.(event.nativeEvent.layout.height); }}>
     <Animated.View testID={compact ? 'navigation-compact' : 'navigation-expanded'} style={[styles.bar, { left: inset, right: inset }]} onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}>

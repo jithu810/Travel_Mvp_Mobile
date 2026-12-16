@@ -8,7 +8,8 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true"
+        "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true",
+        "EXPO_PUBLIC_MESSAGES_ENABLED": "true"
       }
     },
     "preview": {
@@ -16,7 +17,8 @@
       "developmentClient": false,
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true"
+        "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true",
+        "EXPO_PUBLIC_MESSAGES_ENABLED": "false"
       },
       "android": {
         "buildType": "apk"
@@ -25,7 +27,8 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true"
+        "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true",
+        "EXPO_PUBLIC_MESSAGES_ENABLED": "false"
       }
     }
   },
