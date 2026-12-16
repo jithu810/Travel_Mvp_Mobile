@@ -284,7 +284,7 @@ const realBadge = {}; new Function('exports', ts.transpileModule(readFileSync('s
 function load(path, modules, react) {
   const code = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
-  new Function('require', 'exports', '__DEV__', code)(name => { if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };
+  new Function('require', 'exports', '__DEV__', code)(name => { if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };
     if (name === '@/lib/discovery/journey-feed-session' && !(name in modules)) return { journeyFeedSessions: { create: () => null } };
     if (name === '@/components/BuddyChatPanel' && !(name in modules)) return { BuddyChatPanel: 'BuddyChatPanel' };
     if (name === '@/lib/chat/outbox-store' && !(name in modules)) return { clearChatOutbox: async () => {} };
