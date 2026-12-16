@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-function load(file,modules={},timers=globalThis){const exports={};new Function('require','exports','setTimeout','clearTimeout',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(id => { if (id === '@/theme/dark-pilot') return lightPilotTheme;assert.ok(id in modules,id);return modules[id];},exports,timers.setTimeout,timers.clearTimeout);return exports;}
+function load(file,modules={},timers=globalThis){const exports={};new Function('require','exports','setTimeout','clearTimeout',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(id => {if (id === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false }; if (id === '@/theme/dark-pilot') return lightPilotTheme;assert.ok(id in modules,id);return modules[id];},exports,timers.setTimeout,timers.clearTimeout);return exports;}
 const discovery=load('src/lib/discovery/model.ts',{'../../types/journey':load('src/types/journey.ts')});
 const sharing=load('src/lib/social/sharing.ts',{'../discovery/model':discovery});
 const model=load('src/lib/social/share-artwork.ts',{'../discovery/model':discovery,'./sharing':sharing});

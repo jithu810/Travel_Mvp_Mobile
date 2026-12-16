@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChatMenu } from '@/components/chat/chat-menu';
 import { findChatWithPeer } from '@/lib/chat/start';
@@ -19,6 +19,7 @@ import { joinTyping } from '@/lib/chat/realtime';
 import { buildThread, type ThreadEntry } from '@/lib/chat/thread';
 import type { ChatCommand, ChatMessage, ChatMessagePage, ChatReportReason, ChatState, OutboxItem } from '@/lib/chat/types';
 import { darkPilotStyles } from '@/theme/dark-pilot';
+import { messagesEnabled } from '@/lib/release-flags';
 
 // One chat in the route-logbook style. Message text is only ever shown here, never logged.
 type Thread = { items: ChatMessage[]; state: ChatState | null; hasMore: boolean; peerReadSeq: number | null; lastReadSeq: number; loading: boolean; older: boolean; error: string | null };
@@ -40,7 +41,12 @@ function applyLatest(previous: Thread, page: ChatMessagePage): Thread {
     peerReadSeq: page.peerReadSeq, lastReadSeq: Math.max(previous.lastReadSeq, page.lastReadSeq), loading: false, error: null };
 }
 
-export default function ChatScreen() {
+// Release flag: with Messages off, deep links to /chat/<id> land on Home and no chat reads start.
+export default function ChatRoute() {
+  return messagesEnabled() ? <ChatScreen /> : <Redirect href="/" />;
+}
+
+function ChatScreen() {
   const s = styles;
   const insets = useSafeAreaInsets();
   const router = useRouter();

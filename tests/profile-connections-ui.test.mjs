@@ -7,7 +7,7 @@ const jsx = (type, props) => ({ type, props });
 function load(path, modules) {
   const exports = {};
   const source = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  new Function('require', 'exports', source)(name => { if (!(name in modules)) throw Error(name); return modules[name]; }, exports);
+  new Function('require', 'exports', source)(name => {if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false }; if (!(name in modules)) throw Error(name); return modules[name]; }, exports);
   return exports;
 }
 function nodes(tree) {

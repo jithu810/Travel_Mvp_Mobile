@@ -12,7 +12,7 @@ function load(path, modules) {
   modules={'@/hooks/use-buddy-geometry':buddyGeometryStub,...modules};
   modules={'@/hooks/use-journey-buddy':{useBuddyScreen(){}},...modules};
   const exports = {};
-  new Function('require', 'exports', ts.transpileModule(readFileSync(path, 'utf8'), {compilerOptions: {jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS}}).outputText)(id => { if (id === '@/theme/dark-pilot') return lightPilotTheme; if (id === '@/theme/mobile-theme') return appMobileTheme;  if (id === '@/theme/dark-pilot') return lightPilotTheme; assert.ok(id in modules, id); return modules[id]; }, exports);
+  new Function('require', 'exports', ts.transpileModule(readFileSync(path, 'utf8'), {compilerOptions: {jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS}}).outputText)(id => {if (id === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false }; if (id === '@/theme/dark-pilot') return lightPilotTheme; if (id === '@/theme/mobile-theme') return appMobileTheme;  if (id === '@/theme/dark-pilot') return lightPilotTheme; assert.ok(id in modules, id); return modules[id]; }, exports);
   return exports;
 }
 const jsx = (type, props, key) => ({type, props, key});

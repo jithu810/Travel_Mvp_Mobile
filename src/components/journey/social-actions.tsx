@@ -13,6 +13,7 @@ import { useJourneySocial } from '@/hooks/use-journey-social';
 import { publicJourneyUrl, sharePublicJourney } from '@/lib/social/sharing';
 import { ShareToChatSheet } from '@/components/chat/share-to-chat-sheet';
 import { journeyShareDraft } from '@/lib/chat/start';
+import { messagesEnabled } from '@/lib/release-flags';
 
 export function SocialActions({ journey, compact = false, selectedMemoryId, layout, saveFirst = false, onOverlayChange }: { journey: PublicJourney; compact?: boolean; selectedMemoryId?: string | null; layout?: 'rail'; saveFirst?: boolean; onOverlayChange?: (open: boolean) => void }) {
   const pilotColor = usePilotColor();
@@ -53,11 +54,11 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
     const next = createShareArtwork(journey, selectedMemoryId, process.env.EXPO_PUBLIC_SITE_URL);
     if (next && selectedMemoryId !== undefined) setArtwork(next); else void shareLink();
   }
-  // Signed in + a public link available: Share first offers your chats, then "outside the app".
+  // Signed in + a public link available + Messages on: Share first offers your chats, then "outside the app".
   const [chatSheet, setChatSheet] = useState(false);
   const chatUrl = publicJourneyUrl(journey.id, process.env.EXPO_PUBLIC_SITE_URL);
   function onShare() {
-    if (social.auth.session && chatUrl) setChatSheet(true); else shareOutside();
+    if (messagesEnabled() && social.auth.session && chatUrl) setChatSheet(true); else shareOutside();
   }
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const overlayOpen = !!artwork || feedbackOpen || sharing || chatSheet;
