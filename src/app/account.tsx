@@ -28,6 +28,7 @@ import type { PublicJourney } from '@/types/journey';
 import { journeyFeedSessions } from '@/lib/discovery/journey-feed-session';
 import { BuddyChatPanel } from '@/components/BuddyChatPanel';
 import { buddyAiEnabled } from '@/lib/release-flags';
+import { DeleteAccountRequest } from '@/components/profile/delete-account-request';
 
 type Row = { kind: 'draft'; draft: PrivateDraftSummary } | { kind: 'published' | 'saved'; journey: PublicJourney };
 export default function AccountScreen() {
@@ -173,6 +174,7 @@ export default function AccountScreen() {
           <Action label="Refresh drafts" secondary onPress={() => { refreshDrafts(); setTab('drafts'); setSettings(false); }} />
           <Action disabled={busy} label={busy ? 'Signing out…' : 'Sign out'} onPress={() => { void signOut(); }} />
           {error && <Text accessibilityRole="alert" style={ui.body}>{error}</Text>}
+          <DeleteAccountRequest />
         </View> : <Action label="Sign in or register" onPress={() => { setSettings(false); router.push('/auth'); }} />}
       </ScrollView></SafeAreaView></View>
     </Modal>

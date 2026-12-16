@@ -1,14 +1,24 @@
 import { isJourneyId } from '../discovery/model';
-export function publicJourneyUrl(id: string, origin: string | undefined): string | null {
-  if (!isJourneyId(id)) return null;
+// The public website origin, only when it is a plain public https origin (no credentials, port, path or local host).
+function publicSiteOrigin(origin: string | undefined): string | null {
   try {
     const url = new URL(origin?.trim() || '');
     const host = url.hostname.toLowerCase();
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash || url.pathname !== '/'
       || !host.includes('.') || host.endsWith('.localhost') || host.endsWith('.local') || host === 'localhost'
       || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) return null;
-    return new URL('/journey/' + encodeURIComponent(id), url.origin).href;
+    return url.origin;
   } catch { return null; }
+}
+export function publicJourneyUrl(id: string, origin: string | undefined): string | null {
+  if (!isJourneyId(id)) return null;
+  const site = publicSiteOrigin(origin);
+  return site ? new URL('/journey/' + encodeURIComponent(id), site).href : null;
+}
+/** The website's account-deletion request page (Play: in-app path to request deletion). */
+export function accountDeletionUrl(origin: string | undefined): string | null {
+  const site = publicSiteOrigin(origin);
+  return site ? new URL('/delete-account', site).href : null;
 }
 export type SharePort = (content: { title: string; message: string; url?: string }) => Promise<{ action: string }>;
 export async function sharePublicJourney(id: string, title: string, origin: string | undefined, platform: string, share: SharePort) {
