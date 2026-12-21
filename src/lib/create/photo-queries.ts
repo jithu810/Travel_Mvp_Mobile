@@ -39,8 +39,9 @@ export async function uploadJourneyPhoto(objectName: string, photo: LocalPhoto, 
   catch (error) { throw new SaveFailure(error instanceof Error ? error.message : 'The prepared photo could not be read. Select it again.'); }
   if (thumbnail && (bytes.byteLength <= 0 || bytes.byteLength > 1024*1024)) throw new SaveFailure('Invalid thumbnail upload size.');
   if (signal.aborted) throw new SaveFailure('Upload cancelled before submission.');
-  // The installed upload API does not accept AbortSignal. Existing client timeout
-  // remains in force; do not claim cancelling the editor cancels a server write.
+  // The installed upload API does not accept AbortSignal. The client's longer Storage
+  // upload timeout (request-timeout.ts) applies; do not claim cancelling the editor
+  // cancels a server write.
   try {
     const { data, error } = await client.storage.from('journey-media').upload(objectName,bytes,{ contentType: photo.mime, cacheControl: '3600', upsert: false });
     if (error) {

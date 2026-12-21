@@ -56,6 +56,8 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
   }
   // Signed in + a public link available + Messages on: Share first offers your chats, then "outside the app".
   const [chatSheet, setChatSheet] = useState(false);
+  const outsideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (outsideTimer.current) clearTimeout(outsideTimer.current); }, []);
   const chatUrl = publicJourneyUrl(journey.id, process.env.EXPO_PUBLIC_SITE_URL);
   function onShare() {
     if (messagesEnabled() && social.auth.session && chatUrl) setChatSheet(true); else shareOutside();
@@ -98,7 +100,9 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
       onPick={chat => { setChatSheet(false); const draft = journeyShareDraft(journey.title, chatUrl);
         router.push({ pathname: '/chat/[id]', params: { id: chat.id, name: chat.peer.displayName, ...(draft ? { draft } : {}) } }); }}
       // Let this sheet close before the next one (artwork or system share) opens.
-      onOutside={() => { setChatSheet(false); setTimeout(shareOutside, 300); }} />}
+      onOutside={() => { setChatSheet(false);
+        if (outsideTimer.current) clearTimeout(outsideTimer.current);
+        outsideTimer.current = setTimeout(() => { outsideTimer.current = null; shareOutside(); }, 300); }} />}
     {artwork && <JourneyShareSheet key={artwork.memoryId || artwork.journeyId} artwork={artwork} message={shareMessage} onClose={() => setArtwork(null)} onShareLink={shareLink} />}
     {overlayFeedback ? <StorySheet visible={feedbackOpen} title="Journey actions" onClose={() => setFeedbackOpen(false)}>{feedback}</StorySheet> : feedback}
   </View>;
