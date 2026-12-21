@@ -29,12 +29,12 @@ function uiHarness(patch = {}) {
   const { ProfileStatsRow } = load('src/components/profile/profile-stats-row.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, './profile-styles': { profileUIStyles: {} } });
   const { ProfileConnections } = load('src/components/profile/profile-connections.tsx', {
     '@/components/profile/profile-stats-row': { ProfileStatsRow },
-    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); } },
+    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); }, useRef: value => { const index = cursor++;slots[index] ??= { current: value };return slots[index]; } },
     'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) },
     '@/hooks/use-profile-connections': { useProfileConnections: () => state }, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' }, primaryControl: { backgroundColor: '#64c' } }, '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
   });
-  const render = (compact = false, onChanged, stats) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged, stats }); };
+  const render = (compact = false, onChanged, stats, openInbox) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged, stats, openInbox }); };
   return { render, calls, routes, announced, state: () => state, set: patch => { state = { ...state, ...patch }; }, setActResult: value => { actResult = value; } };
 }
 const button = (tree, label) => nodes(tree).find(node => node.type === 'Pressable' && node.props.accessibilityLabel === label);
@@ -223,4 +223,18 @@ test('profile card hides success text (stamps show the result) but announces it;
   assert.ok(h.announced.includes('Connection updated.'), 'screen readers still hear the result');
   h.set({ message: null, error: 'Couldn’t update this connection.' });
   assert.ok(texts(h.render()).includes('Couldn’t update this connection.'), 'errors are shown');
+});
+test('P44: openInbox from the Home bell opens the owner Inbox once per request; visitors are never switched', () => {
+  const owner = uiHarness({ owner: true });
+  owner.render(true, undefined, undefined, 0);
+  assert.ok(!owner.calls.some(call => call[0] === 'select'), 'no request, no Inbox');
+  owner.render(true, undefined, undefined, 1);
+  assert.deepEqual(owner.calls.filter(call => call[0] === 'select'), [['select', 'inbox']]);
+  owner.render(true, undefined, undefined, 1);
+  assert.equal(owner.calls.filter(call => call[0] === 'select').length, 1, 'the same request never reopens it');
+  owner.render(true, undefined, undefined, 2);
+  assert.equal(owner.calls.filter(call => call[0] === 'select').length, 2, 'a new bell tap opens it again');
+  const visitor = uiHarness({ owner: false });
+  visitor.render(true, undefined, undefined, 1);
+  assert.ok(!visitor.calls.some(call => call[0] === 'select'));
 });
