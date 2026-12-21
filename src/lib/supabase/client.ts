@@ -2,6 +2,7 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { requestTimeoutMs } from './request-timeout';
 
 // Expo requires static property access to inline public environment values.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
@@ -18,7 +19,7 @@ export const supabase = supabaseConfigured
         const abort = () => controller.abort();
         signal?.addEventListener('abort', abort, { once: true });
         if (signal?.aborted) controller.abort();
-        const timer = setTimeout(abort, 15000);
+        const timer = setTimeout(abort, requestTimeoutMs(input, init));
         try { return await fetch(input, { ...init, signal: controller.signal }); }
         finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
       } },
