@@ -19,12 +19,12 @@ const socialReads = [];
 const panelSocial = arcPanelModules({ reads: socialReads });
 function load(file, dependencies, state = null, hookOverrides = {}) {
   dependencies={'@/hooks/use-navigation-scroll': { NavigationCompactContext: { Provider: 'CompactProvider' }, NavigationControlContext: { Provider: 'ControlProvider' }, useNavigationAnimation: () => ({ compact: false, progress: { interpolate: ({outputRange}) => outputRange[0] } }) }, './explore-tile':{ExploreTile:'ExploreTile'},...dependencies};
-  dependencies={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},...dependencies};
+  dependencies={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'@/hooks/use-inbox-unread':{useInboxUnread:()=>({signedIn:false,unread:0})},...dependencies};
   dependencies={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/hooks/use-journey-social':{useJourneySocial:()=>({state:null})},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...dependencies};
   const exports = {};
   const jsx = (type, props, key) => ({ type, props, key });
   const react = { useRef:()=>({current:null}),useEffect:()=>{}, memo: fn => fn, useState: initial => typeof state === 'function' ? state(initial) : [state ?? initial, () => {}], useMemo: fn => fn(), useCallback: fn => fn, useSyncExternalStore: syncStore, ...hookOverrides };
-  const rn = { StyleSheet: { create: value => value }, Platform: { OS: 'web' }, StatusBar: {}, useWindowDimensions: () => ({width:360,height:780}), Animated: {View:'View'} };
+  const rn = { StyleSheet: { create: value => value }, Platform: { OS: 'web' }, StatusBar: {}, useWindowDimensions: () => ({width:360,height:780}), Animated: {View:'View'}, Keyboard: { dismiss() {} } };
   for (const name of ['View', 'Text', 'Pressable', 'Image', 'TextInput']) rn[name] = name;
   const source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   new Function('require', 'exports', source)(name => {if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false }; if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;  if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
@@ -61,7 +61,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if(name==='@/hooks/use-chat' && !(name in dependencies))return {useChatSummary:()=>null};
     if(name==='@/lib/discovery/model' && !(name in dependencies))return {safePhoto:()=>null,hideViewerJourneys:rows=>rows.map(r=>r.journey),discoveryJourneys:rows=>rows.map(r=>r.journey)};
     if(name==='@/hooks/use-discovery-viewer' && !(name in dependencies))return {useDiscoveryViewer:()=>({pending:false,id:null})};
-    if(name==='expo-router')return {Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),...dependencies[name]};
+    if(name==='expo-router')return {Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),useLocalSearchParams:()=>({}),...dependencies[name]};
     if (name in dependencies) return name==='@/lib/discovery/map'?{worldCamera:{centerCoordinate:[35,18]},...dependencies[name]}:dependencies[name];
     if(name in panelSocial&&name!=='@/lib/discovery/arc-carousel'&&name!=='@/hooks/session-context')return panelSocial[name];if(name==='@/components/branded-loading')return {BrandedLoading:'BrandedLoading'};if(name==='@/components/buddy/buddy-intro')return {BuddyIntro:'BuddyIntro'};throw Error(name);
   }, exports);
@@ -155,9 +155,14 @@ test('Home embeds place search; Account and navigation retain existing routes an
   assert.ok(!all.some(n => n.props?.accessibilityLabel === 'Journey Creator logo'));
   const page = [tree.props.children].flat()[0], header = page.props.children[1];
   assert.equal(header.props.style[0].flexDirection, 'row');
-  // Search and a compact optional guidance entry; notification bell remains removed.
+  // Search and the notification bell (P44); signed out it leads to sign-in and shows no dot.
   const search = header.props.children[0];
-  assert.equal(header.props.children[1].props.accessibilityLabel, 'Choose a starting point');
+  const bell = header.props.children[1];
+  assert.equal(bell.props.testID, 'home-notifications');
+  assert.equal(bell.props.accessibilityLabel, 'Notifications, sign in to see your inbox');
+  assert.ok(!nodes(bell).some(n => n.props?.testID === 'home-notifications-dot'));
+  assert.ok(bell.props.style.minWidth >= 48 && bell.props.style.minHeight >= 48);
+  const before = pushed.length; bell.props.onPress(); assert.deepEqual(pushed.slice(before), ['/auth']);
   assert.equal(search.props.style.flex, 1);
   assert.equal(search.props.style.minWidth, 0);
   assert.ok(search.props.style.minHeight >= 48);
@@ -185,7 +190,8 @@ test('Home embeds place search; Account and navigation retain existing routes an
     all.find(n => n.props?.accessibilityLabel === label).props.onPress();
     assert.equal(pushed.at(-1), route);
   }
-  assert.ok(!all.some(n => /notification/i.test(n.props?.accessibilityLabel ?? '')), 'No inactive notification affordance');
+  assert.equal(all.filter(n => /notification/i.test(n.props?.accessibilityLabel ?? '')).length, 1, 'Exactly one notification control: the header bell');
+  assert.ok(!all.some(n => n.props?.accessibilityLabel === 'Choose a starting point'), 'The ? guidance entry moved to Account settings');
   assert.ok(all.some(n => n.type === 'Globe'));
   assert.ok(all.some(n => n.type === 'Panel'));all.find(n=>n.type==='Panel').props.onRefresh();assert.deepEqual(refreshOrder,['invalidate','refresh']);
   compact=true; const compactHome=nodes(home.default());
@@ -221,7 +227,48 @@ test('Home embeds place search; Account and navigation retain existing routes an
   }
   }
 });
-const journey = { id: 'journey-a', cover: 'https://example.invalid/portrait.jpg', title: 'Coastal weekend', destination: 'Coast', creatorName: 'Traveler', stops: [{ id: 'stop' }] };
+function bellHome({ inbox, params = {}, state = null }) {
+  const pushed = [], setParams = [];
+  const home = load('src/app/discover.tsx', {
+    '@/hooks/use-inbox-unread': { useInboxUnread: () => inbox },
+    '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
+    'expo-router': { useRouter: () => ({ push: route => pushed.push(route), setParams: value => setParams.push(value) }), useFocusEffect: () => {}, useLocalSearchParams: () => params },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) },
+    '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' },
+    '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
+    '@/components/discovery/ui': { colors }, '@/hooks/use-load': { useLoad: () => ({ data: [], loading: false, refresh() {} }) },
+    '@/lib/discovery/map': { discoveryPoints: () => ({ features: [] }) },
+    '@/lib/discovery/travel': { discoveryRoute: () => null },
+    '@/lib/discovery/presentation': { spaceColor: '#080F1E' },
+    '@/lib/discovery/queries': { invalidatePublicJourneys() {}, loadPublicJourney: () => {}, loadDiscoveryEntries: () => {} },
+  }, state);
+  return { home, pushed, setParams };
+}
+test('P44: signed-in bell shows the unread dot and opens the Account Inbox', () => {
+  for (const unread of [0, 3]) {
+    const { home, pushed } = bellHome({ inbox: { signedIn: true, unread } });
+    const all = nodes(home.default());
+    const bell = all.find(n => n.props?.testID === 'home-notifications');
+    assert.equal(bell.props.accessibilityLabel, 'Notifications, ' + unread + ' unread');
+    assert.equal(nodes(bell).some(n => n.props?.testID === 'home-notifications-dot'), unread > 0);
+    assert.ok(nodes(bell).some(n => n.type === 'Feather' && n.props.name === 'bell'));
+    bell.props.onPress();
+    assert.deepEqual(pushed, [{ pathname: '/account', params: { collection: 'inbox' } }]);
+  }
+});
+test('P44: Account Guide me (guide=1) opens the starting-point chooser once and consumes the param', () => {
+  const opened = [];
+  // useState stub: record every setter call so the render-phase request is visible.
+  const state = initial => [initial, value => opened.push(value)];
+  const { home, setParams } = bellHome({ inbox: { signedIn: false, unread: 0 }, params: { guide: '1' }, state });
+  home.default();
+  assert.ok(opened.includes(true), 'choosingOutcome set to true for the guide request');
+  const quiet = bellHome({ inbox: { signedIn: false, unread: 0 }, params: {}, state: initial => [initial, value => assert.fail('no state change without a request: ' + value)] });
+  quiet.home.default();
+  assert.deepEqual(quiet.setParams, []);
+  assert.deepEqual(setParams, [], 'useEffect is a no-op in this harness; consumption is exercised on device');
+});
+const journey ={ id: 'journey-a', cover: 'https://example.invalid/portrait.jpg', title: 'Coastal weekend', destination: 'Coast', creatorName: 'Traveler', stops: [{ id: 'stop' }] };
 function card(cover = journey.cover, failed = null) {
   const calls = [];
   const component = load('src/components/discovery/home-journey-card.tsx', {

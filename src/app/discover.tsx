@@ -7,7 +7,9 @@ import { useNavigationAnimation } from '@/hooks/use-navigation-scroll';
 import { FloatingNavigation } from '@/components/floating-navigation';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import Feather from '@expo/vector-icons/Feather';
+import { useInboxUnread } from '@/hooks/use-inbox-unread';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Animated, AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,6 +32,13 @@ export default function DiscoverScreen() {
   const dark = useDarkPilot();
   const router = useRouter();
   const [choosingOutcome, setChoosingOutcome] = useState(false);
+  const inbox = useInboxUnread();
+  // Account settings' Guide me opens the starting-point chooser here, once per request.
+  const params = useLocalSearchParams<{ guide?: string | string[] }>();
+  const guideRequested = params.guide === '1';
+  const [lastGuideRequest, setLastGuideRequest] = useState(false);
+  if (guideRequested !== lastGuideRequest) { setLastGuideRequest(guideRequested); if (guideRequested) setChoosingOutcome(true); }
+  useEffect(() => { if (params.guide !== undefined) router.setParams({ guide: undefined }); }, [params.guide, router]);
   const headerProtection = useBuddyProtectedBounds(), bannerProtection = useBuddyProtectedBounds(), tripProtection = useBuddyProtectedBounds();
   const insets = useSafeAreaInsets();
   // The public load never waits for authentication; only the viewer filter does.
@@ -104,7 +113,11 @@ export default function DiscoverScreen() {
       <View {...headerProtection} style={[s.header, { top: headerTop }]} onLayout={event => { headerProtection.onLayout(); setHeaderHeight(event.nativeEvent.layout.height); }}>
         <View style={s.search}><PlacePicker label="Search places" homeSearch compact embeddedSuggestions autoSuggest disabled={false}
           dismissVersion={dismissVersion} proximity={userProximity || mapProximity} onSelect={selectPlace} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Choose a starting point" onPress={() => { dismissSearch(); setChoosingOutcome(true); }} style={s.help}><Text style={s.helpText}>?</Text></Pressable>
+        <Pressable testID="home-notifications" accessibilityRole="button" accessibilityLabel={inbox.signedIn ? 'Notifications, ' + inbox.unread + ' unread' : 'Notifications, sign in to see your inbox'}
+          onPress={() => { dismissSearch(); if (inbox.signedIn) router.push({ pathname: '/account', params: { collection: 'inbox' } }); else router.push('/auth'); }} style={s.help}>
+          <Feather name="bell" size={20} color={theme.text} />
+          {inbox.unread > 0 && <View testID="home-notifications-dot" style={s.unreadDot} />}
+        </Pressable>
       </View>
       <View style={s.exploration} onTouchStart={dismissSearch} onLayout={event => {
         const { width, height } = event.nativeEvent.layout;
@@ -140,7 +153,7 @@ const lightStyles_s = darkPilotStyles(StyleSheet.create({
   page: { flex: 1, width: '100%', maxWidth: 900, alignSelf: 'center' },
   header: { position: 'absolute', left: 0, right: 0, elevation: 10, minHeight: 52, paddingHorizontal: 18, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 8, zIndex: 10 },
   help: { minWidth: 48, minHeight: 48, borderRadius: 22, backgroundColor: theme.surface, justifyContent: 'center', alignItems: 'center' },
-  helpText: { color: theme.text, fontSize: 20, fontWeight: '700' },
+  unreadDot: { position: 'absolute', top: 11, right: 12, width: 9, height: 9, borderRadius: 5, backgroundColor: theme.accent, borderWidth: 1.5, borderColor: theme.surface },
   search: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center' },
   banner: { position: 'absolute', left: 16, right: 16, zIndex: 3, minHeight: 48, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4,
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border },

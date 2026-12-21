@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StorySheet } from '@/components/journey/story-sheet';
 import { useProfileConnections } from '@/hooks/use-profile-connections';
@@ -16,9 +16,16 @@ const collectionNames: Record<ConnectionCollection, string> = { friends: 'Buddie
 // Renders the counts row (Journeys · Buddies · Followers) and the stamp actions. The controller lives here, so the owner's
 // tappable Buddies count can open the Buddies sheet without lifting the controller up to the screens.
 // Owner stamps: Edit / Following / Inbox. Visitor stamps: Follow / Add buddy / Message. "Buddies" = `friends` in code and backend.
-export function ProfileConnections({ targetId, name = 'this traveler', compact = false, onChanged, stats }: { targetId: string; name?: string; compact?: boolean; onChanged?: () => void; stats?: ProfileIdentityStats }) {
+export function ProfileConnections({ targetId, name = 'this traveler', compact = false, onChanged, stats, openInbox = 0 }: { targetId: string; name?: string; compact?: boolean; onChanged?: () => void; stats?: ProfileIdentityStats; openInbox?: number }) {
   const connections = useProfileConnections(targetId), router = useRouter();
   const { controller, summary, collection } = connections;
+  // Owner only: each new openInbox value (from the Home bell) opens the Inbox once, not again on a controller change.
+  const handledInbox = useRef(0);
+  useEffect(() => {
+    if (!openInbox || openInbox === handledInbox.current || !connections.owner) return;
+    handledInbox.current = openInbox;
+    controller.select('inbox');
+  }, [openInbox, connections.owner, controller]);
   const [dialogState, setDialogState] = useState<{ controller: typeof controller; value: Dialog }>({ controller, value: null });
   const dialog = dialogState.controller === controller ? dialogState.value : null;
   const setDialog = (value: Dialog) => setDialogState({ controller, value });

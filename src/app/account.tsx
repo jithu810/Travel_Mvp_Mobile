@@ -40,6 +40,11 @@ export default function AccountScreen() {
   const tab = requested ?? selectedTab;
   // A deep link is a one-time collection request. Consume it so a later View all
   // request can select Drafts again while normal Back keeps the chosen tab.
+  // The Home bell asks for the Inbox; each request opens it once.
+  const [inboxRequest, setInboxRequest] = useState(0);
+  const inboxRequested = params.collection === 'inbox';
+  const [lastInboxRequest, setLastInboxRequest] = useState(false);
+  if (inboxRequested !== lastInboxRequest) { setLastInboxRequest(inboxRequested); if (inboxRequested) setInboxRequest(value => value + 1); }
   useEffect(() => {
     if (params.collection === undefined) return;
     router.setParams({ collection: undefined });
@@ -149,7 +154,7 @@ export default function AccountScreen() {
           {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
           <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar}
             badge={published.data ? travellerLevel(published.data.journeys) : null}
-            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats}
+            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats} openInbox={inboxRequest}
               stats={{ journeys: published.data ? published.data.journeys.length : null, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} /> : null} />
           <ProfileCollections publishedCount={published.data ? published.data.journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
           {tab !== 'published' && tab !== 'map' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
@@ -167,6 +172,7 @@ export default function AccountScreen() {
         <View style={[s.settingsRow, { gap: 12, marginBottom: 12 }]}><View style={{ flex: 1 }}><Text style={s.heading}>Journey Buddy</Text><Text style={ui.body}>A tiny explorer for your adventures. Saved on this device.</Text></View>
           <Switch trackColor={{ false: appTheme.border, true: appTheme.navigation }} thumbColor={appTheme.white} ios_backgroundColor={appTheme.border} accessibilityLabel="Journey Buddy" accessibilityHint="Show or hide your little journey helper" style={{ minWidth: 48, minHeight: 48 }} disabled={!buddy.loaded} value={buddy.enabled} onValueChange={buddy.setEnabled} /></View>
         <Action label="Show Buddy greetings again" secondary onPress={resetBuddyGreetings} />
+        <View style={{ marginTop: 12 }}><Action label="Guide me" secondary onPress={() => { setSettings(false); router.navigate({ pathname: '/discover', params: { guide: '1' } }); }} /></View>
         {buddy.error && <Text accessibilityRole="alert" style={ui.body}>{buddy.error}</Text>}
         <TravelPreferencesSettings />
         {auth.session ? <View style={{ gap: 12 }}><Text selectable style={ui.body}>{auth.session.user.email}</Text>

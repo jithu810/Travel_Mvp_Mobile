@@ -165,6 +165,7 @@ native.StyleSheet = { create: x => x }; native.Platform = { OS: 'android' }; nat
 native.AppState = { addEventListener: () => ({ remove() {} }) }; native.Animated = { View: 'AnimatedView' };
 const all = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.props?.children].flat(Infinity).flatMap(all)];
 function load(path, modules, timers = globalThis) {
+  modules={'@/hooks/use-inbox-unread':{useInboxUnread:()=>({signedIn:false,unread:0})},'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},...modules};
   modules={'@/components/first-outcome-hint':{FirstOutcomeHint:'FirstOutcomeHint'},'@/lib/first-outcome':{firstOutcomeRoute:goal=>goal==='find'?'/search':'/create'},...modules};
   modules={'@/hooks/use-navigation-scroll':{useNavigationAnimation:()=>({compact:false,progress:{interpolate:({outputRange})=>outputRange[0]}})},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...modules};
   modules = {'@/hooks/use-journey-buddy':{useBuddyScreen(){}},'@/components/buddy/buddy-space':{BuddySpace:'BuddySpace'},...modules};
@@ -214,7 +215,7 @@ function homeScreen(h, getAuth, publicLoader, timers) {
   return load('src/app/discover.tsx', {
     ...shared, react: h.hooks,
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
-    'expo-router': { Stack: { Screen: 'StackScreen' }, useRouter: () => ({ push() {} }), useFocusEffect() {} },
+    'expo-router': { Stack: { Screen: 'StackScreen' }, useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({}), useFocusEffect() {} },
     '@/theme/mobile-theme': { theme: {}, primaryControl: {} }, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' }, '@/components/buddy/buddy-intro': { BuddyIntro: 'BuddyIntro' },
     '@/components/create/place-picker': { PlacePicker: 'PlacePicker' }, '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' }, '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
