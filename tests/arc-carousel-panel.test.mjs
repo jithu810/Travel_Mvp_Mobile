@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { lightPilotTheme } from './helpers/dark-pilot-harness.mjs';
 import { buddyGeometryStub } from './helpers/buddy-geometry-stub.mjs';
-import { arcModule, arcPanelModules, arcRn } from './helpers/arc-panel-stubs.mjs';
+import { arcModule, arcPanelModules, arcRn, socialModel } from './helpers/arc-panel-stubs.mjs';
 
 // Behaviour of the Home arc carousel inside the real DiscoveryPanel: screen-reader mode, drag-end gating,
 // locate-once-per-real-journey, card props and the shared per-journey social controller. Synthetic journeys only.
 // Native scroll events, the native driver and TalkBack itself still need device QA.
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function harness({ journeys, selectedId = null, userId = null, screenReader = false, reduceMotion = false } = {}) {
+function harness({ journeys, selectedId = null, userId = null, screenReader = false, reduceMotion = false, extraModules = {} } = {}) {
   const slots = [], effects = [], reads = [], located = [], opened = [];
   let cursor = 0, dirty = true, tree;
   const same = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
@@ -32,6 +32,7 @@ function harness({ journeys, selectedId = null, userId = null, screenReader = fa
     'expo-router': { useFocusEffect: callback => react.useEffect(() => callback(), [callback]) },
     '@/hooks/use-discovery-sheet': { useDiscoverySheet: () => ({ height: 200, expanded: false, toggle() {}, offset: { current: 0 }, responders: { handle: {}, content: {} } }) },
     './home-journey-card': { HomeJourneyCard: 'Card' }, './explore-tile': { ExploreTile: 'ExploreTile' }, './ui': { colors: {} },
+    ...extraModules,
   };
   const exports = {};
   const source = ts.transpileModule(readFileSync('src/components/discovery/discovery-panel.tsx', 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -227,4 +228,161 @@ test('a journey in several loop copies shares one social controller: at most one
     h.rn.foreground(); await tick(); h.render(true);
     assert.equal(h.reads.length, 8 + 5);
   } finally { h.dispose(); }
+});
+
+// ---- speed pass 2: the social store is keyed on journey ids + viewer, not on the data array identity ----
+function countingSocial(session) {
+  const created = [];
+  return { created, extraModules: {
+    '@/lib/social/model': { ...socialModel, createSocialController: (...args) => { created.push(args[0]?.id ?? args[0]); return socialModel.createSocialController(...args); } },
+    '@/hooks/session-context': { useSessionState: () => ({ session: session.userId ? { user: { id: session.userId } } : null, loading: false, error: null }) },
+  } };
+}
+const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
+const refreshed = (list, likes) => list.map(journey => ({ ...journey, likes }));
+
+test('a same-id refresh keeps the social controllers, re-reads around the centre and shows the fresh likes until re-read', async () => {
+  const session = { userId: 'viewer' }, counting = countingSocial(session);
+  const h = harness({ journeys: journeys(8), userId: 'viewer', extraModules: counting.extraModules });
+  try {
+    h.render(); await tick(); h.render(true);
+    assert.equal(counting.created.length, 8, 'one controller per journey id');
+    assert.equal(h.reads.length, 5);
+    assert.equal(h.card(4).props.likes, 3, 'j4 was never read: list count');
+    assert.equal(h.card(0 + 8).props.likes, 7, 'j0 was read: verified count');
+    // Pull-to-refresh returns new objects for the same ids with new like counts.
+    h.props.journeys = refreshed(h.props.journeys, 9);
+    h.render(true);
+    assert.equal(counting.created.length, 8, 'No controller rebuilt on a same-id refresh');
+    assert.equal(h.card(8).props.likes, 9, 'Before the re-read finishes the fresh list count is shown, not the older controller state');
+    assert.equal(h.card(8 + 4).props.likes, 9, 'An unloaded card reads the fresh list count');
+    await tick(); h.render(true);
+    assert.equal(h.reads.length, 10, 'The centred window (5 journeys) is re-read once after the refresh');
+    assert.equal(h.card(8).props.likes, 7, 'Re-read state replaces the list count');
+    assert.equal(h.card(8 + 4).props.likes, 9, 'Never re-read cards keep showing the fresh list count');
+    // A second refresh with the same ids again re-reads only once.
+    h.props.journeys = refreshed(h.props.journeys, 11); h.render(true); await tick(); h.render(true);
+    assert.equal(counting.created.length, 8); assert.equal(h.reads.length, 15);
+  } finally { h.dispose(); }
+});
+
+test('the social store is rebuilt when the journey id set or the viewer changes', async () => {
+  const session = { userId: 'viewer' }, counting = countingSocial(session);
+  const h = harness({ journeys: journeys(4), userId: 'viewer', extraModules: counting.extraModules });
+  try {
+    h.render(); await tick(); h.render(true);
+    assert.equal(counting.created.length, 4);
+    h.props.journeys = journeys(4).concat({ id: 'extra', title: 'New', destination: 'Place', creatorName: 'T', stops: [], likes: 1 });
+    h.render(true); await tick(); h.render(true);
+    assert.equal(counting.created.length, 4 + 5, 'A new id set builds a new store');
+    h.props.journeys = h.props.journeys.slice().reverse();
+    h.render(true); await tick(); h.render(true);
+    assert.equal(counting.created.length, 4 + 5 + 5, 'Reordered ids are a different key');
+    session.userId = 'other'; h.render(true); await tick(); h.render(true);
+    assert.equal(counting.created.length, 4 + 5 + 5 + 5, 'A different viewer builds a new store');
+    session.userId = null; h.render(true); await tick(); h.render(true);
+    assert.equal(counting.created.length, 4 + 5 + 5 + 5 + 5, 'Signing out builds a new store');
+    assert.equal(h.card(h.props.journeys.length * 1).props.likes, h.props.journeys[0].likes, 'Signed out shows list counts');
+  } finally { h.dispose(); }
+});
+
+test('a refresh landing while a like load is in flight keeps the card stale until a post-refresh load completes', async () => {
+  const hold = { current: deferred() }, results = [], reads = [];
+  let call = 0;
+  const port = id => ({ read: async () => { reads.push(id); const n = ++call; await hold.current.promise; return { liked: false, saved: false, likes: 100 + n }; }, write: async () => { throw new Error('never'); } });
+  const h = harness({ journeys: journeys(8), userId: 'viewer', extraModules: { '@/lib/social/queries': { socialPort: port } } });
+  try {
+    h.render(); await tick(); h.render(true);
+    assert.equal(reads.length, 5, 'the centred window is loading (reads pending)');
+    // Refresh lands while those loads are in flight.
+    h.props.journeys = refreshed(h.props.journeys, 9);
+    h.render(true); await tick();
+    assert.equal(reads.length, 5, 'no extra read while the old loads are still busy');
+    assert.equal(h.card(8).props.likes, 9, 'stale card shows the fresh list count');
+    // The pre-refresh loads finish; the post-refresh loads start and stay pending.
+    const first = hold.current; hold.current = deferred();
+    first.resolve(); await tick(); await tick(); h.render(true);
+    assert.equal(reads.length, 10, 'each in-window journey is re-read once after its busy load settled');
+    assert.equal(h.card(8).props.likes, 9, 'the pre-refresh result is never shown: still the fresh list count');
+    assert.equal(h.card(8 + 4).props.likes, 9, 'a never-loaded card shows the fresh list count');
+    // The post-refresh loads finish: the card now shows verified state.
+    hold.current.resolve(); await tick(); await tick(); h.render(true);
+    assert.ok(h.card(8).props.likes > 105, 'post-refresh state shown: ' + h.card(8).props.likes);
+    assert.equal(reads.length, 10, 'no further reads for any card');
+    assert.equal(h.card(8 + 4).props.likes, 9, 'cards outside the window were never loaded and stay on the list count');
+  } finally { h.dispose(); }
+});
+
+// ---- waiters for stale cards with a load in flight ----
+function gatedSocial(session) {
+  const hold = { current: deferred() }, reads = []; let n = 0;
+  const modules = {
+    '@/lib/social/queries': { socialPort: (id, user) => ({ read: async () => { reads.push(user + ':' + id); const call = ++n; await hold.current.promise; return { liked: false, saved: false, likes: 100 + call }; }, write: async () => { throw new Error('never'); } }) },
+    '@/hooks/session-context': { useSessionState: () => ({ session: session.userId ? { user: { id: session.userId } } : null, loading: false, error: null }) },
+  };
+  const release = async () => { const done = hold.current; hold.current = deferred(); done.resolve(); await tick(); await tick(); };
+  return { hold, reads, modules, release };
+}
+
+test('stale busy cards register one waiter each: repeated refresh, focus and foreground before idle add no reads', async () => {
+  const session = { userId: 'viewer' }, g = gatedSocial(session);
+  const h = harness({ journeys: journeys(8), userId: 'viewer', extraModules: g.modules });
+  try {
+    h.render(); await tick(); h.render(true);
+    assert.equal(g.reads.length, 5);
+    h.props.journeys = refreshed(h.props.journeys, 9); h.render(true); await tick();
+    h.props.journeys = refreshed(h.props.journeys, 10); h.render(true); await tick();
+    h.rn.foreground(); await tick(); h.render(true);
+    h.rn.foreground(); await tick(); h.render(true);
+    assert.equal(g.reads.length, 5, 'nothing is read while the loads are busy');
+    await g.release(); h.render(true);
+    assert.equal(g.reads.length, 10, 'exactly one re-read per window card, not one per ensure call');
+    await g.release(); h.render(true);
+    assert.equal(g.reads.length, 10);
+    assert.ok(h.card(8).props.likes > 100, 'verified state shown once the post-refresh load finished');
+  } finally { h.dispose(); }
+});
+
+test('stale clears only after a load that started after the latest refresh; a refresh during a load triggers another one', async () => {
+  const session = { userId: 'viewer' }, g = gatedSocial(session);
+  const h = harness({ journeys: journeys(8), userId: 'viewer', extraModules: g.modules });
+  try {
+    h.render(); await tick(); h.render(true);
+    h.props.journeys = refreshed(h.props.journeys, 9); h.render(true); await tick();
+    await g.release(); h.render(true);                       // pre-refresh loads done; post-refresh loads (#2) now pending
+    assert.equal(g.reads.length, 10);
+    assert.equal(h.card(8).props.likes, 9, 'the pre-refresh result is not shown');
+    h.props.journeys = refreshed(h.props.journeys, 11); h.render(true); await tick();   // second refresh while load #2 is in flight
+    assert.equal(g.reads.length, 10, 'no read starts on top of a busy load');
+    await g.release(); h.render(true);                       // load #2 finishes (started before refresh 2) -> must not clear stale; load #3 starts
+    assert.equal(g.reads.length, 15, 'a third load starts for the newer refresh');
+    assert.equal(h.card(8).props.likes, 11, 'still the fresh list count: load #2 started before the latest refresh');
+    await g.release(); h.render(true);                       // load #3 finishes
+    assert.ok(h.card(8).props.likes > 100, 'now the verified state is shown');
+    assert.equal(g.reads.length, 15);
+  } finally { h.dispose(); }
+});
+
+test('after the store is replaced (viewer or id-set change) a pending waiter never starts a read through the old port', async () => {
+  for (const change of ['viewer', 'ids']) {
+    const session = { userId: 'viewer' }, g = gatedSocial(session);
+    const h = harness({ journeys: journeys(8), userId: 'viewer', extraModules: g.modules });
+    try {
+      h.render(); await tick(); h.render(true);
+      assert.equal(g.reads.length, 5);
+      h.props.journeys = refreshed(h.props.journeys, 9); h.render(true); await tick();   // waiters registered on the old controllers
+      if (change === 'viewer') session.userId = 'other'; else h.props.journeys = journeys(8).slice(0, 7);
+      h.render(true); await tick();
+      const newReads = g.reads.length - 5;
+      await g.release(); h.render(true); await tick(); await tick(); h.render(true);
+      if (change === 'viewer') {
+        assert.equal(g.reads.length, 5 + newReads, 'no read starts after the old loads settle (old waiters were dropped)');
+        assert.deepEqual(g.reads.slice(5).filter(read => read.startsWith('viewer:')), [], 'no read with the previous viewer after the switch');
+      } else {
+        // j7 exists only in the replaced store; a surviving waiter would re-read it after the old load settled.
+        assert.deepEqual(g.reads.slice(5).filter(read => read.endsWith(':j7')), [], 'the dropped journey is never read again through the old port');
+      }
+      assert.ok(newReads > 0, 'the new store loads its own window');
+    } finally { h.dispose(); }
+  }
 });

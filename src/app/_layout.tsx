@@ -16,8 +16,8 @@ export default function RootLayout() {
     <SessionProvider><ActionIntentProvider><JourneyBuddyProvider>
       <StatusBar style="light" />
       <View style={{ flex: 1 }}><BuddyTouchBoundary><MainNavigationFrame><Stack screenOptions={{ headerShown: false, statusBarStyle: 'light', contentStyle: { backgroundColor: theme.background } }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="discover" />
+        <Stack.Screen name="index" options={{ freezeOnBlur: true }} />
+        <Stack.Screen name="discover" options={{ freezeOnBlur: true }} />
         <Stack.Screen name="create" /><Stack.Screen name="search" /><Stack.Screen name="auth" options={{ contentStyle: { backgroundColor: theme.background } }} /><Stack.Screen name="account" /><Stack.Screen name="messages" /><Stack.Screen name="chat/[id]" /><Stack.Screen name="draft/[id]" />
         <Stack.Screen name="journey/[id]" />
         <Stack.Screen name="travel/[id]" />

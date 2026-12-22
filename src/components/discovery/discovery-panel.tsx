@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useFocusEffect } from 'expo-router';
 import { AccessibilityInfo, ActivityIndicator, AppState, Animated, FlatList, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { PublicJourney } from '@/types/journey';
+import type { ListJourney } from '@/lib/discovery/model';
+import { useSignedCovers } from '@/hooks/use-signed-covers';
 import { ARC_SLACK, arcCardWidth, arcAtSnapPoint, arcCellCount, arcCopies, arcInitialIndex, arcInputRange, arcInterval, arcOffsetFor, arcOutputs, arcRealIndex, arcRecentreIndex, arcSettleIndex, arcSidePadding, shouldLocateOnSettle } from '@/lib/discovery/arc-carousel';
 import { createSocialController, type SocialPort } from '@/lib/social/model';
 import { socialPort } from '@/lib/social/queries';
@@ -15,7 +17,7 @@ import { useBuddyProtectedBounds, useBuddyScroll } from '@/hooks/use-buddy-geome
 
 export function DiscoveryPanel({ journeys, selectedId, onLocate, onOpen, notice, onClear, onRetrySelection,
   loading, refreshing, error, emptyText, onRefresh, onHeight, onInteraction, availableHeight, availableWidth, bottomClearance = 0, topClearance = 0, photoRetry = 0 }: {
-  journeys: PublicJourney[]; selectedId: string | null; onLocate: (id: string) => void; onOpen: (id: string) => void;
+  journeys: ListJourney[]; selectedId: string | null; onLocate: (id: string) => void; onOpen: (id: string) => void;
   notice: string; onClear: () => void; onRetrySelection?: () => void; loading: boolean; refreshing: boolean;
   error: string | null; emptyText?: string; onRefresh: () => void; onHeight: (height: number) => void; onInteraction: (active: boolean) => void; availableHeight: number; availableWidth: number; bottomClearance?: number; topClearance?: number; photoRetry?: number;
 }) {
@@ -41,6 +43,8 @@ export function DiscoveryPanel({ journeys, selectedId, onLocate, onOpen, notice,
   const [visible, setVisible] = useState(24);
   // Stable slice: a new array every render would rebuild the carousel cells and defeat card memoisation.
   const shown = useMemo(() => journeys.slice(0, visible), [journeys, visible]);
+  // Only the rendered slice (24, growing by 24) is signed; the rest stay unsigned list entries.
+  const covered = useSignedCovers(shown, photoRetry);
   return <Animated.View {...protection} style={[s.sheet, { height: panelHeight }]}>
     <View onLayout={event => {
       // Expanded descriptions/notices must never redefine the compact snap.
@@ -83,12 +87,12 @@ export function DiscoveryPanel({ journeys, selectedId, onLocate, onOpen, notice,
       </View>;
       const more = active && visible < journeys.length
         ? <Pressable accessibilityRole="button" accessibilityLabel="More journeys" onPress={() => setVisible(count => count + 24)} style={s.more}><Text style={s.refreshText}>More journeys →</Text></Pressable> : null;
-      if (!listExpanded) return <ArcCarousel data={active ? shown : NO_JOURNEYS} selectedId={selectedId} photoRetry={photoRetry}
+      if (!listExpanded) return <ArcCarousel data={active ? covered : NO_JOURNEYS} source={active ? shown : NO_JOURNEYS} selectedId={selectedId} photoRetry={photoRetry}
         availableWidth={availableWidth} onLocate={onLocate} onOpen={onOpen} onMeasure={measureCard} listStyle={s.list} itemsStyle={s.arcItems} empty={empty} />;
       return <FlatList key="home-grid-3" {...scroll} numColumns={3} columnWrapperStyle={s.gridRow}
         initialNumToRender={3} maxToRenderPerBatch={2} windowSize={3} updateCellsBatchingPeriod={50}
         onScroll={event => { scroll.onScroll(event); sheet.offset.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
-        data={active ? shown : NO_JOURNEYS} keyExtractor={item => item.id} style={s.list}
+        data={active ? covered : NO_JOURNEYS} keyExtractor={item => item.id} style={s.list}
         extraData={photoRetry}
         showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator
         contentContainerStyle={[s.items, s.expandedItems, { paddingBottom: clearance + 10 }]}
@@ -114,14 +118,18 @@ function ArcCell({ index, interval, scrollX, reduceMotion, children }: {
   }, [index, interval, scrollX, reduceMotion]);
   return <Animated.View style={[{ width: interval, alignItems: 'center' }, style]}>{children}</Animated.View>;
 }
-const NO_JOURNEYS: PublicJourney[] = [];
+const NO_JOURNEYS: ListJourney[] = [];
 type Cell = { journey: PublicJourney; copy: number };
 // One shared social state per journey id for the whole carousel (all loop copies read the same
 // controller). Reads are lazy: only journeys within two cards of the centred one load, once per
 // focus/foreground, so browsing never multiplies the per-cell auth.getUser + get_journey_detail reads.
-function useCarouselSocial(data: PublicJourney[], centre: number) {
+function useCarouselSocial(data: PublicJourney[], centre: number, source: PublicJourney[]) {
   const auth = useSessionState();
   const userId = auth.session?.user.id ?? null;
+  // Rebuilt only when the set of journeys (or the viewer) changes, not on a refresh or an async cover update.
+  const idsKey = data.map(journey => journey.id).join('|') + ':' + userId;
+  const dataRef = useRef(data);
+  useEffect(() => { dataRef.current = data; });
   const store = useMemo(() => {
     const controllers = new Map<string, ReturnType<typeof createSocialController>>();
     for (const journey of data) {
@@ -132,25 +140,59 @@ function useCarouselSocial(data: PublicJourney[], centre: number) {
     const listeners = new Set<() => void>();
     let version = 0;
     const bump = () => { version++; listeners.forEach(listener => listener()); };
-    return { controllers, loaded: new Set<string>(), bump, getVersion: () => version,
+    return { controllers, loaded: new Set<string>(), stale: new Set<string>(), waiting: new Map<string, () => void>(), bump, getVersion: () => version,
       subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
-  }, [data, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey]);
   useEffect(() => {
     const offs = [...store.controllers.values()].map(controller => controller.subscribe(store.bump));
-    return () => offs.forEach(off => off());
+    return () => {
+      offs.forEach(off => off());
+      // Waiters must not start reads through a replaced store's (old viewer's) ports; a remount of the same store re-ensures.
+      store.waiting.forEach(off => off()); store.waiting.clear(); store.loaded.clear();
+    };
   }, [store]);
+  const refreshCount = useRef(0);
   const version = useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
   const ensure = useCallback((around: number) => {
-    const n = data.length;
+    const items = dataRef.current, n = items.length;
     for (let d = -2; d <= 2 && n > 0; d++) {
-      const id = data[arcRealIndex(around + d, n)]?.id;
+      const id = items[arcRealIndex(around + d, n)]?.id;
       if (!id || store.loaded.has(id)) continue;
       store.loaded.add(id);
-      void store.controllers.get(id)?.load();
+      const controller = store.controllers.get(id);
+      if (!controller) continue;
+      // A card is fresh only when a load that started after the latest refresh has finished. A load already
+      // in flight (busy) while the card is stale may predate the refresh, so wait for it to settle and load again.
+      if (!store.stale.has(id)) { void controller.load(); continue; }
+      if (store.waiting.has(id)) continue;
+      // Stale: clear only when a load that started after the latest refresh (not an early return on a
+      // load already in flight) has finished; otherwise wait for the in-flight load and start a new one.
+      const attempt = () => {
+        store.waiting.delete(id);
+        if (controller.getSnapshot().busy) {
+          const off = controller.subscribe(() => { if (!controller.getSnapshot().busy) { off(); if (store.waiting.get(id) === off) attempt(); } });
+          store.waiting.set(id, off);
+          return;
+        }
+        const started = refreshCount.current;
+        void controller.load().finally(() => { if (refreshCount.current === started && store.stale.delete(id)) store.bump(); });
+      };
+      attempt();
     }
-  }, [data, store]);
+  }, [store, refreshCount]);
   const centreRef = useRef(centre);
   useEffect(() => { centreRef.current = centre; ensure(centre); }, [centre, ensure]);
+  // A refresh with the same journeys keeps the controllers but re-reads likes around the centred card.
+  const sourceRef = useRef(source);
+  useEffect(() => {
+    if (sourceRef.current === source) return;
+    sourceRef.current = source;
+    // Until a card's likes are re-read, show the refreshed count from the data rather than the older controller state.
+    refreshCount.current++;
+    for (const id of store.controllers.keys()) store.stale.add(id);
+    store.loaded.clear(); ensure(centreRef.current);
+  }, [source, store, ensure, refreshCount]);
   useFocusEffect(useCallback(() => {
     store.loaded.clear(); ensure(centreRef.current);
     const listener = AppState.addEventListener('change', state => { if (state === 'active') { store.loaded.clear(); ensure(centreRef.current); } });
@@ -159,8 +201,9 @@ function useCarouselSocial(data: PublicJourney[], centre: number) {
   // Snapshots are re-read whenever `version` changes (callers put it in extraData).
   const read = useCallback((journey: PublicJourney) => {
     const state = store.controllers.get(journey.id)?.getSnapshot().state;
-    return { liked: state?.liked === true, likes: state?.likes ?? journey.likes };
-  }, [store]);
+    // Right after a refresh a card not yet re-read shows the likes from the current data.
+    return { liked: state?.liked === true, likes: userId && !store.stale.has(journey.id) ? state?.likes ?? journey.likes : journey.likes };
+  }, [store, userId]);
   return { read, version };
 }
 // Looping snapping wheel: the loaded journeys repeat in several copies and the view lives in the middle
@@ -168,8 +211,8 @@ function useCarouselSocial(data: PublicJourney[], centre: number) {
 // the scroll settles; the locate guard uses the real journey id, so the silent re-centre never locates again.
 // With a screen reader on it is a plain one-copy list: no loop, no re-centre, no auto-locate (use the
 // card's "locate" accessibility action).
-function ArcCarousel({ data, selectedId, photoRetry, availableWidth, onLocate, onOpen, onMeasure, listStyle, itemsStyle, empty }: {
-  data: PublicJourney[]; selectedId: string | null; photoRetry: number; availableWidth: number;
+function ArcCarousel({ data, source, selectedId, photoRetry, availableWidth, onLocate, onOpen, onMeasure, listStyle, itemsStyle, empty }: {
+  data: PublicJourney[]; source: PublicJourney[]; selectedId: string | null; photoRetry: number; availableWidth: number;
   onLocate: (id: string) => void; onOpen: (id: string) => void; onMeasure: (height: number) => void;
   listStyle: object; itemsStyle: object; empty: ReactElement | null;
 }) {
@@ -199,7 +242,7 @@ function ArcCarousel({ data, selectedId, photoRetry, availableWidth, onLocate, o
     for (let copy = 0; copy < arcCopies(data.length, loop); copy++) for (const journey of data) out.push({ journey, copy });
     return out;
   }, [data, loop]);
-  const social = useCarouselSocial(data, centre);
+  const social = useCarouselSocial(data, centre, source);
   useEffect(() => {
     scrollX.setValue(arcOffsetFor(initialIndex, interval));
     centred.current = initialIndex; lastRequested.current = null;

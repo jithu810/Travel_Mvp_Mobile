@@ -3,6 +3,9 @@ type Flags = { focused: boolean; active: boolean; ready: boolean; selected: bool
 type Clock = { set: (callback: () => void, milliseconds: number) => unknown; clear: (handle: unknown) => void; now?: () => number };
 export const idleDelay = 10000;
 export const rotationDuration = 4000;
+// Continuous idle rotation stops after this long without a touch; the next touch, gesture end, focus,
+// foreground or selection clear re-arms it (saves the render loop on an untouched Home).
+export const idleRotationLimit = 60000;
 export const rotationStep = 5; // 1.25 degrees/second (about 1.23 including the 50 ms bridge margin).
 export function createIdleMotion(animate: (camera: MotionCamera, duration: number) => void, stop: (camera: MotionCamera | null) => void, clock: Clock = {
   set: (callback, delay) => setTimeout(callback, delay),
@@ -12,6 +15,7 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
   let camera: MotionCamera | null = null;
   let touching = false, gesture = false, animating = false;
   let resumeAfter = 0, cameraTransition = false;
+  let rotationStart: number | null = null, exhausted = false;
   const now = () => clock.now?.() ?? Date.now();
   let timer: unknown = null;
   let epoch = 0;
@@ -19,15 +23,19 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
   const eligible = () => flags.focused && flags.active && flags.ready && !flags.selected && !flags.reduceMotion && !flags.interacting
     && !touching && !gesture && camera !== null && camera.zoomLevel <= 3;
   function clear() { epoch++; if (timer !== null) clock.clear(timer); timer = null; }
-  function halt() { clear(); cameraTransition = false; if (animating) { animating = false; target = null; stop(camera); } }
+  function rearm() { rotationStart = null; exhausted = false; }
+  function halt() { clear(); cameraTransition = false; rotationStart = null; if (animating) { animating = false; target = null; stop(camera); } }
   function schedule(delay = Math.max(0, resumeAfter - now())) {
     clear();
-    if (!eligible() || cameraTransition) return;
+    if (!eligible() || cameraTransition || exhausted) return;
     const version = epoch;
     timer = clock.set(() => {
       if (version !== epoch) return;
       timer = null;
       if (!eligible() || !camera) return;
+      const started = now();
+      if (rotationStart === null) rotationStart = started;
+      else if (started - rotationStart >= idleRotationLimit) { exhausted = true; rotationStart = null; return; }
       animating = true;
       const longitude = ((camera.centerCoordinate[0] + rotationStep + 180) % 360 + 360) % 360 - 180;
       target = { ...camera, centerCoordinate: [longitude, camera.centerCoordinate[1]] };
@@ -46,7 +54,9 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
   }
   return {
     configure(patch: Partial<Flags>) {
+      const previous = flags;
       flags = { ...flags, ...patch };
+      if ((flags.focused && !previous.focused) || (flags.active && !previous.active) || (!flags.selected && previous.selected)) rearm();
       if (!flags.focused || !flags.active || !flags.ready) { touching = false; gesture = false; }
       if (!eligible()) {
         // Keep an initial camera hold even before the first valid pose arrives.
@@ -65,11 +75,12 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
     touch(active: boolean) {
       if (touching === active) return;
       touching = active;
+      rearm();
       halt();
       if (!active) { resumeAfter = now() + idleDelay; schedule(); }
     },
     idle() {
-      if (gesture) resumeAfter = now() + idleDelay;
+      if (gesture) { resumeAfter = now() + idleDelay; rearm(); }
       gesture = false;
       if (!animating && timer === null) schedule();
     },
@@ -86,6 +97,6 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
         timer = null; cameraTransition = false; schedule();
       }, duration);
     },
-    dispose() { halt(); resumeAfter = 0; flags = { ...flags, focused: false, ready: false }; touching = false; gesture = false; },
+    dispose() { halt(); rearm(); resumeAfter = 0; flags = { ...flags, focused: false, ready: false }; touching = false; gesture = false; },
   };
 }

@@ -61,7 +61,9 @@ export function normalizePublicJourney(value: unknown): PublicJourney | null {
 
 // Discovery keeps the RPC's creator_id beside, never inside, the public card so
 // PublicJourney stays free of owner ids. A missing/invalid id keeps the journey.
-export type DiscoveryEntry = { journey: PublicJourney; creatorId: string | null };
+// List cards also keep the raw storage cover path (never a displayable URL) until the visible cards are signed.
+export type ListJourney = PublicJourney & { coverPath?: string | null };
+export type DiscoveryEntry = { journey: ListJourney; creatorId: string | null };
 export function normalizeDiscoveryEntry(value: unknown): DiscoveryEntry | null {
   const journey = normalizePublicJourney(value);
   if (!journey) return null;
@@ -77,13 +79,13 @@ export function discoveryViewer(auth: { session: { user: { id: string } } | null
   return { pending: false, id: id && isUuid(id) ? id.toLowerCase() : null };
 }
 // Per-viewer, render-time filter over the shared anonymous collection; order kept.
-export function hideViewerJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined): PublicJourney[] {
+export function hideViewerJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined): ListJourney[] {
   const viewer = viewerId && isUuid(viewerId) ? viewerId.toLowerCase() : null;
   return entries.flatMap(entry => viewer && entry.creatorId === viewer ? [] : [entry.journey]);
 }
 export const onlyViewerJourneysCopy = 'Only your journeys so far. Find them in Search.';
 // Browsing hides the viewer's own journeys; a typed search covers all of them.
-export function discoveryJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined, query: string): PublicJourney[] {
+export function discoveryJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined, query: string): ListJourney[] {
   return hideViewerJourneys(entries, query.trim() ? null : viewerId);
 }
 
@@ -102,7 +104,7 @@ export function normalizePublicDetail(value: unknown, card: PublicJourney): Publ
   };
 }
 
-export function searchJourneys(journeys: PublicJourney[], query: string): PublicJourney[] {
+export function searchJourneys<T extends PublicJourney>(journeys: T[], query: string): T[] {
   const term = query.trim().slice(0, 120).normalize('NFKC').toLocaleLowerCase('en');
   if (!term) return journeys;
   return journeys.filter(journey => [

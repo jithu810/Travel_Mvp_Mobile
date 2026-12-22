@@ -132,11 +132,17 @@ test('returned PublicJourney values have no creator id', async () => {
   assert.deepEqual(Object.keys(model.normalizeDiscoveryEntry(row(1, U)).journey), cardKeys);
   assert.deepEqual(Object.keys(entry).sort(), ['creatorId', 'journey']);
 });
-test('creator ids are re-attached by journey id, not by position', () => {
-  const source = readFileSync('src/lib/discovery/queries.ts', 'utf8');
-  assert.ok(source.includes('new Map(entries.map(entry => [entry.journey.id, entry.creatorId]))'));
-  assert.ok(source.includes('creators.get(journey.id) ?? null'));
-  assert.ok(!source.includes('entries[index]'));
+test('creator ids stay attached to their own journey id (mixed signed-path, plain and missing covers, order kept)', async () => {
+  const creators = [U, V, other, null, U, V];
+  const covers = ['journey-media/u/j1/cover/a.jpg', 'https://plain.test/b.jpg', null, 'journey-media/u/j3/cover/c.jpg', 'journey-media/u/j4/cover/d.jpg', 'https://plain.test/e.jpg'];
+  const rows = creators.map((creator, n) => row(n + 1, creator, { cover_image_path: covers[n] }));
+  setup([{ data: rows, error: null }]);
+  const list = await queries.loadDiscoveryEntries(signal());
+  assert.deepEqual(ids(list.map(e => e.journey)), rows.map(r => r.id), 'order is the RPC order');
+  for (const [n, entry] of list.entries()) assert.equal(entry.creatorId, creators[n], 'creator of journey ' + (n + 1));
+  // Hiding by viewer removes exactly that viewer's journeys, whatever their cover form.
+  assert.deepEqual(ids(model.hideViewerJourneys(list, U)), [jid(2), jid(3), jid(4), jid(6)]);
+  assert.deepEqual(ids(model.hideViewerJourneys(list, V)), [jid(1), jid(3), jid(4), jid(5)]);
 });
 
 test('100-row fixture with k own and d demo rows yields 100-k-d for the owner', async () => {
@@ -199,7 +205,7 @@ const ownOnly = () => entries([row(1, U), row(2, U)]);
 const viewerHook = (h, getAuth, timers) => load('src/hooks/use-discovery-viewer.ts', { react: h.hooks, './session-context': { useSessionState: () => getAuth() }, '@/lib/discovery/model': model }, timers);
 const shared = { 'react/jsx-runtime': runtime, 'react-native': native, '@/lib/discovery/model': model };
 function searchScreen(h, getAuth, getView, publicLoader, extra = {}) {
-  return load('src/app/search.tsx', {
+  return load('src/app/search.tsx', { '@/hooks/use-signed-covers': { useSignedCovers: journeys => journeys },
     ...shared, react: h.hooks, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({ view: getView() }), useFocusEffect() {} },
     '@/hooks/session-context': { useSessionState: () => getAuth() }, '@/hooks/use-discovery-viewer': viewerHook(h, getAuth, extra.timers),

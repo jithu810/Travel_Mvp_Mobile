@@ -15,7 +15,7 @@ assert.equal(ts.getPreEmitDiagnostics(program).concat(program.emit().diagnostics
 const require = createRequire(import.meta.url);
 const { worldCamera } = require(join(output, 'lib/discovery/map.js'));
 const { locateCamera, discoveryPadding, localStopZoom, maxDiscoveryZoom } = require(join(output, 'lib/discovery/camera.js'));
-const { createIdleMotion, idleDelay, rotationDuration, rotationStep } = require(join(output, 'lib/discovery/idle-motion.js'));
+const { createIdleMotion, idleDelay, idleRotationLimit, rotationDuration, rotationStep } = require(join(output, 'lib/discovery/idle-motion.js'));
 const points = coordinates => ({ type: 'FeatureCollection', features: coordinates.map((coordinate, index) => ({
   type: 'Feature', id: String(index), geometry: { type: 'Point', coordinates: coordinate }, properties: { journeyId: 'public', name: 'stop' },
 })) });
@@ -303,14 +303,26 @@ test('idle speed stays within 1–1.5 degrees/sec and repeated steps wrap at the
   assert.ok(rotationStep / ((rotationDuration + 50) / 1000) >= 1);
   const h = harness();
   h.motion.observe({ ...h.pose, centerCoordinate: [179, 18] }, false);
-  h.clock.advance(20 * (rotationDuration + 50));
-  assert.equal(h.moves.length, 21);
+  // Continuous rotation stops after idleRotationLimit (60 s), so a touch re-arms it between 40 s stretches
+  // (the user's camera pose is reported back, as the native map does) until 21 steps cross the dateline.
+  for (let guard = 0; h.moves.length < 21 && guard < 10; guard++) {
+    h.clock.advance(10 * (rotationDuration + 50));
+    if (h.moves.length < 21) {
+      h.motion.observe(h.moves.at(-1).camera, false);
+      h.motion.touch(true); h.motion.touch(false); h.clock.advance(idleDelay);
+    }
+  }
+  assert.ok(h.moves.length >= 21);
+  let wrapped = false;
   for (const [index, move] of h.moves.entries()) {
-    const expected = ((179 + (index + 1) * rotationStep + 180) % 360) - 180;
+    const previous = index === 0 ? 179 : h.moves[index - 1].camera.centerCoordinate[0];
+    const expected = ((previous + rotationStep + 180) % 360 + 360) % 360 - 180;
     assert.equal(move.camera.centerCoordinate[0], expected);
     assert.ok(move.camera.centerCoordinate[0] >= -180 && move.camera.centerCoordinate[0] < 180);
+    if (move.camera.centerCoordinate[0] < previous) wrapped = true;
   }
-  assert.equal(h.timers.size, 1); h.motion.dispose();
+  assert.ok(wrapped, 'the longitude wrapped at the dateline');
+  h.motion.dispose();
 });
 
 test('already queued idle completion cannot stop or advance a newer Locate after interruption', () => {
@@ -434,4 +446,34 @@ test('native startup waits for map loading rather than treating style loading as
   assert.ok(source.includes('onDidFinishLoadingMap={() => setReady(true)}'));
   assert.ok(!source.includes('onDidFinishLoadingStyle={() => setReady(true)}'));
   assert.ok(source.includes('mapTouch.current && state.gestures.isGestureActive'));
+});
+
+test('idle rotation stops after idleRotationLimit of continuous rotation and stays stopped', () => {
+  assert.equal(idleRotationLimit, 60000);
+  const h = harness();
+  h.clock.advance(idleRotationLimit + 10 * (rotationDuration + 50));
+  const count = h.moves.length;
+  assert.ok(count > 10 && count <= Math.ceil(idleRotationLimit / (rotationDuration + 50)) + 1, 'rotated for about a minute: ' + count);
+  h.clock.advance(10 * 60 * 1000);
+  assert.equal(h.moves.length, count, 'No further rotation (and no timer churn) once the limit is reached');
+  assert.equal(h.timers.size, 0);
+  h.motion.dispose();
+});
+test('idle rotation restarts after a touch, a gesture end, a focus or foreground change and a selection clear', () => {
+  const stopped = () => { const h = harness(); h.clock.advance(idleRotationLimit + 20000); const count = h.moves.length; h.clock.advance(120000); assert.equal(h.moves.length, count); return { h, count }; };
+  const resumes = ({ h, count }) => { h.clock.advance(idleDelay + 2 * (rotationDuration + 50)); const more = h.moves.length > count; h.motion.dispose(); return more; };
+  { const x = stopped(); x.h.motion.touch(true); x.h.motion.touch(false); assert.ok(resumes(x), 'touch'); }
+  { const x = stopped(); x.h.motion.touch(true); x.h.motion.idle(); x.h.motion.touch(false); assert.ok(resumes(x), 'touch end after gesture'); }
+  { const x = stopped(); x.h.motion.configure({ focused: false }); x.h.motion.configure({ focused: true }); assert.ok(resumes(x), 'focus'); }
+  { const x = stopped(); x.h.motion.configure({ active: false }); x.h.motion.configure({ active: true }); assert.ok(resumes(x), 'foreground'); }
+  { const x = stopped(); x.h.motion.configure({ selected: true }); x.h.motion.configure({ selected: false }); assert.ok(resumes(x), 'selection clear'); }
+});
+test('a touch before the limit restarts the 60 s budget', () => {
+  const h = harness();
+  h.clock.advance(50000);
+  h.motion.touch(true); h.motion.touch(false);
+  const before = h.moves.length;
+  h.clock.advance(idleDelay + 55000);
+  assert.ok(h.moves.length - before >= 12, 'a fresh minute of rotation after the touch');
+  h.motion.dispose();
 });

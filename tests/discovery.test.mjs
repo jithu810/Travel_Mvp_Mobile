@@ -116,7 +116,9 @@ test('discovery loader is bounded to the existing latest-100 RPC and filters dem
   const journeys = await queries.loadPublicJourneys(signal());
   assert.equal(journeys.length, 98);
   assert.deepEqual(requests, [{ name: 'get_public_journeys', args: {} }]);
-  assert.ok(journeys.every(j => j.cover.startsWith('https://example.org/signed/')));
+  assert.ok(journeys.every(j => j.cover === null && j.coverPath), 'list entries are unsigned and keep the raw path');
+  const signed = await queries.signCovers(journeys.slice(0, 24), signal());
+  assert.ok(signed.every(j => j.cover.startsWith('https://example.org/signed/')));
 });
 test('detail never queries owner-visible detail when public membership is absent', async () => {
   setup([{ data: [], error: null }]);
