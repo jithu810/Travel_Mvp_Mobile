@@ -136,6 +136,8 @@ export type StopArtProps = {
   name?: string;
   /** mini: tiny thumbnails (route only, no badge or text). */
   variant?: 'full' | 'mini';
+  /** false: no route graphic (badge, name and background only); the map already shows the route. Not meant for variant="mini" (it would leave only the tint). */
+  route?: boolean;
   /** Space kept clear of the badge/name/route for the screen's own overlays. */
   inset?: { top?: number; bottom?: number; left?: number; right?: number };
   accessibilityLabel?: string;
@@ -144,7 +146,7 @@ export type StopArtProps = {
 
 // A photo-less stop: its number and name with the journey's real route and THIS stop
 // highlighted. Each stop differs in its highlight, route progress and background tint.
-export const StopArt = memo(function StopArt({ seed, stops, index, name, variant = 'full', inset, accessibilityLabel, style }: StopArtProps) {
+export const StopArt = memo(function StopArt({ seed, stops, index, name, variant = 'full', route = true, inset, accessibilityLabel, style }: StopArtProps) {
   const { box, onLayout } = useBox();
   const palette = pickPalette(seed);
   const mini = variant === 'mini';
@@ -155,14 +157,14 @@ export const StopArt = memo(function StopArt({ seed, stops, index, name, variant
   const area = useMemo(() => areaWidth > 0 ? { width: areaWidth, height: areaHeight } : null, [areaWidth, areaHeight]);
   const small = mini || (area ? Math.min(area.width, area.height) < 90 : false);
   const scene = useMemo(() => {
-    if (!area) return null;
+    if (!area || !route) return null;
     const projected = projectRoute(stops, area, padding);
     if (projected.count > 0) {
       const highlight = projected.points[index] ? index : undefined;
       return { real: routeScene(projected.points, { max: mini ? miniRouteStops : maxRouteStops, highlight, thickness: small ? 2 : 3 }), pseudo: null };
     }
     return { real: null, pseudo: pseudoScene(seed, stops.length, area, padding) };
-  }, [area, stops, padding, index, mini, small, seed]);
+  }, [area, route, stops, padding, index, mini, small, seed]);
   // Mini thumbnails skip the decorative shapes.
   const shapes = useMemo(() => box && !mini ? artShapes(seed, box, palette, index + 1) : [], [seed, box, palette, index, mini]);
   return <View testID="stop-art" onLayout={onLayout} {...artAccessibility(accessibilityLabel)} style={[s.fill, { backgroundColor: stopTint(palette, index) }, style]}>

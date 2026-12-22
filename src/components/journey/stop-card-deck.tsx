@@ -7,15 +7,15 @@ import { artSeed } from '@/lib/art/journey-art';
 import { theme } from '@/theme/mobile-theme';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 
-// Photo-less stops show stop art (journey route with this stop highlighted) instead of a
-// map image: the live journey map sits directly above this deck. The right edge stays
-// clear for the photo action rail.
+// Photo-less stops show stop art (number, name and tint, no route graphic) instead of a
+// map image: the live journey map sits directly above this deck and already draws the
+// route. The right edge stays clear for the photo action rail.
 // The card's Pressable carries the label, so the art stays hidden from accessibility.
 function StopPhoto({ stop, stops, index, failed, onError, fill = false }: { stop: JourneyStop; stops: JourneyStop[]; index: number; failed: boolean; fill?: boolean; onError: (photo: string) => void }) {
   const s = lightStyles_s;
   return <View style={[s.photo, fill && s.fillPhoto]}>{stop.photo && !failed
     ? <Image key={stop.photo} source={{ uri: stop.photo }} accessibilityLabel={stop.name + ' photo'} resizeMode="cover" style={s.image} onError={() => { if (stop.photo) onError(stop.photo); }} />
-    : <StopArt seed={artSeed(null, stops)} stops={stops} index={index} name={stop.name} inset={{ right: 56 }} />}<View pointerEvents="none" style={s.photoShade} /></View>;
+    : <StopArt seed={artSeed(null, stops)} stops={stops} index={index} name={stop.name} route={false} inset={{ right: 56 }} />}<View pointerEvents="none" style={s.photoShade} /></View>;
 }
 const showsPhoto = (stop: JourneyStop, failed: readonly string[]) => Boolean(stop.photo && !failed.includes(stop.photo));
 

@@ -246,9 +246,11 @@ export const NativeJourneyMap = memo(function NativeJourneyMap({ data, stops, re
         {liveBuddy && buddyImage.ready && <Mapbox.Images key={buddyImage.version} images={buddyMapImages} onImageMissing={key => { if (key === 'journey-map-buddy') buddyImage.onError(); }} />}
         {!navigationMode && <Mapbox.Atmosphere style={globeAtmosphere} />}
         <Mapbox.Camera ref={camera} defaultSettings={frame.camera} minZoomLevel={0} maxZoomLevel={16} />
+        {/* Planned stop-to-stop line: dashed = approximate, not a road. Dash length is in line-width units;
+            keep halo width x dash = line width x dash (6 x 1 = 3 x 2 = 6 px) so the dashes stay aligned. */}
         {frame.route.geometry.coordinates.length > 0 && <Mapbox.ShapeSource id="planned-line" shape={frame.route}>
-          <Mapbox.LineLayer id="planned-line-halo" style={{ lineColor: '#FFFFFF', lineWidth: 6, lineOpacity: 0.75, lineJoin: 'round', lineCap: 'round' }} />
-          <Mapbox.LineLayer id="planned-line-layer" style={{ lineColor: '#4A9D7C', lineWidth: 3, lineOpacity: 0.95, lineDasharray: [2, 2], lineJoin: 'round', lineCap: 'round' }} />
+          <Mapbox.LineLayer id="planned-line-halo" style={{ lineColor: '#FFFFFF', lineWidth: 6, lineOpacity: 0.75, lineDasharray: [1, 1], lineJoin: 'round', lineCap: 'butt' }} />
+          <Mapbox.LineLayer id="planned-line-layer" style={{ lineColor: '#4A9D7C', lineWidth: 3, lineOpacity: 0.95, lineDasharray: [2, 2], lineJoin: 'round', lineCap: 'butt' }} />
         </Mapbox.ShapeSource>}
         {navigationRoute && appActive && <Mapbox.ShapeSource id="travel-road-route" shape={{ type: 'Feature', properties: {}, geometry: navigationRoute }}>
           <Mapbox.LineLayer id="travel-road-outline" style={{ lineColor: '#FFFFFF', lineWidth: 7, lineJoin: 'round', lineCap: 'round' }} />
