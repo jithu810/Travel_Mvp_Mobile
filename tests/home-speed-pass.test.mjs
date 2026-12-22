@@ -42,23 +42,31 @@ function discovery(rows) {
 const cardRow = n => ({ id: uid(n), title: 'Journey ' + n, is_demo: false, traveler_type: 'solo', cover_image_path: coverPath(n),
   stops: [1, 2, 3].map(s => ({ id: 'stop-' + n + '-' + s, name: 'Stop ' + s, position: s, photo_path: stopPath(n, s) })) });
 
-// Regression guard for the list contract (not a proof of the speed change): only cover objects are signed and
-// stop photos stay null on the discovery list.
-test('list-contract guard: 24 discovery cards sign only cover objects (48 paths) and never expose stop photo paths', async () => {
+// Regression guard for the list contract (not a proof of the speed change): the list load signs nothing and
+// keeps stop photos null; only the visible covers are signed afterwards through signCovers.
+test('list-contract guard: loading 24 discovery cards signs nothing; signing the 24 visible covers uses 48 cover paths and never stop photos', async () => {
   const h = discovery(Array.from({ length: 24 }, (_, i) => cardRow(i + 1)));
   const entries = await h.api.loadDiscoveryEntries(signal());
   assert.equal(entries.length, 24);
-  const signed = h.signs.flat();
-  assert.ok(signed.length <= 48, 'signed ' + signed.length);
-  assert.equal(signed.length, 48);
-  assert.ok(signed.every(path => path.includes('/cover/')), 'only cover objects are signed');
+  assert.equal(h.signs.flat().length, 0, 'the list load signs nothing');
   for (const { journey } of entries) {
-    assert.match(journey.cover, /^https:\/\/test\.invalid\//);
+    assert.equal(journey.cover, null);
+    assert.match(journey.coverPath, /^journey-media\/.*\/cover\//);
     assert.ok(journey.stops.length > 0);
     for (const stop of journey.stops) {
       assert.equal(stop.photo ?? null, null);
       assert.equal(stop.photoThumbnail ?? null, null);
     }
+  }
+  const signed = await h.api.signCovers(entries.map(entry => entry.journey), signal());
+  const paths = h.signs.flat();
+  assert.ok(paths.length <= 48, 'signed ' + paths.length);
+  assert.equal(paths.length, 48, 'cover + stored thumbnail for each of the 24');
+  assert.ok(paths.every(path => path.includes('/cover/')), 'only cover objects are signed');
+  for (const journey of signed) {
+    assert.match(journey.cover, /^https:\/\/test\.invalid\//);
+    assert.match(journey.coverThumbnail, /^https:\/\/test\.invalid\//);
+    for (const stop of journey.stops) assert.equal(stop.photo ?? null, null);
   }
 });
 
@@ -268,7 +276,7 @@ function searchScreen({ mountedFocused = true, signedIn = false } = {}) {
   const h = hooks(); let loads = 0, savedLoads = 0, focus, foreground, cleanup;
   const useLoad = load('src/hooks/use-load.ts', { react: h.api }).useLoad;
   const loadDiscoveryEntries = async () => { loads++; return []; };
-  const Search = load('src/app/search.tsx', {
+  const Search = load('src/app/search.tsx', { '@/hooks/use-signed-covers': { useSignedCovers: journeys => journeys },
     react: h.api, 'react/jsx-runtime': { jsx, jsxs: jsx }, '@/theme/dark-pilot': lightPilotTheme, '@/theme/mobile-theme': appMobileTheme,
     '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/components/first-outcome-hint': { FirstOutcomeHint: 'FirstOutcomeHint' },
     '@/hooks/use-buddy-geometry': buddyGeometryStub, '@/hooks/use-journey-buddy': { useBuddyScreen() {} }, '@/lib/release-flags': { messagesEnabled: () => true, buddyAiEnabled: () => false },

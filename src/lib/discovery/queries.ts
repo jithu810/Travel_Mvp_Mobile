@@ -1,6 +1,6 @@
 import { publicSupabase } from '../supabase/public';
 import type { PublicJourney } from '../../types/journey';
-import { discoveryLimit, isJourneyId, normalizeDiscoveryEntry, normalizePublicDetail, normalizePublicJourney, type DiscoveryEntry } from './model';
+import { discoveryLimit, isJourneyId, normalizeDiscoveryEntry, normalizePublicDetail, normalizePublicJourney, type DiscoveryEntry, type ListJourney } from './model';
 import { createRequestCache } from './request-cache';
 import { journeyDetailCache } from './journey-detail-cache';
 import { storedThumbnailsEnabled, thumbnailStoragePath } from '../media/image-variants';
@@ -89,11 +89,36 @@ export async function loadDiscoveryEntries(signal: AbortSignal): Promise<Discove
       return entry ? [entry] : [];
     });
   });
-  const journeys = await resolvePhotos(entries.map(({ journey }) => ({ ...journey, stops: journey.stops.map(stop => ({ ...stop })) })), signal);
-  // Re-attach owners by journey id, never by position, so a photo step that
-  // reorders or drops cards cannot attribute one journey to another creator.
-  const creators = new Map(entries.map(entry => [entry.journey.id, entry.creatorId]));
-  return journeys.map(journey => ({ journey, creatorId: creators.get(journey.id) ?? null }));
+  if (signal.aborted) throw new Error('Request cancelled.');
+  // List cards carry no signed photos: the raw storage path is kept in coverPath (never in cover) and only
+  // the visible cards are signed later through signCovers. Plain https covers pass through as before.
+  return entries.map(({ journey, creatorId }) => {
+    const stops = journey.stops.map(stop => ({ ...stop }));
+    return journey.cover?.startsWith('journey-media/')
+      ? { journey: { ...journey, cover: null, coverPath: journey.cover, stops }, creatorId }
+      : { journey: { ...journey, stops }, creatorId };
+  });
+}
+
+// Signs only the covers (and stored thumbnails) of the given list journeys, through the same queue and
+// cache as resolvePhotos, so a path signed before is a cache hit. Journeys without coverPath are returned as is.
+export async function signCovers<T extends ListJourney>(journeys: T[], signal: AbortSignal): Promise<T[]> {
+  const thumbnailPath = (path: string | null | undefined) => storedThumbnailsEnabled() && path ? thumbnailStoragePath(path) : null;
+  const paths = [...new Set(journeys.flatMap(j => [j.coverPath, thumbnailPath(j.coverPath)])
+    .filter((path): path is string => Boolean(path?.startsWith('journey-media/'))))];
+  const resolved = new Map<string, string>();
+  if (paths.length && !signal.aborted) {
+    await Promise.all(paths.map(async path => {
+      try { resolved.set(path, await signedPhoto(path.slice('journey-media/'.length), signal)); }
+      catch { /* An unavailable photo keeps the fallback art. */ }
+    }));
+  }
+  if (signal.aborted) throw new Error('Request cancelled.');
+  return journeys.map(j => {
+    if (!j.coverPath) return j;
+    const thumbnail = thumbnailPath(j.coverPath);
+    return { ...j, cover: resolved.get(j.coverPath) || null, ...(thumbnail ? { coverThumbnail: resolved.get(thumbnail) || null } : {}) };
+  });
 }
 
 export async function loadPublicJourneys(signal: AbortSignal): Promise<PublicJourney[]> {

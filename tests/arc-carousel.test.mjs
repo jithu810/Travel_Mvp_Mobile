@@ -7,17 +7,19 @@ import ts from 'typescript';
 const arc = {};
 new Function('exports', ts.transpileModule(readFileSync('src/lib/discovery/arc-carousel.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(arc);
 
-test('arcCopies: one copy for 0 or 1 journey, otherwise an odd count of at least 5 covering about 24 cells', () => {
+test('arcCopies: one copy for 0 or 1 journey, otherwise an odd count of at least 3 covering about 24 cells', () => {
   assert.equal(arc.arcCopies(0), 1);
   assert.equal(arc.arcCopies(1), 1);
   assert.equal(arc.arcCopies(2), 13, '12 copies for 24 cells, bumped to odd');
   assert.equal(arc.arcCopies(3), 9, '8 copies for 24 cells, bumped to odd');
-  assert.equal(arc.arcCopies(24), 5, 'Never fewer than 5 copies');
+  assert.equal(arc.arcCopies(24), 3, 'Never fewer than 3 copies');
+  assert.equal(arc.arcCopies(13), 3, '2 copies would cover 24 cells; bumped to odd');
+  assert.equal(arc.arcCopies(100), 3);
   for (const bad of [-3, NaN, undefined]) assert.equal(arc.arcCopies(bad), 1);
-  for (let n = 2; n <= 61; n++) {
+  for (let n = 2; n <= 100; n++) {
     const copies = arc.arcCopies(n);
     assert.equal(copies % 2, 1, 'odd so a true middle copy exists, n=' + n);
-    assert.ok(copies >= 5, 'n=' + n);
+    assert.ok(copies >= 3, 'n=' + n);
     assert.ok(n * copies >= 24, 'enough cells to scroll a long way before a re-centre, n=' + n);
   }
 });
@@ -27,7 +29,7 @@ test('arcCellCount multiplies journeys by copies and is 0 for an empty list', ()
   assert.equal(arc.arcCellCount(1), 1);
   assert.equal(arc.arcCellCount(2), 26);
   assert.equal(arc.arcCellCount(3), 27);
-  assert.equal(arc.arcCellCount(24), 120);
+  assert.equal(arc.arcCellCount(24), 72);
 });
 
 test('arcInitialIndex lands journey 0 (the newest) in the middle copy', () => {
@@ -35,7 +37,7 @@ test('arcInitialIndex lands journey 0 (the newest) in the middle copy', () => {
   assert.equal(arc.arcInitialIndex(1), 0);
   assert.equal(arc.arcInitialIndex(2), 12, 'copy 6 of 13');
   assert.equal(arc.arcInitialIndex(3), 12, 'copy 4 of 9');
-  assert.equal(arc.arcInitialIndex(24), 48, 'copy 2 of 5');
+  assert.equal(arc.arcInitialIndex(24), 24, 'copy 1 of 3');
   for (let n = 2; n <= 61; n++) {
     const start = arc.arcInitialIndex(n), copies = arc.arcCopies(n);
     assert.equal(start, Math.floor(copies / 2) * n);
@@ -154,7 +156,7 @@ test('arcMiddleStart is the first cell of the middle copy; arcInitialIndex opens
   assert.equal(arc.arcMiddleStart(0), 0);
   assert.equal(arc.arcMiddleStart(1), 0);
   assert.equal(arc.arcMiddleStart(3), 12);
-  assert.equal(arc.arcMiddleStart(24), 48);
+  assert.equal(arc.arcMiddleStart(24), 24);
   assert.equal(arc.arcInitialIndex(3), 12, 'Default is the newest');
   assert.equal(arc.arcInitialIndex(3, true, 0), 12);
   assert.equal(arc.arcInitialIndex(3, true, 2), 14, 'Located journey #2 opens centred in the middle copy');
@@ -204,4 +206,21 @@ test('loop scenario: opens without locating; swiping past either edge locates th
   assert.equal(back, start + 2);
   assert.equal(settle(back), null, 'After the silent jump the settle re-check finds the middle copy and does nothing');
   assert.deepEqual(located, ['b', 'newest', 'c']);
+});
+
+test('three copies: recentre maps outer copies to the same journey in the middle copy for large lists', () => {
+  for (const n of [13, 24, 40, 100]) {
+    assert.equal(arc.arcCopies(n), 3);
+    const mid = arc.arcMiddleStart(n);
+    assert.equal(mid, n);
+    assert.equal(arc.arcRecentreIndex(0, n), n, 'first cell of the first copy jumps to the first of the middle');
+    assert.equal(arc.arcRecentreIndex(n - 1, n), 2 * n - 1, 'last cell of the first copy jumps to the last of the middle');
+    assert.equal(arc.arcRecentreIndex(2 * n, n), n);
+    assert.equal(arc.arcRecentreIndex(3 * n - 1, n), 2 * n - 1);
+    for (let cell = n; cell < 2 * n; cell++) assert.equal(arc.arcRecentreIndex(cell, n), null);
+    for (let cell = 0; cell < 3 * n; cell++) {
+      const target = arc.arcRecentreIndex(cell, n);
+      if (target !== null) assert.equal(arc.arcRealIndex(target, n), arc.arcRealIndex(cell, n));
+    }
+  }
 });

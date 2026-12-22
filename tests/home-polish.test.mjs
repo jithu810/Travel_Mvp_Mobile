@@ -86,7 +86,7 @@ test('Search and Story share one public list while preserving independent query 
   let view = 'search', cursor = 0;
   let collection = { data: [{ id: 'a', destination: 'Coast' }, { id: 'b', destination: 'Hills' }].map(journey => ({ journey, creatorId: null })), loading: false };
   const state = [];
-  const component = load('src/app/search.tsx', {
+  const component = load('src/app/search.tsx', { '@/hooks/use-signed-covers': { useSignedCovers: journeys => journeys },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), useLocalSearchParams: () => ({ view }), useRouter:()=>({}), useFocusEffect(){} },
     'react-native': { TextInput: 'TextInput', FlatList: 'FlatList', KeyboardAvoidingView: 'KeyboardAvoidingView', RefreshControl: 'RefreshControl' },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },

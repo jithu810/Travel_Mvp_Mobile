@@ -185,7 +185,7 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
       onMapIdle={state => { pins.idle(state.properties); observe(state, true); motion.idle(); }}
       onDidFinishLoadingMap={() => setReady(true)} onMapLoadingError={mapError}>
       <Mapbox.Atmosphere style={globeAtmosphere} />
-      {ready && style === 'satellite' && <Mapbox.SymbolLayer {...worldCountryLabels} belowLayerID="country-label"
+      {ready && style === 'satellite' && <Mapbox.SymbolLayer {...worldCountryLabels} belowLayerID="country-label" maxZoomLevel={1}
         filter={['all', ['==', ['get', 'class'], 'country'], ['<=', ['get', 'symbolrank'], 3]]}
         style={{ visibility: 'visible', symbolPlacement: 'point',
           textField: ['coalesce', ['get', 'name_en'], ['get', 'name']],

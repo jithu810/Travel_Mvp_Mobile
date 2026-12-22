@@ -52,15 +52,17 @@ function harness(source, { legacyInvalidation = false } = {}) {
 }
 const signal = () => new AbortController().signal;
 
+// List entries are unsigned; the visible covers are signed through signCovers (same queue and signature cache).
+const signedList = async api => { const s = signal(); return api.signCovers(await api.loadPublicJourneys(s), s); };
 test('QA legacy invalidation comparison: three refreshes retain ordering but eliminate repeated signing for nine reused covers', async t => {
   const results = [];
   for (const legacyInvalidation of [true, false]) {
     const h = harness(read('src/lib/discovery/queries.ts'), { legacyInvalidation });
-    const first = await h.api.loadPublicJourneys(signal());
+    const first = await signedList(h.api);
     let last;
     for (let refresh = 0; refresh < 3; refresh++) {
       h.api.invalidatePublicJourneys();
-      last = await h.api.loadPublicJourneys(signal());
+      last = await signedList(h.api);
       assert.deepEqual(last.map(j => j.id), rows.map(j => j.id));
     }
     assert.equal(h.rpcCalls(), 4, 'Each deliberate refresh still reloads collection membership');
@@ -75,14 +77,14 @@ test('QA legacy invalidation comparison: three refreshes retain ordering but eli
 
 test('QA return/metadata expiry preserves signatures; signed expiry still refreshes all deduplicated paths', async () => {
   const h = harness(read('src/lib/discovery/queries.ts'));
-  const first = await h.api.loadPublicJourneys(signal());
+  const first = await signedList(h.api);
   h.advance(45001);
-  const returned = await h.api.loadPublicJourneys(signal());
+  const returned = await signedList(h.api);
   assert.equal(h.rpcCalls(), 2);
   assert.equal(h.signs.length, 1);
   assert.equal(first[0].cover, returned[0].cover);
   h.advance(3300001);
-  const renewed = await h.api.loadPublicJourneys(signal());
+  const renewed = await signedList(h.api);
   assert.equal(h.signs.length, 2);
   assert.equal(h.signs.flat().length, 18);
   assert.notEqual(first[0].cover, renewed[0].cover);

@@ -36,7 +36,11 @@ export function arcPanelModules({ userId = null, reads = [], likes = 7 } = {}) {
   return {
     '@/lib/discovery/arc-carousel': arcModule, '@/lib/social/model': socialModel,
     '@/lib/social/queries': { socialPort: (id) => ({ read: async () => { reads.push(id); return { liked: false, saved: false, likes }; }, write: async () => { throw new Error('Home never writes'); } }) },
+    '@/hooks/use-signed-covers': signedCoversStub,
     '@/hooks/session-context': { useSessionState: () => ({ session: userId ? { user: { id: userId } } : null, loading: false, error: null }) },
   };
 }
+// Pass-through double for src/hooks/use-signed-covers.ts: the real hook signs through the network queue, so
+// panel harnesses see the journeys unchanged (cover/coverPath exactly as the test supplied them).
+export const signedCoversStub = { useSignedCovers: journeys => journeys };
 export const syncStore = (_subscribe, getSnapshot) => getSnapshot();

@@ -47,7 +47,7 @@ export function shouldLocateOnSettle(id: string | undefined, selectedId: string 
 const LOOP_MIN_CELLS = 24;
 export function arcCopies(count: number, loop = true) {
   if (!loop || !(count > 1)) return 1;
-  const copies = Math.max(5, Math.ceil(LOOP_MIN_CELLS / count));
+  const copies = Math.max(3, Math.ceil(LOOP_MIN_CELLS / count));
   return copies % 2 === 0 ? copies + 1 : copies;
 }
 export function arcCellCount(count: number, loop = true) { return count > 0 ? count * arcCopies(count, loop) : 0; }

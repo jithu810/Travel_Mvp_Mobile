@@ -27,7 +27,7 @@ function screen({ signedIn = false, savedJourneys, feedSessions } = {}) {
   const publicLoader = () => {};
   const rows = Array.from({length:19}, (_,i) => ({journey:{id:String(i),destination:i%2 ? 'Coast':'Hill'},creatorId:null}));
   let state = {data:rows, loading:false, refreshing:false, refresh(){refreshes++;},retry(){}};
-  const component = load('src/app/search.tsx', {
+  const component = load('src/app/search.tsx', { '@/hooks/use-signed-covers': { useSignedCovers: journeys => journeys },
     ...(feedSessions ? {'@/lib/discovery/journey-feed-session':{journeyFeedSessions:feedSessions}} : {}),
     react: {useCallback:fn=>fn,useEffect:fn=>fn(),useRef:initial=>{const i=cursor++;return slots[i]??={current:initial};},useMemo:fn=>fn(),useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],x=>{slots[i]=typeof x==='function'?x(slots[i]):x;}];}},
     '@/components/discovery/compact-search-input':{CompactSearchInput:'TextInput'},'@/components/journey/journey-action-icon':{JourneyActionIcon:'Icon'},'@/hooks/session-context':{useSessionState:()=>({session:signedIn?{user:{id:'owner'},access_token:'token'}:null,loading:false})},'@/lib/social/saved-queries':{loadSavedJourneys:async()=>[]},
@@ -143,7 +143,7 @@ test('Saved mode isolates identities and public failures, keeps query, refreshes
  const h=stateHarness(), requests=[],routes=[];let invalidations=0;let auth={session:null,loading:false,error:null},view,focus,foreground;
  let publicFailure=true;const publicLoader=async()=>{if(publicFailure)throw Error('Public offline');return [{journey:{id:'public',destination:'Coast'},creatorId:null}];};
  const useLoad=load('src/hooks/use-load.ts',{react:h.hooks}).useLoad;
- const component=load('src/app/search.tsx',{
+ const component=load('src/app/search.tsx',{'@/hooks/use-signed-covers':{useSignedCovers:journeys=>journeys},
   react:h.hooks,'react/jsx-runtime':runtime,'react-native':{...native,AppState:{addEventListener:(_name,fn)=>{foreground=fn;return {remove(){foreground=null;}};}}},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push:x=>routes.push(x)}),useLocalSearchParams:()=>({view}),useFocusEffect:fn=>{focus=fn;}},
   '@/hooks/session-context':{useSessionState:()=>auth},'@/hooks/use-load':{useLoad},'@/lib/social/saved-queries':{loadSavedJourneys:(id,signal)=>new Promise(resolve=>requests.push({id,signal,resolve}))},
@@ -211,7 +211,7 @@ test('B3 saved prompt uses only settled visible Saved results and clears on unce
  const row={id:'saved',title:'Coast trip',destination:'Coast'};
  let saved={data:[row],loading:false,refreshing:false,error:null};
  const publicLoader=()=>{};
- const component=load('src/app/search.tsx',{
+ const component=load('src/app/search.tsx',{'@/hooks/use-signed-covers':{useSignedCovers:journeys=>journeys},
   react:h.hooks,'react/jsx-runtime':runtime,'react-native':{...native,AppState:{addEventListener:()=>({remove(){}})}},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useLocalSearchParams:()=>({}),useFocusEffect(){}},
   '@/hooks/use-journey-buddy':{useBuddyScreen:s=>{buddy=s;}},'@/hooks/session-context':{useSessionState:()=>auth},
