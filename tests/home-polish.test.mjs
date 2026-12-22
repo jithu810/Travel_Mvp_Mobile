@@ -57,11 +57,11 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if(name==='@/components/create/place-picker')return {PlacePicker:'PlacePicker'};
     if(name==='@/hooks/session-context' && !(name in dependencies))return {useSessionState:()=>({session:null,loading:false})};
     if(name==='@/hooks/use-load' && !(name in dependencies))return {useLoad:()=>({data:null,refresh:()=>{}})};
-    if(name==='@/lib/profile/edit-queries')return {loadOwnProfile:()=>Promise.resolve(null)};
+    if(name==='@/lib/profile/edit-queries')return {loadOwnProfile:()=>Promise.resolve(null),loadOwnProfileCached:()=>Promise.resolve(null)};
     if(name==='@/hooks/use-chat' && !(name in dependencies))return {useChatSummary:()=>null};
     if(name==='@/lib/discovery/model' && !(name in dependencies))return {safePhoto:()=>null,hideViewerJourneys:rows=>rows.map(r=>r.journey),discoveryJourneys:rows=>rows.map(r=>r.journey)};
     if(name==='@/hooks/use-discovery-viewer' && !(name in dependencies))return {useDiscoveryViewer:()=>({pending:false,id:null})};
-    if(name==='expo-router')return {Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),useLocalSearchParams:()=>({}),...dependencies[name]};
+    if(name==='expo-router')return {useNavigation:()=>({isFocused:()=>true}),Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),useLocalSearchParams:()=>({}),...dependencies[name]};
     if (name in dependencies) return name==='@/lib/discovery/map'?{worldCamera:{centerCoordinate:[35,18]},...dependencies[name]}:dependencies[name];
     if(name in panelSocial&&name!=='@/lib/discovery/arc-carousel'&&name!=='@/hooks/session-context')return panelSocial[name];if(name==='@/components/branded-loading')return {BrandedLoading:'BrandedLoading'};if(name==='@/components/buddy/buddy-intro')return {BuddyIntro:'BuddyIntro'};throw Error(name);
   }, exports);
@@ -76,7 +76,7 @@ const colors = { paper: '#fff' };
 test('shared Search route highlights Search, Messages highlights Messages and journey pages highlight no tab', () => {
   for (const [path, view, active] of [['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'search'], ['/journey/a', undefined, null], ['/customized/a', undefined, null], ['/account', undefined, 'account'], ['/messages', undefined, 'messages']]) {
     const nav = load('src/components/floating-navigation.tsx', {
-      'expo-router': { usePathname: () => path, useGlobalSearchParams: () => ({ view }) },
+      'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path, useGlobalSearchParams: () => ({ view }) },
       'react-native-safe-area-context': {},
     });
     assert.equal(nav.MainNavigationFrame({ children: 'screen' }).props.children.props.children.props.children[1].props.active, active);
@@ -87,7 +87,7 @@ test('Search and Story share one public list while preserving independent query 
   let collection = { data: [{ id: 'a', destination: 'Coast' }, { id: 'b', destination: 'Hills' }].map(journey => ({ journey, creatorId: null })), loading: false };
   const state = [];
   const component = load('src/app/search.tsx', {
-    'expo-router': { useLocalSearchParams: () => ({ view }), useRouter:()=>({}), useFocusEffect(){} },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), useLocalSearchParams: () => ({ view }), useRouter:()=>({}), useFocusEffect(){} },
     'react-native': { TextInput: 'TextInput', FlatList: 'FlatList', KeyboardAvoidingView: 'KeyboardAvoidingView', RefreshControl: 'RefreshControl' },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/components/discovery/explore-tile': { ExploreTile: 'ExploreTile' },
@@ -115,7 +115,7 @@ test('Account uses the loaded profile avatar and falls back after image failure'
   const uri = 'https://example.invalid/signed-avatar';
   let failed = null;
   const nav = load('src/components/floating-navigation.tsx', {
-    'expo-router': { useRouter: () => ({ navigate: () => {} }) },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ navigate: () => {} }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0 }) },
     '@/hooks/use-load': { useLoad: () => ({ data: { avatarPreview: uri }, refresh: () => {} }) },
   }, () => [failed, value => { failed = value; }]);
@@ -133,14 +133,14 @@ test('Home embeds place search; Account and navigation retain existing routes an
   let compact = false;
   const presentation = {useNavigationAnimation:()=>({compact,progress:{interpolate:({outputRange})=>outputRange[compact?1:0]}})};
   const navigation = load('src/components/floating-navigation.tsx', {
-    'expo-router': { useRouter: () => ({ navigate: route => pushed.push(route) }) },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ navigate: route => pushed.push(route) }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: bottomInset, left: 0, right: 0 }) },
   });
   const home = load('src/app/discover.tsx', {
     '@/hooks/use-navigation-scroll':presentation,
     '@/components/floating-navigation': navigation,
     '../../assets/journey-creator-logo.png': 'supplied-logo',
-    'expo-router': { useRouter: () => ({ push: route => pushed.push(route) }), useFocusEffect: () => {} },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ push: route => pushed.push(route) }), useFocusEffect: () => {} },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: bottomInset }) },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' },
     '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
@@ -232,7 +232,7 @@ function bellHome({ inbox, params = {}, state = null }) {
   const home = load('src/app/discover.tsx', {
     '@/hooks/use-inbox-unread': { useInboxUnread: () => inbox },
     '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
-    'expo-router': { useRouter: () => ({ push: route => pushed.push(route), setParams: value => setParams.push(value) }), useFocusEffect: () => {}, useLocalSearchParams: () => params },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ push: route => pushed.push(route), setParams: value => setParams.push(value) }), useFocusEffect: () => {}, useLocalSearchParams: () => params },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' },
     '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
@@ -483,7 +483,7 @@ test('shared navigation selects each destination and frame includes only standar
   for (const active of ['explore', 'search', 'create', 'messages', 'account', null]) {
     const routes = [];
     const nav = load('src/components/floating-navigation.tsx', {
-      'expo-router': { useRouter: () => ({ navigate: route => routes.push(route) }) },
+      'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ navigate: route => routes.push(route) }) },
       'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 24, left: 0, right: 0 }) },
     });
     const tree = nav.FloatingNavigation({ active });
@@ -500,7 +500,7 @@ test('shared navigation selects each destination and frame includes only standar
     assert.equal(tree.props.children.props.style[0].backgroundColor, 'rgba(21, 34, 56, 0.98)');
   }
   for (const path of ['/search', '/create', '/account', '/journey/a', '/customized/a', '/profile/traveler', '/', '/discover', '/auth', '/draft/a', '/travel/a', '/customize/a']) {
-    const nav = load('src/components/floating-navigation.tsx', { 'expo-router': { usePathname: () => path }, 'react-native-safe-area-context': {} });
+    const nav = load('src/components/floating-navigation.tsx', { 'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path }, 'react-native-safe-area-context': {} });
     const tree = nav.MainNavigationFrame({ children: 'screen' }).props.children.props.children;
     const expected = ['/search', '/create', '/account', '/journey/a', '/customized/a', '/profile/traveler'].includes(path);
     assert.equal(Boolean(tree.props.children[1]), expected, path);
@@ -513,7 +513,7 @@ test('Home retains navigation and its live globe through loading, refreshing and
   const home=load('src/app/discover.tsx',{
     '@/components/floating-navigation':{FloatingNavigation:'Navigation'},
     '../../assets/journey-creator-logo.png':'logo',
-    'expo-router':{useRouter:()=>({}),useFocusEffect:()=>{}},
+    'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect:()=>{}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
     '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},
     '@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
@@ -541,7 +541,7 @@ test('Home retains light native-screen status icons during dark loading and glob
  const hooks={useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v;}];},useCallback:(fn,deps)=>memo(()=>fn,deps),useMemo:memo};
  const focus=fn=>{const i=cursor++;if(slots[i]?.fn!==fn){slots[i]?.cleanup?.();slots[i]={fn,cleanup:fn()};}};
  const Home=load('src/app/discover.tsx',{
-  'expo-router':{useRouter:()=>({}),useFocusEffect:focus},
+  'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect:focus},
   'react-native':{Platform:{OS:'android'},Keyboard:{dismiss(){}}},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({top:30,bottom:20})},
   '@/components/floating-navigation':{FloatingNavigation:'Navigation'},'@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
@@ -610,7 +610,7 @@ test('Home explicit refresh retries failed cached images without resetting panel
  const photo={...journey,coverThumbnail:'https://example.invalid/thumb.jpg'};
  const rows=Array.from({length:61},(_,i)=>({...photo,id:String(i)}));
  const Home=load('src/app/discover.tsx',{
-  '@/components/floating-navigation':{FloatingNavigation:'Navigation'},'expo-router':{useRouter:()=>({}),useFocusEffect(){}},
+  '@/components/floating-navigation':{FloatingNavigation:'Navigation'},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect(){}},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
   '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
   '@/hooks/use-load':{useLoad:()=>({data:rows.map(journey=>({journey})),loading:false,refresh(){}})},
@@ -626,7 +626,7 @@ test('Home explicit refresh retries failed cached images without resetting panel
  const shown=()=>expanded?list().props.data.length:new Set(list().props.data.map(c=>c.journey.id)).size;
  expanded=true;list().props.ListFooterComponent.props.onPress();expanded=layoutExpanded;assert.equal(shown(),48);
  let key,cardState,Card;
- const image=()=>{const el=list().props.renderItem(expanded?{item:rows[0],index:0}:{item:{journey:rows[0],copy:0},index:0});const cell=expanded?el:el.props.children;if(key!==cell.key){key=cell.key;cardState=state();const components=load(expanded?'src/components/discovery/explore-tile.tsx':'src/components/discovery/home-journey-card.tsx',{'expo-router':{useRouter:()=>({})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors}},cardState.hook);Card=expanded?components.ExploreTile:components.HomeJourneyCard;}cardState.reset();return nodes(Card(cell.props)).find(n=>n.type==='Image'||n.type==='JourneyPhoto');};
+ const image=()=>{const el=list().props.renderItem(expanded?{item:rows[0],index:0}:{item:{journey:rows[0],copy:0},index:0});const cell=expanded?el:el.props.children;if(key!==cell.key){key=cell.key;cardState=state();const components=load(expanded?'src/components/discovery/explore-tile.tsx':'src/components/discovery/home-journey-card.tsx',{'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors}},cardState.hook);Card=expanded?components.ExploreTile:components.HomeJourneyCard;}cardState.reset();return nodes(Card(cell.props)).find(n=>n.type==='Image'||n.type==='JourneyPhoto');};
  const uri=()=>{const media=image();return media?.props.uri??media?.props.source?.uri;};
  assert.equal(uri(),photo.coverThumbnail);image().props.onError();assert.equal(uri(),photo.cover);image().props.onError();assert.equal(image(),undefined);
  const failedKey=key,listKey=list().key;panelProps.onRefresh();panelProps=props();assert.equal(panelProps.photoRetry,1);
@@ -640,7 +640,7 @@ test('R2: Home shows "Unfinished trip" with Resume for the signed-in user copy a
   const routes=[];let trip=null;
   const home=load('src/app/discover.tsx',{
     '@/components/floating-navigation':{FloatingNavigation:'Navigation'},
-    'expo-router':{useRouter:()=>({push:route=>routes.push(route)}),useFocusEffect:()=>{}},
+    'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push:route=>routes.push(route)}),useFocusEffect:()=>{}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
     '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
     '@/hooks/use-load':{useLoad:()=>({refresh(){},data:[],loading:false})},
@@ -667,7 +667,7 @@ test('compact navigation retains five accessible 44dp targets in the stable full
   let compact=false;
   const nav=load('src/components/floating-navigation.tsx',{
     '@/hooks/use-navigation-scroll':{useNavigationAnimation:()=>({compact,progress:{interpolate:({outputRange})=>outputRange[compact?1:0]}})},
-    'expo-router':{useRouter:()=>({navigate(){}})},
+    'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({navigate(){}})},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:24,left:0,right:0})},
   });
   const full=nav.FloatingNavigation({active:'search'});compact=true;

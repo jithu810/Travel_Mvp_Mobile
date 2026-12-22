@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/client';
+import { createRequestCache } from '../discovery/request-cache';
 import { randomUUID } from '../create/id';
 import { readPreparedPhoto } from '../create/photo-device';
 import { MAX_PHOTO_BYTES, MAX_PHOTO_SIDE, type LocalPhoto } from '../create/photo-model';
@@ -34,6 +35,14 @@ export async function loadOwnProfile(id: string, signal: AbortSignal) {
   if (signal.aborted) throw new ProfileEditFailure('The request timed out. Please retry.');
   return profile;
 }
+// Short-lived per-user copy for the navigation avatar, so each focus reuses one profile read and one signed
+// URL (stable URLs let the image cache hit). Process memory only; the edit and account screens keep calling
+// the uncached loadOwnProfile, which stays authoritative. Cleared by every profile write attempt.
+const ownProfileCache = createRequestCache<Awaited<ReturnType<typeof loadOwnProfile>>>(4, 60000);
+export function loadOwnProfileCached(id: string, signal: AbortSignal) {
+  return ownProfileCache.get(id, signal, upstream => loadOwnProfile(id, upstream));
+}
+export function clearOwnProfileCache() { ownProfileCache.clear(); }
 export async function uploadProfileAvatar(photo: LocalPhoto, id: string, signal: AbortSignal) {
   await owner(id, signal);
   if (!['image/jpeg','image/png','image/webp'].includes(photo.mime) || !Number.isSafeInteger(photo.size) || photo.size <= 0 || photo.size > MAX_PHOTO_BYTES || ![photo.width, photo.height].every(n => Number.isInteger(n) && n > 0 && n <= MAX_PHOTO_SIDE)) throw new ProfileEditFailure('Choose a valid prepared photo of 15 MB or smaller.');
@@ -46,6 +55,10 @@ export async function uploadProfileAvatar(photo: LocalPhoto, id: string, signal:
   return 'profile-avatars/' + path;
 }
 export async function updateOwnProfile(input: ProfileFields, id: string, signal: AbortSignal) {
+  // Even a failed or unconfirmed save may have committed, so never keep the old copy.
+  try { return await saveOwnProfile(input, id, signal); } finally { ownProfileCache.clear(); }
+}
+async function saveOwnProfile(input: ProfileFields, id: string, signal: AbortSignal) {
   const fields = profileFields(input);
   await owner(id, signal);
   const current = await read(id, signal);

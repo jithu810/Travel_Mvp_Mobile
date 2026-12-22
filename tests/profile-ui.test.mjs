@@ -70,7 +70,7 @@ function accountHarness(initialParams={}){const h=hooks(),routes=[],loaders=[],f
     '@/hooks/session-context':{useSessionState:()=>auth},'@/hooks/action-intent':{useActionIntent:()=>({cancel(){cancels++;}})},
     '@/hooks/use-load':{useLoad:fn=>{loaders.push(fn);return [draftState,publishedState,savedState,statsState][(loaders.length-1)%4];}},
     '@/lib/remix/queries':{loadPrivateDrafts:async()=>draftState.data,withDraftSources:(drafts,cards)=>drafts.map(d=>d.sourceId&&cards.has(d.sourceId)?{...d,source:cards.get(d.sourceId)}:d)},'@/hooks/use-draft-credits':{useDraftCredits:()=>new Map()},'@/lib/profile/queries':{loadPublicProfile:async()=>null,loadPublishedProfileJourneys:async()=>[journey],loadProfileStats:async()=>null},
-    '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null})},'@/lib/discovery/model':{safePhoto:()=>null},'@/lib/auth/queries':{signOutAccount:()=>{calls++;return new Promise((resolve,reject)=>{finish=()=>fail?reject(Error('failure')):resolve();});}},
+    '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null}),loadOwnProfileCached:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null})},'@/lib/discovery/model':{safePhoto:()=>null},'@/lib/auth/queries':{signOutAccount:()=>{calls++;return new Promise((resolve,reject)=>{finish=()=>fail?reject(Error('failure')):resolve();});}},
     '@/lib/social/saved-queries':{loadSavedJourneys:async()=>savedState.data},
     '@/lib/create/recovery-store':{creationRecovery:{clearUser:async user=>{recoveryCleared.push(user);}}},
     '@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async user=>{tripsCleared.push(user);}}}};
@@ -261,7 +261,7 @@ test('Saved profile tab loads lazily, isolates token/accounts, aborts stale read
     '@/hooks/action-intent':{useActionIntent:()=>({cancel(){}})},'@/hooks/use-load':{useLoad},
     '@/lib/remix/queries':{loadPrivateDrafts:async()=>[],withDraftSources:rows=>rows},'@/hooks/use-draft-credits':{useDraftCredits:()=>new Map()},
     '@/lib/profile/queries':{loadPublishedProfileJourneys:async()=>[journey],loadProfileStats:async()=>null},
-    '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:auth.session?.user.id,displayName:'Owner'})},
+    '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:auth.session?.user.id,displayName:'Owner'}),loadOwnProfileCached:async()=>({id:auth.session?.user.id,displayName:'Owner'})},
     '@/lib/discovery/model':{safePhoto:()=>null},'@/lib/auth/queries':{signOutAccount:async()=>{}},
     '@/lib/create/recovery-store':{creationRecovery:{clearUser:async()=>{}}},
     '@/lib/social/saved-queries':{loadSavedJourneys:(id,signal)=>new Promise((resolve,reject)=>requests.push({id,signal,resolve,reject}))},

@@ -10,7 +10,7 @@ import { useDiscoveryViewer } from '@/hooks/use-discovery-viewer';
 import { loadSavedJourneys } from '@/lib/social/saved-queries';
 import { BrandedLoading } from '@/components/branded-loading';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExploreTile } from '@/components/discovery/explore-tile';
@@ -35,6 +35,7 @@ export default function SearchScreen() {
   const [savedOnly, setSavedOnly] = useState(false);
   const input = useRef<TextInput>(null);
   const router = useRouter();
+  const navigation = useNavigation();
   const auth = useSessionState();
   const userId = auth.session?.user.id;
   const token = auth.session?.access_token;
@@ -47,9 +48,12 @@ export default function SearchScreen() {
   const refreshSaved = saved.refresh;
   const reloadPublic = state.refresh;
   const focused = useRef(false);
+  // useLoad already fetched on mount: skip the first focus only if focused at mount; later focuses refresh.
+  const firstFocus = useRef(navigation.isFocused());
   useFocusEffect(useCallback(() => {
     focused.current = true;
-    if (showSaved) { if (canLoadSaved) refreshSaved(); } else reloadPublic();
+    if (firstFocus.current) firstFocus.current = false;
+    else if (showSaved) { if (canLoadSaved) refreshSaved(); } else reloadPublic();
     return () => { focused.current = false; };
   }, [showSaved, canLoadSaved, refreshSaved, reloadPublic]));
   useEffect(() => {

@@ -7,10 +7,10 @@ import { useNavigationAnimation } from '@/hooks/use-navigation-scroll';
 import { FloatingNavigation } from '@/components/floating-navigation';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useInboxUnread } from '@/hooks/use-inbox-unread';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DiscoveryGlobe } from '@/components/discovery/globe/discovery-globe';
@@ -47,7 +47,11 @@ export default function DiscoverScreen() {
   const reloadPublic = state.refresh;
   const [photoRetry, setPhotoRetry] = useState(0);
   const refreshPublic = () => { setPhotoRetry(value => value + 1); invalidatePublicJourneys(); state.refresh(); };
-  useFocusEffect(useCallback(() => { reloadPublic(); }, [reloadPublic]));
+  // useLoad already fetched on mount, so the first focus does not load again when the screen was focused
+  // at mount; a screen mounted unfocused refreshes on its first real focus. Later focuses always refresh.
+  const navigation = useNavigation();
+  const firstFocus = useRef(navigation.isFocused());
+  useFocusEffect(useCallback(() => { if (firstFocus.current) { firstFocus.current = false; return; } reloadPublic(); }, [reloadPublic]));
   // The first-use intro belongs to the visible Home only, never over a screen pushed above it.
   const [focused, setFocused] = useState(false);
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));

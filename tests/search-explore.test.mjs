@@ -32,7 +32,7 @@ function screen({ signedIn = false, savedJourneys, feedSessions } = {}) {
     react: {useCallback:fn=>fn,useEffect:fn=>fn(),useRef:initial=>{const i=cursor++;return slots[i]??={current:initial};},useMemo:fn=>fn(),useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],x=>{slots[i]=typeof x==='function'?x(slots[i]):x;}];}},
     '@/components/discovery/compact-search-input':{CompactSearchInput:'TextInput'},'@/components/journey/journey-action-icon':{JourneyActionIcon:'Icon'},'@/hooks/session-context':{useSessionState:()=>({session:signedIn?{user:{id:'owner'},access_token:'token'}:null,loading:false})},'@/lib/social/saved-queries':{loadSavedJourneys:async()=>[]},
     'react/jsx-runtime':runtime,'react-native':{...native,AppState:{addEventListener:(_name,fn)=>{foreground=fn;return {remove(){}};}}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
-    'expo-router':{useLocalSearchParams:()=>({view}),useRouter:()=>({push:route=>routes.push(route)}),useFocusEffect:fn=>{focusEffect=fn;}},'@/components/branded-loading':{BrandedLoading:'BrandedLoading'},
+    'expo-router':{useNavigation:()=>({isFocused:()=>true}), useLocalSearchParams:()=>({view}),useRouter:()=>({push:route=>routes.push(route)}),useFocusEffect:fn=>{focusEffect=fn;}},'@/components/branded-loading':{BrandedLoading:'BrandedLoading'},
     '@/components/discovery/explore-tile':{ExploreTile:'ExploreTile'},'@/components/discovery/journey-card':{JourneyCard:'JourneyCard'},
     '@/components/discovery/ui':{colors:{},ui:{},ScreenHeader:'ScreenHeader',Message:'Message',LoadingCards:'LoadingCards'},
     '@/hooks/use-load':{useLoad:loader=>loader===publicLoader||!savedJourneys?state:{...state,data:savedJourneys}},'@/lib/discovery/queries':{invalidatePublicJourneys(){},loadDiscoveryEntries:publicLoader},'@/hooks/use-discovery-viewer':{useDiscoveryViewer:()=>({pending:false,id:null})},
@@ -43,9 +43,10 @@ function screen({ signedIn = false, savedJourneys, feedSessions } = {}) {
 
 test('foreground refresh is limited to focused Search; returning still refreshes the collection',()=>{
   const s=screen();s.render();s.foreground('active');assert.equal(s.refreshes(),0);
-  s.focus();assert.equal(s.refreshes(),1);s.foreground('background');assert.equal(s.refreshes(),1);
-  s.foreground('active');assert.equal(s.refreshes(),2);s.blur();s.foreground('active');assert.equal(s.refreshes(),2);
-  s.focus();assert.equal(s.refreshes(),3);
+  // The first focus after mount reuses the load that mounting already started.
+  s.focus();assert.equal(s.refreshes(),0);s.foreground('background');assert.equal(s.refreshes(),0);
+  s.foreground('active');assert.equal(s.refreshes(),1);s.blur();s.foreground('active');assert.equal(s.refreshes(),1);
+  s.focus();assert.equal(s.refreshes(),2);
 });
 test('Explore virtualizes two columns with six initial tiles and preserves all results and independent Story list',()=>{
   const s=screen();let tree=s.render();let list=tree.find(n=>n.type==='FlatList');
@@ -84,7 +85,7 @@ test('R6 empty Saved offers browsing; saved no-match clears only the query and r
 const artModules={'@/components/art/journey-art':{JourneyArt:'JourneyArt',StopArt:'StopArt'},'@/lib/art/journey-art':{artSeed:(id,stops)=>'seed:'+id+':'+(stops||[]).length}};
 test('Explore tile navigates with source marker and falls back to journey art after image failure, recovering for a changed cover',()=>{
   let failed=null;const routes=[];
-  const {ExploreTile}=load('src/components/discovery/explore-tile.tsx',{'react/jsx-runtime':runtime,react:{useState:()=>[failed,x=>{failed=x;}]},'expo-router':{useRouter:()=>({push:x=>routes.push(x)})},'react-native':native,'./journey-photo':{JourneyPhoto:'JourneyPhoto'},...artModules});
+  const {ExploreTile}=load('src/components/discovery/explore-tile.tsx',{'react/jsx-runtime':runtime,react:{useState:()=>[failed,x=>{failed=x;}]},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push:x=>routes.push(x)})},'react-native':native,'./journey-photo':{JourneyPhoto:'JourneyPhoto'},...artModules});
   const journey={id:'a',title:'Coast',destination:'Kerala',creatorName:'Owner',cover:'https://example.test/a.jpg',stops:[{id:'s'}]};
   const render=()=>ExploreTile({journey});let tree=render();tree.props.onPress();assert.deepEqual(routes[0],{pathname:'/journey/[id]',params:{id:'a',source:'search'}});assert.match(tree.props.accessibilityLabel,/Coast.*Kerala.*Owner/);
   const media=t=>t.props.children[0], caption=t=>all(t.props.children[1]).filter(n=>n.type==='Text').map(n=>n.props.children);
@@ -105,7 +106,7 @@ test('Search and legacy source links retain the single heart-first social action
 });
 
 test('three-column Home tile preserves story tap and offers long-press and accessible Locate with selection',()=>{
- const calls=[];const {ExploreTile}=load('src/components/discovery/explore-tile.tsx',{'react/jsx-runtime':runtime,react:{useState:()=>[null,()=>{}]},'expo-router':{useRouter:()=>({})},'react-native':native,'./journey-photo':{JourneyPhoto:'JourneyPhoto'},...artModules});
+ const calls=[];const {ExploreTile}=load('src/components/discovery/explore-tile.tsx',{'react/jsx-runtime':runtime,react:{useState:()=>[null,()=>{}]},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({})},'react-native':native,'./journey-photo':{JourneyPhoto:'JourneyPhoto'},...artModules});
  const journey={id:'home',title:'Coast',destination:'Kerala',creatorName:'Owner',cover:null,durationDays:2,stops:[{id:'s'}]};
  const tree=ExploreTile({journey,columns:3,selected:true,onOpen:()=>calls.push('open'),onLocate:()=>calls.push('locate'),separators:{left:true,top:false}});
  const style=Object.assign({},...tree.props.style({pressed:false}).filter(Boolean));assert.equal(style.width,'33.333333%');assert.equal(style.aspectRatio,4/5);assert.equal(style.flex,undefined);
@@ -119,7 +120,7 @@ test('Bookmark moves first only when requested, preserving sign-in, selected, bu
   const {SocialActions}=load('src/components/journey/social-actions.tsx',{
     'react/jsx-runtime':runtime,react:{useEffect:()=>{},useState:x=>[x,()=>{}],useRef:x=>({current:x}),useCallback:x=>x},
     'react-native':{...native,ActivityIndicator:'ActivityIndicator',Share:{}},
-    'expo-router':{useRouter:()=>({push:x=>routes.push(x)}),useFocusEffect(){}},
+    'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push:x=>routes.push(x)}),useFocusEffect(){}},
     '@/hooks/action-intent':{useActionIntent:()=>({begin:(id,action)=>{intents.push([id,action]);return true;}})},
     '@/hooks/use-journey-social':{useJourneySocial:()=>social},'./journey-action-icon':{JourneyActionIcon:'Icon'},'./journey-share-sheet':{JourneyShareSheet:'ShareSheet'},'./story-sheet':{StorySheet:'Sheet'},
     '@/components/discovery/ui':{colors:{}},'@/lib/social/share-artwork':{createShareArtwork(){}},'@/lib/social/sharing':{sharePublicJourney(){},publicJourneyUrl(){return null;}},'@/components/chat/share-to-chat-sheet':{ShareToChatSheet:()=>null},'@/lib/chat/start':{journeyShareDraft:()=>null},
@@ -144,7 +145,7 @@ test('Saved mode isolates identities and public failures, keeps query, refreshes
  const useLoad=load('src/hooks/use-load.ts',{react:h.hooks}).useLoad;
  const component=load('src/app/search.tsx',{
   react:h.hooks,'react/jsx-runtime':runtime,'react-native':{...native,AppState:{addEventListener:(_name,fn)=>{foreground=fn;return {remove(){foreground=null;}};}}},
-  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useRouter:()=>({push:x=>routes.push(x)}),useLocalSearchParams:()=>({view}),useFocusEffect:fn=>{focus=fn;}},
+  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push:x=>routes.push(x)}),useLocalSearchParams:()=>({view}),useFocusEffect:fn=>{focus=fn;}},
   '@/hooks/session-context':{useSessionState:()=>auth},'@/hooks/use-load':{useLoad},'@/lib/social/saved-queries':{loadSavedJourneys:(id,signal)=>new Promise(resolve=>requests.push({id,signal,resolve}))},
   '@/components/discovery/compact-search-input':{CompactSearchInput:'TextInput'},'@/components/journey/journey-action-icon':{JourneyActionIcon:'Icon'},'@/components/branded-loading':{BrandedLoading:'BrandedLoading'},'@/components/discovery/explore-tile':{ExploreTile:'ExploreTile'},'@/components/discovery/journey-card':{JourneyCard:'JourneyCard'},
   '@/components/discovery/ui':{colors:{},ui:{},ScreenHeader:'Header',Message:'Message',LoadingCards:'LoadingCards'},'@/lib/discovery/queries':{invalidatePublicJourneys(){invalidations++;},loadDiscoveryEntries:publicLoader},'@/hooks/use-discovery-viewer':{useDiscoveryViewer:()=>({pending:false,id:null})},'@/lib/discovery/model':{hideViewerJourneys:rows=>rows.map(r=>r.journey),discoveryJourneys:rows=>rows.map(r=>r.journey),searchJourneys:(rows,q)=>rows.filter(x=>x.destination.includes(q))},
@@ -155,7 +156,7 @@ test('Saved mode isolates identities and public failures, keeps query, refreshes
   auth={session:{user:{id:'a'},access_token:'token-a'},loading:false,error:null};tree=render();assert.equal(requests.length,1);requests[0].resolve([{id:'old',destination:'Coast'}]);await tick();tree=render();assert.equal(list(tree).props.data[0].id,'old');tree.find(n=>n.type==='TextInput').props.onChangeText('Coast');tree=render();
   auth={session:{user:{id:'b'},access_token:'token-b'},loading:false,error:null};tree=render();assert.equal(list(tree).props.data.length,0);assert.equal(requests[0].signal.aborted,true);assert.equal(requests.at(-1).id,'b');
   requests.at(-1).resolve([{id:'new',destination:'Hill'},{id:'new-coast',destination:'Coast'}]);await tick();tree=render();assert.deepEqual(list(tree).props.data.map(x=>x.id),['new-coast']);
-  focus();tree=render();assert.equal(invalidations,0);assert.equal(requests.at(-1).id,'b');requests.at(-1).resolve([]);await tick();tree=render();assert.equal(list(tree).props.data.length,0);
+  focus();tree=render();assert.equal(invalidations,0);const afterFirstFocus=requests.length;focus();tree=render();assert.equal(requests.length,afterFirstFocus+1);assert.equal(requests.at(-1).id,'b');requests.at(-1).resolve([]);await tick();tree=render();assert.equal(list(tree).props.data.length,0);
   foreground('active');tree=render();const stale=requests.at(-1);auth={...auth,loading:true};tree=render();assert.equal(list(tree).props.data.length,0);assert.equal(stale.signal.aborted,true);stale.resolve([{id:'leak',destination:'Coast'}]);await tick();tree=render();assert.equal(list(tree).props.data.length,0);
   auth={session:null,loading:false,error:null};tree=render();assert.match(list(tree).props.ListEmptyComponent.props.children.props.body,/Sign in/);view='stories';tree=render();assert.equal(list(tree).props.numColumns,1);assert.equal(list(tree).props.ListEmptyComponent.props.children.props.body,'Public offline');publicFailure=false;focus();render();await tick();tree=render();assert.equal(invalidations,0);assert.equal(list(tree).props.data[0].id,'public');foreground('active');render();await tick();tree=render();assert.equal(invalidations,0);list(tree).props.refreshControl.props.onRefresh();assert.equal(invalidations,1);render();await tick();tree=render();assert.equal(list(tree).props.data[0].id,'public');
  }finally{h.dispose();}
@@ -166,7 +167,7 @@ test('shared compact input retains Home pill geometry, real focus and consumer i
 test('Home and Explore prefer thumbnails, retry original once on failure then default; changed URLs recover',()=>{
  for(const kind of ['home','explore']) {
   const h=stateHarness();const journey={id:'a',title:'Coast',destination:'Kerala',creatorName:'Owner',cover:'https://example.test/full.jpg',coverThumbnail:'https://example.test/thumb.jpg',stops:[]};
-  const modules={'react/jsx-runtime':runtime,react:{...h.hooks,memo:fn=>fn},'react-native':native,'expo-router':{useRouter:()=>({push(){}})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors:{}},'./home-control-icon':{HomeControlIcon:'Icon'},...artModules};
+  const modules={'react/jsx-runtime':runtime,react:{...h.hooks,memo:fn=>fn},'react-native':native,'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push(){}})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors:{}},'./home-control-icon':{HomeControlIcon:'Icon'},...artModules};
   modules['@/hooks/use-journey-social']={useJourneySocial:()=>({state:null})};
   modules['@/lib/discovery/arc-carousel']=load('src/lib/discovery/arc-carousel.ts',{});
   const exports=load(kind==='home'?'src/components/discovery/home-journey-card.tsx':'src/components/discovery/explore-tile.tsx',modules);
@@ -185,7 +186,7 @@ test('public and Saved explicit refresh retry failed image URLs without remounti
   let tree=s.render();if(saved){tree.find(n=>n.props.accessibilityLabel==='Show saved journeys').props.onPress();tree=s.render();}
   tree.find(n=>n.type==='TextInput').props.onChangeText('Coast');tree=s.render();
   const list=t=>t.find(n=>n.type==='FlatList');let previousKey,h,Tile;
-  const mount=()=>{const cell=list(tree).props.renderItem({item:journey});if(cell.key!==previousKey){h?.dispose();h=stateHarness();previousKey=cell.key;Tile=load('src/components/discovery/explore-tile.tsx',{'react/jsx-runtime':runtime,react:h.hooks,'react-native':native,'expo-router':{useRouter:()=>({push(){}})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},...artModules}).ExploreTile;}return h.render(()=>Tile(cell.props));};
+  const mount=()=>{const cell=list(tree).props.renderItem({item:journey});if(cell.key!==previousKey){h?.dispose();h=stateHarness();previousKey=cell.key;Tile=load('src/components/discovery/explore-tile.tsx',{'react/jsx-runtime':runtime,react:h.hooks,'react-native':native,'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push(){}})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},...artModules}).ExploreTile;}return h.render(()=>Tile(cell.props));};
   const remote=t=>t.find(n=>n.type==='JourneyPhoto');
   let tile=mount();assert.equal(remote(tile).props.uri,journey.coverThumbnail);remote(tile).props.onError();tile=mount();assert.equal(remote(tile).props.uri,journey.cover);remote(tile).props.onError();assert.equal(remote(mount()),undefined);
   const listKey=list(tree).key,cellKey=previousKey;list(tree).props.refreshControl.props.onRefresh();tree=s.render();
@@ -212,7 +213,7 @@ test('B3 saved prompt uses only settled visible Saved results and clears on unce
  const publicLoader=()=>{};
  const component=load('src/app/search.tsx',{
   react:h.hooks,'react/jsx-runtime':runtime,'react-native':{...native,AppState:{addEventListener:()=>({remove(){}})}},
-  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useRouter:()=>({}),useLocalSearchParams:()=>({}),useFocusEffect(){}},
+  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useLocalSearchParams:()=>({}),useFocusEffect(){}},
   '@/hooks/use-journey-buddy':{useBuddyScreen:s=>{buddy=s;}},'@/hooks/session-context':{useSessionState:()=>auth},
   '@/hooks/use-load':{useLoad:loader=>loader===publicLoader?{data:[],loading:false}:saved},'@/lib/social/saved-queries':{loadSavedJourneys(){}},
   '@/components/discovery/compact-search-input':{CompactSearchInput:'TextInput'},'@/components/journey/journey-action-icon':{JourneyActionIcon:'Icon'},'@/components/branded-loading':{BrandedLoading:'BrandedLoading'},'@/components/discovery/explore-tile':{ExploreTile:'ExploreTile'},'@/components/discovery/journey-card':{JourneyCard:'JourneyCard'},

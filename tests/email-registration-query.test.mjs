@@ -11,6 +11,7 @@ function load(client) {
   new Function('require', 'module', 'exports', source)(name => {
     if (name === '../supabase/client') return { supabase: client };
     if (name === './model') return model.exports;
+    if (name === '../profile/edit-queries') return { clearOwnProfileCache() {} };
     throw new Error(`Unexpected dependency ${name}`);
   }, module, module.exports);
   return module.exports.checkRegistrationEmail;

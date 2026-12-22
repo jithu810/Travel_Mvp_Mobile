@@ -26,7 +26,7 @@ function connection(lookup) {
     if (!response.ok) return { data: null, error: { context: response } };
     return { data: await response.json(), error: null };
   } } };
-  return { calls, check: load('src/lib/auth/queries.ts', { '../supabase/client': { supabase: client }, './model': model }).checkRegistrationEmail };
+  return { calls, check: load('src/lib/auth/queries.ts', { '../supabase/client': { supabase: client }, '../profile/edit-queries': { clearOwnProfileCache() {} }, './model': model }).checkRegistrationEmail };
 }
 
 test('QA cross-layer contract returns known/new booleans with normalized server input and no signup', async () => {
