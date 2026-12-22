@@ -17,6 +17,7 @@ import { TripConfirmation } from '@/components/journey/trip-confirmation';
 import { useTripElapsed, useTripSnapshot } from '@/hooks/use-trip-session';
 import { useTripNavigation } from '@/hooks/use-trip-navigation';
 import { useTripArrival } from '@/hooks/use-trip-arrival';
+import { useMapsHandoff } from '@/hooks/use-maps-handoff';
 import { navigationFix, routeSummary } from '@/lib/journey/navigation';
 import { useTripLocation } from '@/hooks/use-trip-location';
 import { locationLabel } from '@/lib/journey/foreground-location';
@@ -89,6 +90,7 @@ export function TravelModeContent({ journey, onExit, refreshNotice, resumeChecki
   const travelCamera = useMemo(() => ({ journeyId: journey.id, location: location.source }), [journey.id, location.source]);
   const navigation = useTripNavigation(journey, session, location.source);
   const arrival = useTripArrival(journey, session, location.source);
+  const handoff = useMapsHandoff(journey.id, session.status, navigation.destination);
   const requesting = location.status === 'requesting';
   // A permission request may be on screen; the resume prompt waits for it.
   useEffect(() => { onLocationRequesting?.(requesting); }, [requesting, onLocationRequesting]);
@@ -144,7 +146,10 @@ export function TravelModeContent({ journey, onExit, refreshNotice, resumeChecki
     <View pointerEvents="box-none" style={[styles.overlays, { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View {...topProtection} style={styles.topStack} onLayout={event => { topProtection.onLayout(); setTopOverlayHeight(event.nativeEvent.layout.height); }}>
         <View style={styles.header}><View style={styles.heading}><Text style={styles.eyebrow}>TRAVEL MODE</Text><Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{journey.title}</Text></View><Exit onExit={onExit} /></View>
-        {!terminal && session.status !== 'ready' && (arrival.prompt ? <ArrivalPrompt prompt={arrival.prompt} onConfirm={() => arrival.confirm(arrival.prompt!)} onDismiss={() => arrival.dismiss(arrival.prompt!)} /> : <ManeuverPanel guidance={navigation.guidance} message={navigation.message} />)}
+        {!terminal && session.status !== 'ready' && (handoff.prompt ? <ArrivalPrompt testID="maps-return-prompt" prompt={handoff.prompt} title={'Arrived at ' + handoff.prompt.name + '?'}
+          note="Back from Google Maps. Mark this stop done to move on to the next one." confirmLabel="Mark done" dismissLabel="Not yet" dismissA11y="Not arrived yet, keep this stop"
+          onConfirm={() => { const prompt = handoff.prompt; if (!prompt || !canInteract()) return; tripStore.completeStop(journey.id, prompt.stopId, session); handoff.dismiss(); }} onDismiss={handoff.dismiss} />
+          : arrival.prompt ? <ArrivalPrompt prompt={arrival.prompt} onConfirm={() => arrival.confirm(arrival.prompt!)} onDismiss={() => arrival.dismiss(arrival.prompt!)} /> : <ManeuverPanel guidance={navigation.guidance} message={navigation.message} />)}
       </View>
       <View style={styles.mapSpace} pointerEvents="none" />
       <ItinerarySheet compact title={terminal ? session.status === 'completed' ? 'Journey completed' : 'Trip ended early' : 'To ' + (navigation.destination?.name || 'next stop')} subtitle={terminal ? progressLabel : navigation.route ? (navigation.routeOutdated ? 'Previous route · ' : '') + routeSummary(navigation.route) : session.status === 'ready' ? 'Begin Trip when you’re ready' : compactRouteStatus}
@@ -177,6 +182,11 @@ export function TravelModeContent({ journey, onExit, refreshNotice, resumeChecki
         {!terminal && navigation.destination && <View style={styles.completion}>
           <Text style={styles.stopName}>Next: {navigation.destination.name}</Text>
           {!hasCoordinates(navigation.destination) && <Text style={styles.note}>Routing unavailable: this stop has no valid map coordinates. You can still complete it manually.</Text>}
+          {handoff.available && <Pressable accessibilityRole="link" accessibilityLabel={'Open ' + navigation.destination.name + ' in Google Maps'} accessibilityHint="Leaves the app for Google Maps directions. Come back here when you arrive."
+            disabled={session.status !== 'active'} accessibilityState={{ disabled: session.status !== 'active' }} onPress={handoff.open} style={[styles.mapsButton, session.status !== 'active' && { opacity: 0.5 }]}>
+            <Text style={styles.exitLabel}>Open in Google Maps ↗</Text>
+          </Pressable>}
+          {handoff.error && <Text accessibilityRole="alert" style={styles.note}>{handoff.error}</Text>}
           <Pressable accessibilityRole="button" accessibilityLabel={'Mark ' + navigation.destination.name + ' complete'} disabled={session.status !== 'active'} accessibilityState={{ disabled: session.status !== 'active' }}
             onPress={() => requestConfirmation('complete', navigation.destination?.id)} style={[styles.completeButton, session.status !== 'active' && { opacity: 0.5 }]}>
             <Text style={styles.beginLabel}>Mark current stop complete ✓</Text>
@@ -226,6 +236,7 @@ const styles = darkPilotStyles(StyleSheet.create({
   rerouteStatus: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   routeRetry: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 12, backgroundColor: colors.pale },
   completion: { gap: 6, paddingVertical: 8 },
+  mapsButton: { minHeight: 48, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   completeButton: { ...primaryControl, minHeight: 48, padding: 10, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   progress: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   stopName: { color: colors.ink, fontSize: 16, lineHeight: 22, fontWeight: '600' },
