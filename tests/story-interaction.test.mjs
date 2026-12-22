@@ -125,6 +125,7 @@ const cameraModel = load('src/lib/journey/travel-camera.ts', { './navigation': n
 const sessionMocks = store => ({
   '@/lib/journey/navigation': navigationModel,
   '@/hooks/use-trip-arrival': { useTripArrival: () => ({ prompt: null, message: 'Arrival needs reliable GPS', confirm() {}, dismiss() {} }) },
+  '@/hooks/use-maps-handoff': { useMapsHandoff: () => ({ available: false, prompt: null, error: null, open() {}, dismiss() {} }) },
   '@/hooks/use-trip-navigation': { useTripNavigation: (journey, session) => ({ destination: sessionModel.tripDestination(journey, session), status: 'idle', message: 'Waiting for GPS', route: null, retry() {} }) },
   '@/lib/journey/foreground-location': locationModel,
   '@/hooks/use-trip-location': { useTripLocation: (journey, session) => ({ status: session.status === 'active' ? 'unavailable' : session.status, position: null, canAskAgain: true,
