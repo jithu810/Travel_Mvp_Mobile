@@ -1,13 +1,13 @@
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { theme } from '@/theme/mobile-theme';
 import type { ReactNode } from 'react';
-import { useCallback, useState } from 'react';
-import { useFocusEffect, useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useGlobalSearchParams, useNavigation, usePathname, useRouter } from 'expo-router';
 import { Animated, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSessionState } from '@/hooks/session-context';
 import { useLoad } from '@/hooks/use-load';
-import { loadOwnProfile } from '@/lib/profile/edit-queries';
+import { loadOwnProfileCached } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 import { useChatSummary } from '@/hooks/use-chat';
@@ -28,10 +28,13 @@ function AccountAvatar() {
   const styles = lightStyles_styles;
   const { session } = useSessionState();
   const userId = session?.user.id;
-  const loader = useCallback((signal: AbortSignal) => userId ? loadOwnProfile(userId, signal) : Promise.resolve(null), [userId]);
+  const loader = useCallback((signal: AbortSignal) => userId ? loadOwnProfileCached(userId, signal) : Promise.resolve(null), [userId]);
   const profile = useLoad(loader);
   const refresh = profile.refresh;
-  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+  // useLoad fetches on mount; skip the first focus only when already focused at mount (else it must load).
+  const navigation = useNavigation();
+  const skipFirstFocus = useRef(navigation.isFocused());
+  useFocusEffect(useCallback(() => { if (skipFirstFocus.current) { skipFirstFocus.current = false; return; } refresh(); }, [refresh]));
   const [failed, setFailed] = useState<string | null>(null);
   const metadataAvatar = safePhoto(session?.user.user_metadata?.avatar_url);
   const avatar = profile.data?.avatarPreview || (metadataAvatar?.startsWith('https:') ? metadataAvatar : null);

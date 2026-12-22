@@ -118,7 +118,7 @@ async function harness(file) {
   const h = hooks(), timers = clock(), api = { store: createBuddyStore(), preference: createBuddyPreference({ getItem: async () => 'true', setItem: async () => {} }) };
   await api.preference.load(); let path = '/journey/id', blur;
   api.store.environment(path, true); const listeners = new Set(), native = { AppState: { currentState: 'active', addEventListener: (_, fn) => { listeners.add(fn); return { remove: () => listeners.delete(fn) }; } } };
-  const module = load(file, { react: h.react, 'react-native': native, 'expo-router': { usePathname: () => path, useFocusEffect: fn => h.react.useEffect(() => { const cleanup = fn(); blur = cleanup; return cleanup; }, [fn]) }, './use-journey-buddy': { useBuddyApi: () => api } }, timers);
+  const module = load(file, { react: h.react, 'react-native': native, 'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path, useFocusEffect: fn => h.react.useEffect(() => { const cleanup = fn(); blur = cleanup; return cleanup; }, [fn]) }, './use-journey-buddy': { useBuddyApi: () => api } }, timers);
   return { h, timers, api, module, native, listeners, blur: () => blur?.(), path: value => { path = value; api.store.environment(value, true); } };
 }
 test('actual protected ref remeasures ancestor movement, rejects late native callbacks and does no work on ordinary rerenders', async () => {
@@ -280,7 +280,7 @@ test('main-page enabled/off geometry has no Buddy spacer, padding, margin or hei
   const jsx = (type, props) => ({ type, props }); let path = '/journey/id', enabled = false;
   const setHeight = () => {};
   const { MainNavigationFrame } = load('src/components/floating-navigation.tsx', { '@/theme/mobile-theme': { theme: {} }, react: { useState: initial => [initial, setHeight], useCallback: fn => fn }, 'react/jsx-runtime': { jsx, jsxs: jsx },
-    'expo-router': { usePathname: () => path, useGlobalSearchParams: () => ({}), useRouter() {}, useFocusEffect() {} }, 'react-native': { StyleSheet: { create: v => v } }, 'react-native-safe-area-context': {},
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path, useGlobalSearchParams: () => ({}), useRouter() {}, useFocusEffect() {} }, 'react-native': { StyleSheet: { create: v => v } }, 'react-native-safe-area-context': {},
     '@/hooks/session-context': {}, '@/hooks/use-load': {}, '@/hooks/use-chat': {}, '@/lib/profile/edit-queries': {}, '@/lib/discovery/model': {}, '@/hooks/use-buddy-geometry': { useBuddyProtectedBounds: () => ({ enabled }) } });
   for (path of ['/journey/id', '/journey-feed', '/create', '/search', '/account', '/profile/name']) {
     enabled = false; const off = MainNavigationFrame({ children: 'SCREEN' }).props.children.props.children; enabled = true; const on = MainNavigationFrame({ children: 'SCREEN' }).props.children.props.children;

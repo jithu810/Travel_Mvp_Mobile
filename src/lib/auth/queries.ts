@@ -1,4 +1,5 @@
 import { supabase } from '../supabase/client';
+import { clearOwnProfileCache } from '../profile/edit-queries';
 import { validateEmail, type AuthMode, type AuthValues } from './model';
 export async function checkRegistrationEmail(email: string): Promise<boolean> {
   const invalid = validateEmail(email);
@@ -42,4 +43,6 @@ export async function signOutAccount() {
   if (!supabase) throw new Error('Authentication unavailable.');
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw new Error('We couldn’t sign you out. Check your connection and retry.');
+  // The next user must never see the previous user's cached avatar/profile.
+  clearOwnProfileCache();
 }

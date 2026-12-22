@@ -774,7 +774,7 @@ test('Home selection wires coordinates and repeat flight versions without naviga
   const h=harness(),routes=[];
   const {default:Home}=load('src/app/discover.tsx',{
     '@/components/create/place-picker':{PlacePicker:'PlacePicker'},'@/components/floating-navigation':{FloatingNavigation:'Navigation'},
-    '../../assets/journey-creator-logo.png':'logo','expo-router':{useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:()=>{}},
+    '../../assets/journey-creator-logo.png':'logo','expo-router':{useNavigation:()=>({isFocused:()=>true}),useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:()=>{}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
     '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
     '@/hooks/use-load':{useLoad:()=>({data:[],refresh(){}})},'@/lib/discovery/map':{discoveryPoints:()=>({features:[]}),worldCamera:{centerCoordinate:[35,18]}},
@@ -796,7 +796,7 @@ test('Home proximity uses only already-granted recent location; denied, missing 
     const h=harness();let positionReads=0,permissionRequests=0;
     const {default:Home}=load('src/app/discover.tsx',{
       '@/components/create/place-picker':{PlacePicker:'PlacePicker'},'@/components/floating-navigation':{FloatingNavigation:'Navigation'},
-      '../../assets/journey-creator-logo.png':'logo','expo-router':{useRouter:()=>({}),useFocusEffect:fn=>h.hooks.useEffect(fn,[fn])},
+      '../../assets/journey-creator-logo.png':'logo','expo-router':{useNavigation:()=>({isFocused:()=>true}),useRouter:()=>({}),useFocusEffect:fn=>h.hooks.useEffect(fn,[fn])},
       'react-native':{StatusBar:{pushStackEntry(){},popStackEntry(){}}},
       'expo-location':{getForegroundPermissionsAsync:async()=>{if(mode==='error')throw Error('Unavailable');return {granted:mode!=='denied'};},requestForegroundPermissionsAsync:async()=>{permissionRequests++;throw Error('No prompt allowed');},getLastKnownPositionAsync:async options=>{positionReads++;assert.equal(options.maxAge,300000);return mode==='missing'?null:{coords:{longitude:76,latitude:9}};}},
       'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:0})},

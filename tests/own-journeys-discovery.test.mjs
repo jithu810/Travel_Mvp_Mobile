@@ -201,7 +201,7 @@ const shared = { 'react/jsx-runtime': runtime, 'react-native': native, '@/lib/di
 function searchScreen(h, getAuth, getView, publicLoader, extra = {}) {
   return load('src/app/search.tsx', {
     ...shared, react: h.hooks, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
-    'expo-router': { useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({ view: getView() }), useFocusEffect() {} },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({ view: getView() }), useFocusEffect() {} },
     '@/hooks/session-context': { useSessionState: () => getAuth() }, '@/hooks/use-discovery-viewer': viewerHook(h, getAuth, extra.timers),
     '@/hooks/use-load': { useLoad: load('src/hooks/use-load.ts', { react: h.hooks }).useLoad }, '@/lib/social/saved-queries': { loadSavedJourneys: extra.saved || (async () => []) },
     '@/components/discovery/compact-search-input': { CompactSearchInput: 'TextInput' }, '@/components/journey/journey-action-icon': { JourneyActionIcon: 'Icon' }, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' },
@@ -215,7 +215,7 @@ function homeScreen(h, getAuth, publicLoader, timers) {
   return load('src/app/discover.tsx', {
     ...shared, react: h.hooks,
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
-    'expo-router': { Stack: { Screen: 'StackScreen' }, useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({}), useFocusEffect() {} },
+    'expo-router': { useNavigation:()=>({isFocused:()=>true}), Stack: { Screen: 'StackScreen' }, useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({}), useFocusEffect() {} },
     '@/theme/mobile-theme': { theme: {}, primaryControl: {} }, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' }, '@/components/buddy/buddy-intro': { BuddyIntro: 'BuddyIntro' },
     '@/components/create/place-picker': { PlacePicker: 'PlacePicker' }, '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' }, '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
@@ -345,7 +345,7 @@ test('Home shows the only-own empty copy and the panel renders it in place of th
   const { DiscoveryPanel } = load('src/components/discovery/discovery-panel.tsx', {
     './explore-tile': { ExploreTile: 'ExploreTile' },
     react: p.hooks, 'react/jsx-runtime': runtime, 'react-native': { ...native, Animated: { View: 'AnimatedView', add: (a, b) => a + b, FlatList: 'AnimatedFlatList' } },
-    ...arcPanelModules(), 'expo-router': { useFocusEffect() {} }, '@/hooks/use-discovery-sheet': { useDiscoverySheet: () => ({ height: 200, expanded: false, offset: { current: 0 }, responders: { handle: {}, content: {} } }) },
+    ...arcPanelModules(), 'expo-router': { useNavigation:()=>({isFocused:()=>true}), useFocusEffect() {} }, '@/hooks/use-discovery-sheet': { useDiscoverySheet: () => ({ height: 200, expanded: false, offset: { current: 0 }, responders: { handle: {}, content: {} } }) },
     './home-journey-card': { HomeJourneyCard: 'Card' }, './ui': { colors: {} },
   });
   const emptyCopy = props => {

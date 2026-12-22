@@ -14,14 +14,18 @@ export async function loadPublicProfile(handle: string, signal: AbortSignal) {
   if (!profile) throw new Error('This creator profile is temporarily unavailable.');
   const { data: rows, error: journeyError } = await client.rpc('get_account_journeys', { owner_id: profile.id, collection: 'published' }).abortSignal(signal);
   if (journeyError) throw new Error('We couldn’t load this creator’s public journeys. Please try again.');
-  const journeys = await resolvePhotos(normalizeProfileJourneys(rows, profile.id), signal);
-  if (profile.avatar?.startsWith('profile-avatars/')) {
+  // The avatar is signed at the same time as the journey photos, with the same fail-soft result.
+  const avatarPath = profile.avatar;
+  const signAvatar = async () => {
+    if (!avatarPath?.startsWith('profile-avatars/')) return avatarPath;
     try {
       const { data: media } = await client.storage.from('profile-avatars')
-        .createSignedUrls([profile.avatar.slice('profile-avatars/'.length)], 3600);
-      profile.avatar = media?.[0]?.signedUrl && !media[0].error ? media[0].signedUrl : null;
-    } catch { profile.avatar = null; }
-  }
+        .createSignedUrls([avatarPath.slice('profile-avatars/'.length)], 3600);
+      return media?.[0]?.signedUrl && !media[0].error ? media[0].signedUrl : null;
+    } catch { return null; }
+  };
+  const [journeys, avatar] = await Promise.all([resolvePhotos(normalizeProfileJourneys(rows, profile.id), signal), signAvatar()]);
+  profile.avatar = avatar;
   if (signal.aborted) throw new Error('Request cancelled.');
   return { profile, journeys };
 }
