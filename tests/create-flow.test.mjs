@@ -19,7 +19,8 @@ function harness() {
   return { hooks, reset(){slots.forEach(slot=>slot?.cleanup?.());slots.length=0;}, render(fn, props) { cursor=0;effects=[];const result=fn(props);effects.forEach(fn=>fn());return result; } };
 }
 const native = Object.fromEntries(['Image','View','Text','TextInput','Pressable','ScrollView','KeyboardAvoidingView','ActivityIndicator','Modal'].map(name=>[name,name]));
-native.AccessibilityInfo={isReduceMotionEnabled:async()=>true,addEventListener:()=>({remove(){}})};
+const announcements=[];
+native.AccessibilityInfo={isReduceMotionEnabled:async()=>true,addEventListener:()=>({remove(){}}),announceForAccessibility:text=>announcements.push(text)};
 native.useWindowDimensions=()=>({width:390,height:844,fontScale:1});
 native.AppState={addEventListener(){return {remove(){}};}};native.Animated={View:'AnimatedView'};native.Keyboard={dismiss(){},addListener(){return {remove(){}};}};native.StyleSheet={create:value=>value};native.Platform={OS:'android'};
 const ui = { colors: {}, ui: {}, Action:'Action', Message:'Message', ScreenHeader:'ScreenHeader' };
@@ -251,6 +252,17 @@ test('memory sheet offers Add anyway only when nearWarning is set and saves with
   tree=h.render(MemoryEditorSheet,{...base,error:memory.NEAR_MEMORY_MESSAGE,nearWarning:true});
   all(tree,'Action').find(n=>n.props.label==='Add anyway').props.onPress();assert.deepEqual(saves,[[true]]);
   all(tree,'Action').find(n=>n.props.label==='Save memory').props.onPress();assert.deepEqual(saves.at(-1),[]);
+});
+test('memory sheet confirms a GPS fix with its accuracy and keeps Adjust pin opening the pin sheet at that point',()=>{
+  let gpsAccuracy=null;const h=harness();const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{'@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,gpsAccuracy,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}},h.hooks);
+  const props={value:{...memory.emptyMemory(sid),name:'Spot',latitude:9.12345,longitude:77.54321},isNew:true,proximity:null,busy:false,blocked:false,error:null,onChange(){},onClose(){},onSave(){}};
+  const flat=node=>!node||typeof node!=='object'?(node==null||node===false?'':String(node)):[node.props?.children].flat(Infinity).map(flat).join('');
+  const notes=tree=>all(tree,'Text').map(flat);
+  let tree=h.render(MemoryEditorSheet,props);assert.ok(notes(tree).includes('Location selected · 9.1235, 77.5432'));assert.equal(notes(tree).some(t=>t.includes('GPS')),false);
+  gpsAccuracy=8;tree=h.render(MemoryEditorSheet,props);
+  const live=all(tree,'Text').find(n=>n.props.accessibilityLiveRegion==='polite');assert.equal(flat(live),'✓ Location set from GPS · ±8 m · 9.1235, 77.5432');assert.equal(live.props.accessibilityLabel,'Location set from GPS, accurate to about 8 metres');assert.deepEqual(announcements.slice(-1),['Location set from GPS, accurate to about 8 metres']);
+  all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Adjust pin').props.onPress();tree=h.render(MemoryEditorSheet,props);
+  const pin=all(tree,'PinDropSheet')[0];assert.deepEqual([pin.props.initial.latitude,pin.props.initial.longitude,pin.props.initialName],[9.12345,77.54321,'Spot']);
 });
 test('memory sheet reuses place selection, exposes notes/details progressively, and keeps Save outside its scroll with safe-area keyboard handling',()=>{
   const h=harness(),patches=[];const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{'@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}},h.hooks);
