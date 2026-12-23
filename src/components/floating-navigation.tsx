@@ -41,13 +41,13 @@ function AccountAvatar() {
   return avatar && avatar !== failed ? <Image source={{ uri: avatar }} accessible={false} style={styles.avatar} onError={() => setFailed(avatar)} />
     : <View style={styles.accountIcon}><View style={styles.accountHead} /><View style={styles.accountBody} /></View>;
 }
-function NavigationIcon({ name }: { name: Exclude<Destination, null> }) {
+function NavigationIcon({ name, selected }: { name: Exclude<Destination, null>; selected: boolean }) {
   const styles = lightStyles_styles;
   if (name === 'account') return <AccountAvatar />;
   if (name === 'create') return <View style={styles.createIcon}><View style={styles.plusHorizontal} /><View style={styles.plusVertical} /></View>;
   if (name === 'search') return <View style={styles.searchIcon}><View style={styles.searchHandle} /></View>;
   if (name === 'messages') return <View><View style={styles.bubble}><View style={styles.bubbleLine} /><View style={[styles.bubbleLine, styles.bubbleLineShort]} /></View><View style={styles.bubbleTail} /><MessagesBadge /></View>;
-  return <View style={styles.globe}><View style={styles.meridian} /><View style={styles.equator} /></View>;
+  return <View style={[styles.globe, !selected && styles.globeIdle]}><View style={[styles.meridian, !selected && styles.globeIdle]} /><View style={[styles.equator, !selected && styles.equatorIdle]} /></View>;
 }
 export function FloatingNavigation({ active, onHeight }: { active: Destination; onHeight?: (height: number) => void }) {
   const styles = lightStyles_styles;
@@ -75,7 +75,7 @@ export function FloatingNavigation({ active, onHeight }: { active: Destination; 
     {items.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.accessible}
       accessibilityState={{ selected: active === item.key }} onPress={() => { if (active !== item.key) router.navigate(item.route); }}
       style={({ pressed }) => [styles.item, active === item.key && styles.selected, pressed && styles.pressed]}>
-      <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.iconSlot}><NavigationIcon name={item.key} /></View>
+      <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.iconSlot}><NavigationIcon name={item.key} selected={active === item.key} /></View>
       <Animated.View style={{ height: progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }), opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), overflow: 'hidden' }}><Text numberOfLines={1} maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.label, active === item.key && styles.active]}>{item.label}</Text></Animated.View>
     </Pressable>)}
     </Animated.View>
@@ -116,6 +116,7 @@ const lightStyles_styles = darkPilotStyles(StyleSheet.create({
   globe: { width: 21, height: 21, borderRadius: 11, borderWidth: 1.7, borderColor: '#245DA7', alignItems: 'center', justifyContent: 'center' },
   meridian: { width: 10, height: 18, borderRadius: 9, borderWidth: 1, borderColor: '#245DA7' },
   equator: { position: 'absolute', width: 18, height: 1, backgroundColor: '#245DA7' },
+  globeIdle: { borderColor: '#283B56' }, equatorIdle: { backgroundColor: '#283B56' },
   searchIcon: { width: 18, height: 18, borderRadius: 10, borderWidth: 1.7, borderColor: '#283B56', marginRight: 3, marginBottom: 3 },
   searchHandle: { position: 'absolute', width: 8, height: 2, backgroundColor: '#283B56', right: -6, bottom: -3, transform: [{ rotate: '48deg' }] },
   createIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },

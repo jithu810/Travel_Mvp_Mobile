@@ -200,7 +200,10 @@ test('Home embeds place search; Account and navigation retain existing routes an
   const shell=Object.assign({},...compactCreate.props.style.filter(Boolean));
   assert.equal(shell.backgroundColor,'transparent');assert.equal(shell.borderWidth,0);assert.equal(shell.paddingHorizontal,0);assert.equal(shell.gap,0);
   const gradient=compactCreate.props.children[1];
-  assert.equal(Object.assign({},...gradient.props.style.filter(Boolean)).width,'100%');
+  const round=Object.assign({},...gradient.props.style.filter(Boolean));
+  assert.deepEqual([round.width,round.height,round.borderRadius],[52,52,26],'Compact Create is a round button');
+  assert.equal(shell.alignSelf,'flex-end');assert.equal(shell.width,52,'Only the round button takes taps, never the whole row');
+  assert.equal(nodes(gradient).some(n=>n.type==='Text'),false);
   assert.equal(compactCreate.props.children[0].props.style.at(-1).display,'none');
   assert.ok(compactHome.some(n=>n.props?.accessibilityElementsHidden===true));
   assert.equal(compactHome.find(n=>n.type==='Panel').props.bottomClearance, all.find(n=>n.type==='Panel').props.bottomClearance);
@@ -496,6 +499,8 @@ test('shared navigation selects each destination and frame includes only standar
       if (active === key) assert.equal(routes.length, count);
       else assert.equal(routes.at(-1), ['/discover', '/search?view=search', '/create', '/messages', '/account'][i]);
     }
+    const ring = nodes(buttons[0]).map(n => Object.assign({}, ...[n.props?.style].flat(Infinity).filter(v => v && typeof v === 'object'))).find(v => v.borderRadius === 11);
+    assert.equal(ring.borderColor, active === 'explore' ? '#91BEFF' : '#F1F5FC', 'Explore is blue only while selected');
     assert.equal(tree.props.style[1].bottom, 32);
     assert.equal(tree.props.children.props.style[0].backgroundColor, 'rgba(21, 34, 56, 0.98)');
   }

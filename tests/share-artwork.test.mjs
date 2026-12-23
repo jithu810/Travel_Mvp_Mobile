@@ -56,4 +56,6 @@ test('Share tap freezes the visible memory and compact Like shows zero and autho
 test('journey action icons are decorative native geometry without text glyph dependencies',()=>{
  const {JourneyActionIcon}=load('src/components/journey/journey-action-icon.tsx',{'react-native':{View:'View',StyleSheet:{create:x=>x}},'react/jsx-runtime':{jsx:(type,props)=>({type,props}),jsxs:(type,props)=>({type,props})}});
  for(const name of ['heart','bookmark','share','remix','route','info']){const tree=JourneyActionIcon({name});assert.equal(tree.props.pointerEvents,'none');assert.equal(tree.props.accessibilityElementsHidden,true);assert.equal(all(tree,'Text').length,0);assert.ok(all(tree,'View').length>=3);}
+ // The dark theme recolours white fills, so the bookmark must never mask its notch with one.
+ for(const selected of [false,true])assert.equal(JSON.stringify(JourneyActionIcon({name:'bookmark',selected,color:'#ABCDEF'})).includes('#FFFFFF'),false);
 });

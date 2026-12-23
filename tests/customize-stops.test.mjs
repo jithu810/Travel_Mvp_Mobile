@@ -123,7 +123,9 @@ test('rapid double-tap commits one decision; the deck receives focus, lock and t
 });
 
 test('selection opens local journey preview, preserves order, supports Undo and requires no auth or draft',()=>{
-  const h=harness();h.render();h.click('Select');h.click('Discard');h.click('Undo');h.click('Discard');h.click('Select');
+  const h=harness();h.render();
+  const texts=all(h.tree(),'Text').map(n=>[n.props.children].flat().join(''));assert.ok(texts.includes('Pick stops'));assert.ok(!JSON.stringify(h.tree()).includes('Category unavailable'));
+  h.click('Select');h.click('Discard');h.click('Undo');h.click('Discard');h.click('Select');
   assert.equal(all(h.tree(),'JourneyMap').length,0);
   assert.equal(all(h.tree(),'StopDeck').length,1);
   assert.ok(!all(h.tree(),'Action').some(v=>/review|draft|confirm/i.test(v.props.label)));

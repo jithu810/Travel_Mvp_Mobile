@@ -16,7 +16,7 @@ export function DeleteAccountRequest({ origin = process.env.EXPO_PUBLIC_SITE_URL
     catch { setMessage('Couldn’t open the browser. Visit this page to request deletion:\n' + url); }
   }
   if (!confirming) return <View style={{ gap: 8 }}>
-    <Action label="Delete account" secondary onPress={() => { setMessage(null); setConfirming(true); }} />
+    <Action label="Delete account" destructive onPress={() => { setMessage(null); setConfirming(true); }} />
     {message && <Text selectable accessibilityRole="alert" style={ui.body}>{message}</Text>}
   </View>;
   return <View style={{ gap: 12 }} accessibilityLiveRegion="polite">

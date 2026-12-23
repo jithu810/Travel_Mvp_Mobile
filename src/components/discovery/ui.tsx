@@ -19,12 +19,12 @@ export function ScreenHeader({ title, back = false, right, compact = false }: { 
     <Text numberOfLines={1} style={ui.headerTitle}>{title}</Text>{right}
   </View>;
 }
-export function Action({ label, onPress, disabled = false, accessibilityLabel, secondary = false, compact = false, vibrant = false, memorySheet = false }: { label: string; onPress: () => void; disabled?: boolean; accessibilityLabel?: string; secondary?: boolean; compact?: boolean; vibrant?: boolean; memorySheet?: boolean }) {
+export function Action({ label, onPress, disabled = false, accessibilityLabel, secondary = false, compact = false, vibrant = false, memorySheet = false, destructive = false }: { label: string; onPress: () => void; disabled?: boolean; accessibilityLabel?: string; secondary?: boolean; compact?: boolean; vibrant?: boolean; memorySheet?: boolean; destructive?: boolean }) {
   const ui = lightUi;
   const color = usePilotColor();
   const protection = useBuddyProtectedBounds();
-  return <Pressable {...protection} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} style={({ pressed }) => [ui.action, vibrant && ui.vibrantAction, memorySheet && ui.memoryAction, secondary && { backgroundColor: color(colors.pale, 'background'), experimental_backgroundImage: 'none', borderColor: color(colors.line, 'border'), boxShadow: 'none' }, (pressed || disabled) && { opacity: 0.75 }, compact && { minWidth: 48, minHeight: memorySheet ? 50 : 48, paddingHorizontal: 14 }]}>
-    <Text style={[ui.actionLabel, vibrant && ui.vibrantLabel, memorySheet && ui.memoryLabel, secondary && { color: color(colors.ink) }]}>{label}</Text>
+  return <Pressable {...protection} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} disabled={disabled} accessibilityState={{ disabled }} onPress={onPress} style={({ pressed }) => [ui.action, vibrant && ui.vibrantAction, memorySheet && ui.memoryAction, secondary && { backgroundColor: color(colors.pale, 'background'), experimental_backgroundImage: 'none', borderColor: color(colors.line, 'border'), boxShadow: 'none' }, destructive && { backgroundColor: 'transparent', experimental_backgroundImage: 'none', borderWidth: 1, borderColor: color('#9A3B32', 'border'), boxShadow: 'none' }, (pressed || disabled) && { opacity: 0.75 }, compact && { minWidth: 48, minHeight: memorySheet ? 50 : 48, paddingHorizontal: 14 }]}>
+    <Text style={[ui.actionLabel, vibrant && ui.vibrantLabel, memorySheet && ui.memoryLabel, secondary && { color: color(colors.ink) }, destructive && { color: color('#9A3B32') }]}>{label}</Text>
   </Pressable>;
 }
 export function Message({ title, body, retry, action = 'Try again' }: { title: string; body: string; retry?: () => void; action?: string }) {

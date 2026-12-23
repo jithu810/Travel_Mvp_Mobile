@@ -44,7 +44,7 @@ export default function CustomizedJourneyScreen() {
     {journey ? <JourneyStoryContent key={id} journey={journey} refreshing={false} error={null} refresh={() => {}}
       temporary={{ onRemove: remove, onBack: returnToCards, editingBlocked, error }} /> : <>
       <ScreenHeader title="Your journey" back />
-      <Message title="Selection unavailable" body="This local selection is unavailable. Return to Customize stops and select again." />
+      <Message title="Selection unavailable" body="This local selection is unavailable. Return to Pick stops and select again." />
     </>}
   </View></SafeAreaView>;
 }

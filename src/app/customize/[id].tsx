@@ -13,7 +13,7 @@ export default function CustomizeStopsScreen() {
   const loader = useCallback((signal: AbortSignal) => loadPublicJourney(id, signal), [id]);
   const state = useLoad(loader);
   return <SafeAreaView style={ui.safe}><View style={ui.page}>
-    {state.data ? <CustomizeStops key={id} journey={state.data} /> : <><ScreenHeader title="Customize stops" back /><ScrollView contentContainerStyle={ui.list}>
+    {state.data ? <CustomizeStops key={id} journey={state.data} /> : <><ScreenHeader title="Pick stops" back /><ScrollView contentContainerStyle={ui.list}>
       {state.loading ? <BrandedLoading message="Loading the original stops…" /> : <Message title="Journey unavailable" body={state.error || 'This journey is no longer public.'} retry={state.retry} />}
     </ScrollView></>}
   </View></SafeAreaView>;

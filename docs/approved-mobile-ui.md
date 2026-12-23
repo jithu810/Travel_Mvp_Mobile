@@ -21,6 +21,7 @@ Preserve the current scrolling behavior, including existing accessibility/short-
 | Guide text | Public Journey: “Swipe cards to explore. Swipe below to start.” Small 10dp text with 14dp line height, above the start slider. Edit retains its compact photo guidance; selected preview retains its selection guidance. Keep these visible. |
 | Remix credit | Keep the visible original-journey link. Fitted published credit uses the compact row; it is included in measured footer height, rather than forcing the card section to scroll. Preserve loading, unavailable-source and retry behavior. |
 | Bottom controls | Slider and main navigation occupy separate reserved space and never cover the card, guide, creator or actions. Keep the existing rounded floating appearance and positions. No blocking rectangular panel over the card. |
+| Home Create Journey, expanded sheet | Owner-approved 2026-12-23: a 52dp round gradient + button at the bottom right, above the navigation. The full-width banner stays while the sheet is collapsed. |
 | Images/icons | Keep current containers, positions, crop/fill behavior, visual proportions, contrast and usable hit targets. Replacing artwork must not resize the layout. |
 | Buddy loop | At the last Story/selected-preview card, another forward swipe or Return to first stop performs the approved jump and gentle direct return to the first card/place. Preserve cancellation and reduced-motion behavior. No layout changes are implied. |
 
