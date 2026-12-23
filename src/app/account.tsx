@@ -178,7 +178,7 @@ export default function AccountScreen() {
         {auth.session ? <View style={{ gap: 12 }}><Text selectable style={ui.body}>{auth.session.user.email}</Text>
           <Action label="Create Journey" onPress={() => { setSettings(false); router.push('/create'); }} />
           <Action label="Refresh drafts" secondary onPress={() => { refreshDrafts(); setTab('drafts'); setSettings(false); }} />
-          <Action disabled={busy} label={busy ? 'Signing out…' : 'Sign out'} onPress={() => { void signOut(); }} />
+          <Action disabled={busy} label={busy ? 'Signing out…' : 'Sign out'} secondary onPress={() => { void signOut(); }} />
           {error && <Text accessibilityRole="alert" style={ui.body}>{error}</Text>}
           <DeleteAccountRequest />
         </View> : <Action label="Sign in or register" onPress={() => { setSettings(false); router.push('/auth'); }} />}

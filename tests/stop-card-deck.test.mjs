@@ -146,9 +146,9 @@ test('photo-less deck cards show stop art for their own index on the shared rout
   if(props.stop.photo){assert.equal(art,undefined);assert.equal(image.props.source.uri,props.stop.photo);continue;}
   assert.equal(image,undefined,'No stock photo and no static map image');
   assert.equal(art.props.index,props.stops.indexOf(props.stop),'Highlights this stop');
+  assert.equal(art.props.name,undefined,'The caption below is the only place with the stop name');
   assert.equal(art.props.stops,t.props.stops,'Draws the whole journey route');
   assert.equal(art.props.seed,'seed:null:a,b,c','One palette for the whole journey');
-  assert.equal(art.props.name,props.stop.name);
   assert.ok(art.props.inset.right>=44,'Keeps the photo action rail clear');
   assert.equal(art.props.accessibilityLabel,undefined,'Decorative: the card Pressable carries the label');
  }

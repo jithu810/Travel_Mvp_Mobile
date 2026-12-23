@@ -7,15 +7,16 @@ import { artSeed } from '@/lib/art/journey-art';
 import { theme } from '@/theme/mobile-theme';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 
-// Photo-less stops show stop art (number, name and tint, no route graphic) instead of a
+// Photo-less stops show stop art (number and tint; no route graphic, the caption has the name) instead of a
 // map image: the live journey map sits directly above this deck and already draws the
 // route. The right edge stays clear for the photo action rail.
 // The card's Pressable carries the label, so the art stays hidden from accessibility.
 function StopPhoto({ stop, stops, index, failed, onError, fill = false }: { stop: JourneyStop; stops: JourneyStop[]; index: number; failed: boolean; fill?: boolean; onError: (photo: string) => void }) {
   const s = lightStyles_s;
+  const art = !stop.photo || failed;
   return <View style={[s.photo, fill && s.fillPhoto]}>{stop.photo && !failed
     ? <Image key={stop.photo} source={{ uri: stop.photo }} accessibilityLabel={stop.name + ' photo'} resizeMode="cover" style={s.image} onError={() => { if (stop.photo) onError(stop.photo); }} />
-    : <StopArt seed={artSeed(null, stops)} stops={stops} index={index} name={stop.name} route={false} inset={{ right: 56 }} />}<View pointerEvents="none" style={s.photoShade} /></View>;
+    : <StopArt seed={artSeed(null, stops)} stops={stops} index={index} route={false} inset={{ right: 56 }} />}<View pointerEvents="none" style={[s.photoShade, art && s.artShade]} /></View>;
 }
 const showsPhoto = (stop: JourneyStop, failed: readonly string[]) => Boolean(stop.photo && !failed.includes(stop.photo));
 
@@ -106,6 +107,8 @@ const lightStyles_s = darkPilotStyles(StyleSheet.create({
   card: { borderRadius: 22, overflow: 'hidden', backgroundColor: theme.surface, borderWidth: 1, borderColor: '#FFFFFF' },
   photo: { width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', backgroundColor: theme.lavender }, image: { width: '100%', height: '100%' },
   photoShade: { position: 'absolute', top: 0, right: 0, bottom: 0, width: 72, experimental_backgroundImage: 'linear-gradient(90deg, rgba(5,15,30,0) 0%, rgba(5,15,30,0.55) 100%)' },
+  // Stop art is pale, so the white action icons need a darker edge than photos do.
+  artShade: { experimental_backgroundImage: 'linear-gradient(90deg, rgba(5,15,30,0) 0%, rgba(5,15,30,0.72) 38%, rgba(5,15,30,0.82) 100%)' },
   photoArea: { position: 'relative' }, photoActions: { position: 'absolute', right: 6, top: 6 }, emptyActions: { alignItems: 'flex-end' },
   captionFooter: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, gap: 4 }, creator: { flex: 1, minWidth: 0 },
   captionRow: { gap: 0 }, captionRead: { minWidth: 0 }, optionsActions: { paddingHorizontal: 6, paddingBottom: 2, alignItems: 'flex-end' },

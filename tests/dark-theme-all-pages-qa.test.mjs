@@ -106,6 +106,7 @@ test('every rendered traveler chip stays readable when selected or unselected, i
     '@/hooks/use-buddy-geometry': { useBuddyProtectedBounds: () => ({}), useBuddyScroll: () => ({}) },
     'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: value => [typeof value === 'function' ? value() : value, () => {}] },
     'react-native': { ScrollView: 'ScrollView', Pressable: 'Pressable', Text: 'Text', TextInput: 'TextInput', View: 'View', StyleSheet: { create: x => x } },
+    '@expo/vector-icons/Feather': 'Feather',
     '../discovery/ui': { Action: 'Action', colors }, './place-picker': { PlacePicker: 'PlacePicker', formStyles: { input: {} } }, './pin-drop-sheet': { PinDropSheet: 'PinDropSheet' },
   };
   const output = ts.transpileModule(readFileSync('src/components/create/quick-journey-setup.tsx', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -121,6 +122,10 @@ test('every rendered traveler chip stays readable when selected or unselected, i
     assert.equal(chips.length, 4);
     for (const chip of chips) for (const text of nodes(chip).filter(node => node.type === 'Text')) {
       readable(flatten(text.props.style).color, flatten(chip.props.style).backgroundColor, traveler + ' chip ' + text.props.children);
+    }
+    for (const chip of chips) {
+      const icon = nodes(chip).find(node => node.type === 'Feather');
+      readable(icon.props.color, flatten(chip.props.style).backgroundColor, traveler + ' chip icon ' + icon.props.name);
     }
   }
 });

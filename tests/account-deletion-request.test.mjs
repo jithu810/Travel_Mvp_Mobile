@@ -51,6 +51,7 @@ test('Delete account asks first, then opens the request page; Keep my account ba
   const opened = [];
   const ui = harness({ origin: 'https://www.example.test', openUrl: async url => { opened.push(url); } });
   assert.deepEqual(ui.actions().map(a => a.props.label), ['Delete account']);
+  assert.equal(ui.actions()[0].props.destructive, true);
   ui.press('Delete account');
   assert.deepEqual(ui.actions().map(a => a.props.label), ['Continue to deletion request', 'Keep my account']);
   assert.ok(ui.texts().some(t => t.includes('can’t be undone')));

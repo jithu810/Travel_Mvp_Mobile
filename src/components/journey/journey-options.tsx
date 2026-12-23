@@ -52,8 +52,8 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
   if (presentation === 'rail') return <View style={styles.rail}>
     <Pressable accessibilityRole="button" accessibilityLabel={isOwner ? 'Edit journey' : 'Make it yours'} accessibilityHint={isOwner ? 'Edit your published journey, then republish your changes.' : 'Choose stops for this trip or save an editable copy.'} disabled={auth.loading} accessibilityState={{ busy: state.busy, disabled: auth.loading }} onPress={isOwner ? editJourney : () => setChoiceOpen(true)} style={styles.railButton}>{state.busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <JourneyActionIcon name={isOwner ? 'edit' : 'remix'} />}<Text style={styles.railLabel}>{isOwner ? 'Edit journey' : 'Make it yours'}</Text></Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel="About this journey" onPress={onAbout} style={styles.railButton}><JourneyActionIcon name="info" /><Text style={styles.railLabel}>About</Text></Pressable>
-    {/* A rail item of its own, so it never covers the only route to Customize. */}
-    {(state.error || state.blocked) && <Pressable accessibilityRole="button" accessibilityLabel={state.error || 'Check your Account drafts before retrying Remix'} onPress={() => setFeedbackOpen(true)} style={styles.railFeedback}><Text accessibilityLiveRegion="polite" style={styles.remixLabel}>!</Text></Pressable>}
+    {/* A rail item of its own, so it never covers the only route to Pick stops. */}
+    {(state.error || state.blocked) && <Pressable accessibilityRole="button" accessibilityLabel={state.error || 'Check your Account drafts before saving another copy'} onPress={() => setFeedbackOpen(true)} style={styles.railFeedback}><Text accessibilityLiveRegion="polite" style={styles.remixLabel}>!</Text></Pressable>}
     <StorySheet visible={choiceOpen} title="Make this journey yours" onClose={() => setChoiceOpen(false)}>
       <Pressable accessibilityRole="button" accessibilityLabel="Pick stops for this trip" accessibilityHint="Choose stops for this trip. No draft is created." onPress={() => { setChoiceOpen(false); router.push({ pathname: '/customize/[id]', params: { id } }); }} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.7 }]}>
         <JourneyActionIcon name="route" />
@@ -67,7 +67,7 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
       {state.blocked && <Action label="Check Account drafts" onPress={() => { setChoiceOpen(false); router.push({ pathname: '/account', params: { collection: 'drafts' } }); }} />}
     </StorySheet>
-    <StorySheet visible={feedbackOpen} title="Remix journey" onClose={() => setFeedbackOpen(false)}>
+    <StorySheet visible={feedbackOpen} title="Save an editable copy" onClose={() => setFeedbackOpen(false)}>
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
       {state.blocked && <Action label="Check Account drafts" onPress={() => { setFeedbackOpen(false); router.push({ pathname: '/account', params: { collection: 'drafts' } }); }} />}
     </StorySheet>

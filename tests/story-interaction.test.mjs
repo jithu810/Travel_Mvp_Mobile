@@ -1867,8 +1867,8 @@ test('rail JourneyOptions explains Customize vs Remix in one choice sheet and pr
     if (mode === 'blocked') {
       assert.equal(remix.props.disabled, true); assert.equal(remix.props.accessibilityState.disabled, true);
       all(sheet(tree,'Make this journey yours'),'Action')[0].props.onPress();assert.deepEqual(routes.at(-1), { pathname: '/account', params: { collection: 'drafts' } },'In-sheet recovery opens Account drafts');
-      button(tree,'Check your drafts').props.onPress();tree=h.render(component.JourneyOptions,props);assert.equal(sheet(tree,'Remix journey').props.visible,true);
-      all(sheet(tree,'Remix journey'),'Action')[0].props.onPress();
+      button(tree,'Check your drafts').props.onPress();tree=h.render(component.JourneyOptions,props);assert.equal(sheet(tree,'Save an editable copy').props.visible,true);
+      all(sheet(tree,'Save an editable copy'),'Action')[0].props.onPress();
       assert.deepEqual(routes.at(-1), { pathname: '/account', params: { collection: 'drafts' } });
     } else {
       remix.props.onPress(); await new Promise(resolve => setImmediate(resolve));
@@ -1876,7 +1876,7 @@ test('rail JourneyOptions explains Customize vs Remix in one choice sheet and pr
       else assert.deepEqual(routes.at(-1), { pathname: '/create', params: { draft: mode === 'existing' ? 'private-copy' : 'new-copy' } });
       assert.equal(copies.length, mode === 'signed-in' ? 1 : 0);
       tree=h.render(component.JourneyOptions, props);
-      assert.equal(sheet(tree,'Make this journey yours').props.visible,false);assert.equal(sheet(tree,'Remix journey').props.visible,false);
+      assert.equal(sheet(tree,'Make this journey yours').props.visible,false);assert.equal(sheet(tree,'Save an editable copy').props.visible,false);
     }
   }
 });

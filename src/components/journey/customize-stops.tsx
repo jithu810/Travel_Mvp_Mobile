@@ -61,7 +61,7 @@ export function CustomizeStops({ journey }: { journey: PublicJourney }) {
   return <>
     <View style={[ui.header, ui.compactHeader]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Exit customization" onPress={() => router.back()} style={ui.back}><Text style={ui.backText}>‹</Text></Pressable>
-      <Text accessibilityRole="header" style={ui.headerTitle}>Customize stops</Text>
+      <Text accessibilityRole="header" style={ui.headerTitle}>Pick stops</Text>
     </View>
     <View style={styles.deckStep} onLayout={event => { const height = event.nativeEvent.layout.height; setTight(previous => previous ? height < 460 : height < 360); }}>
       <View style={styles.intro}>
@@ -76,7 +76,6 @@ export function CustomizeStops({ journey }: { journey: PublicJourney }) {
           <View style={styles.cardBody}>
             <Text numberOfLines={1} style={ui.eyebrow}>ORIGINAL STOP {selection.cursor + 1}{stop.dayNumber ? ' · DAY ' + stop.dayNumber : ''}</Text>
             <Text accessibilityRole="header" numberOfLines={tight ? 1 : 2} style={styles.cardTitle}>{stop.name || 'Unnamed stop'}</Text>
-            <Text numberOfLines={1} style={styles.caption}>Category unavailable</Text>
             <Text numberOfLines={tight ? 2 : 3} style={ui.body}>{stop.description || 'No description available.'}</Text>
             {selection.decisions[stop.id] !== undefined && <Text numberOfLines={1} style={styles.status}>Current selection: {selection.decisions[stop.id] ? 'Select' : 'Discard'}</Text>}
           </View>
