@@ -24,7 +24,7 @@ test('explicit cover and memory save uploads immutable object names then persist
  const c=controller(),input=form(),before=JSON.stringify(input);const result=await c.save(input,{cover:photo(),[sid]:photo(2)});assert.equal(result.kind,'saved');assert.equal(c.uploads.length,2);
  assert.equal(c.uploads[0].objectName,owner+'/'+id+'/cover/'+other+'.png');assert.equal(c.uploads[1].objectName,owner+'/'+id+'/stops/'+sid+'/'+other+'.png');
  assert.equal(c.writes[0].cover_image_path,'journey-media/'+c.uploads[0].objectName);assert.equal(c.writes[0].stops[0].photo_path,'journey-media/'+c.uploads[1].objectName);assert.equal(c.writes[0].updated_at,version);assert.equal(c.writes[0].destination_slug,'original-coast');
- assert.equal(c.writes[0].stops[0].id,sid);assert.equal(c.writes[0].stops[0].rating,0);assert.equal(c.writes[0].stops[0].day_number,2);assert.equal(c.writes[0].stops[0].description,'Memory note');assert.equal(c.writes[0].stops[0].mapbox_place_id,'keep-place');assert.equal(JSON.stringify(input),before);assert.equal(JSON.stringify(c.writes).includes('file:///'),false);
+ assert.equal(c.writes[0].stops[0].id,sid);assert.equal(c.writes[0].stops[0].rating,0);assert.equal(c.writes[0].stops[0].day_number,2);assert.equal(c.writes[0].stops[0].description,'Memory note');assert.equal(c.writes[0].stops[0].mapbox_place_id,null);assert.equal(JSON.stringify(input),before);assert.equal(JSON.stringify(c.writes).includes('file:///'),false);
  assert.ok(c.progress.includes('Uploading photo 2 of 2...'));assert.equal(result.form.coverPath,c.writes[0].cover_image_path);
  await c.save(result.form);assert.equal(c.uploads.length,2,'Metadata save never reuploads existing paths');
 });

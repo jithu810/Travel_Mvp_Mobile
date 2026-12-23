@@ -106,7 +106,7 @@ test('published hydration is explicit, owner-only, non-demo and preserves raw me
   assert.equal(loaded.updatedAt,version);
   assert.equal(loaded.coverPath,row().cover_image_path);
   assert.equal(loaded.stops[0].photoPath,stops()[0].photo_path);
-  assert.equal(loaded.stops[0].mapboxId,'raw-place');
+  assert.equal(loaded.stops[0].mapboxId,null,'legacy Mapbox id is not kept');
   assert.equal(loaded.stops[0].rating,'0');
   assert.equal(loaded.descriptionWasNull,true);
   for (const patch of [{ user_id: other }, { status: 'draft' }, { is_demo: true }]) {

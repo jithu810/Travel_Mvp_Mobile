@@ -25,7 +25,7 @@ import { MemoryEditorSheet } from '@/components/create/memory-editor-sheet';
 import { MemoryRow } from '@/components/create/memory-row';
 import { SourceAttribution } from '@/components/remix/source-attribution';
 import { needsRemixPhotoHint, remixPhotoHint } from '@/lib/remix/model';
-import { emptyMemory, memoryChanged, memorySnapshot, publicationIssue, type MemoryEdit } from '@/lib/create/memory';
+import { emptyMemory, memoryChanged, memorySnapshot, NearMemoryError, publicationIssue, type MemoryEdit } from '@/lib/create/memory';
 import { safePhoto } from '@/lib/discovery/model';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { CreateJourneyHeader } from '@/components/create/create-journey-header';
@@ -130,7 +130,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
       upload: (objectName,photo,signal) => uploadJourneyPhoto(objectName,photo,ownerId,signal), uuid: randomUUID, prepareThumbnail, removeThumbnail });
   }, [ownerId]);
   const [savePhase, setSavePhase] = useState('Saving journey...');
-  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [nearError, setNearError] = useState<string | null>(null), [message, setMessage] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false), [attemptedStatus, setAttemptedStatus] = useState<'draft' | 'published'>('draft');
   const [memoryEdit, setMemoryEdit] = useState<MemoryEdit | null>(null);
   const memoryOpening = useRef(false);
@@ -271,10 +271,10 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
       } },
     ], { cancelable: true, onDismiss: consume });
   }, [editingPublished]);
-  function saveMemory() {
+  function saveMemory(acknowledgeNear = false) {
     if (!memoryEdit || disabled || lock.current) return;
-    try { void save('draft', memorySnapshot(form, memoryEdit), true); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Check this memory before saving.'); }
+    try { void save('draft', memorySnapshot(form, memoryEdit, acknowledgeNear === true), true); }
+    catch (failure) { const text = failure instanceof Error ? failure.message : 'Check this memory before saving.'; setNearError(failure instanceof NearMemoryError ? text : null); setError(text); }
   }
   if (!form.updatedAt) return <KeyboardAvoidingView style={{ flexShrink: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={createStyles.quickPage}>
@@ -371,7 +371,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>}
-    {memoryEdit && <MemoryEditorSheet key={memoryEdit.value.id} value={memoryEdit.value} isNew={memoryEdit.isNew} proximity={form.destination} busy={busy} savingLabel={savePhase} preparingPhoto={photoBusy} blocked={uncertain} error={error}
+    {memoryEdit && <MemoryEditorSheet key={memoryEdit.value.id} value={memoryEdit.value} isNew={memoryEdit.isNew} proximity={form.destination} busy={busy} savingLabel={savePhase} preparingPhoto={photoBusy} blocked={uncertain} error={error} nearWarning={nearError !== null && nearError === error}
       onChange={patch => { if (!disabled && !lock.current && !localPhotos.isBusy()) { setMemoryEdit(current => current ? { ...current, value: { ...current.value, ...patch } } : null); setError(null); } }}
       photoControl={<PhotoField memorySheet label="Memory photo" candidate={localPhotos.candidates[memoryEdit.value.id]} savedUri={memoryEdit.value.photoPath ? memoryEdit.value.photoPath.startsWith('journey-media/') ? photos.data?.[memoryEdit.value.photoPath] : safePhoto(memoryEdit.value.photoPath) : null}
         busy={localPhotos.busyKey === memoryEdit.value.id} disabled={disabled} error={localPhotos.errors[memoryEdit.value.id]} onSelect={() => { if (!lock.current && !disabled) localPhotos.select(memoryEdit.value.id); }} onTakePhoto={() => { if (!lock.current && !disabled) localPhotos.select(memoryEdit.value.id, 'camera'); }} onRemove={() => localPhotos.remove(memoryEdit.value.id)} hasSavedPhoto={!!memoryEdit.value.photoPath} onRemoveSaved={() => { if (!disabled && !lock.current && !localPhotos.isBusy()) setMemoryEdit(current => current ? { ...current, value: { ...current.value, photoPath: null } } : null); }} onPreviewError={photos.refreshPreview} />}

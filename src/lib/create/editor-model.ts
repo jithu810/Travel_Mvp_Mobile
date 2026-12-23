@@ -36,7 +36,7 @@ export function hydrateDraft(value: unknown, values: unknown, id: string, owner:
       throw new Error('Draft stop data is incomplete. Nothing has been changed.');
     }
     stops.push({ id: stop.id as string, name: stop.name, description: stop.description ?? '', descriptionWasNull: stop.description === null,
-      latitude: stop.latitude as number | null, longitude: stop.longitude as number | null, mapboxId: stop.mapbox_place_id,
+      latitude: stop.latitude as number | null, longitude: stop.longitude as number | null, mapboxId: null,
       photoPath: stop.photo_path, day: stop.day_number === null ? '' : String(stop.day_number), rating: stop.rating === null ? '' : String(stop.rating) });
   }
   if (new Set(stops.map(stop => stop.id)).size !== stops.length) throw new Error('Draft stop IDs are duplicated. Nothing has been changed.');

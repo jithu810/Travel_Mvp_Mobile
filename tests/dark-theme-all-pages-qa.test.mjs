@@ -104,9 +104,9 @@ test('every rendered traveler chip stays readable when selected or unselected, i
   const modules = {
     '@/theme/mobile-theme': tokens, '@/theme/dark-pilot': adapter,
     '@/hooks/use-buddy-geometry': { useBuddyProtectedBounds: () => ({}), useBuddyScroll: () => ({}) },
-    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: value => [typeof value === 'function' ? value() : value, () => {}] },
     'react-native': { ScrollView: 'ScrollView', Pressable: 'Pressable', Text: 'Text', TextInput: 'TextInput', View: 'View', StyleSheet: { create: x => x } },
-    '../discovery/ui': { Action: 'Action', colors }, './place-picker': { PlacePicker: 'PlacePicker', formStyles: { input: {} } },
+    '../discovery/ui': { Action: 'Action', colors }, './place-picker': { PlacePicker: 'PlacePicker', formStyles: { input: {} } }, './pin-drop-sheet': { PinDropSheet: 'PinDropSheet' },
   };
   const output = ts.transpileModule(readFileSync('src/components/create/quick-journey-setup.tsx', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   new Function('require', 'exports', output)(id => { assert.ok(id in modules, id); return modules[id]; }, exports);

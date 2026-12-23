@@ -126,7 +126,7 @@ test('existing editor saves changed stop metadata and version without changing m
   tree.props.onLayout({nativeEvent:{layout:{height:800}}});tree=h.render();
   assert.equal(all(tree,'ScrollView')[0].props.scrollEnabled,false,'Normal portrait restores the fitted editor with confirmation');
   assert.equal(h.writes[0].updated_at,initial.updatedAt);assert.equal(h.writes[0].cover_image_path,initial.coverPath);
-  assert.deepEqual(h.writes[0].stops[0],{id:sid,sequence:1,name:'Beach',description:'New memory',latitude:0,longitude:0,mapbox_place_id:'original-id',photo_path:'journey-media/raw/stop.png',rating:0,day_number:1});
+  assert.deepEqual(h.writes[0].stops[0],{id:sid,sequence:1,name:'Beach',description:'New memory',latitude:0,longitude:0,mapbox_place_id:null,photo_path:'journey-media/raw/stop.png',rating:0,day_number:1});
   all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await new Promise(setImmediate);
   assert.equal(h.writes[1].updated_at,'2026-10-14T12:00:00Z');assert.equal(h.routes.length,0,'Saving a resumed draft stays in the hub');
 });
@@ -139,7 +139,7 @@ test('conflict UI blocks writes and requires explicit confirmation before reload
   h.alerts[0][2].find(button=>button.text==='Reload').onPress();assert.equal(h.reloads(),1);
 });
 test('Quick Start exposes explicit traveller choice, bounded duration and destination suggestions without photo controls',()=>{
-  const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
+  const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
   const changes=[];let starts=0;const tree=QuickJourneySetup({form:model.newForm(id),disabled:false,onTitle(){},onDestination(){},onChange:value=>changes.push(value),onStart:()=>starts++});
   assert.equal(all(tree,'PlacePicker')[0].props.autoSuggest,true);assert.equal(all(tree,'Pressable').filter(n=>n.props.accessibilityState.selected).length,0);
   all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='family').props.onPress();assert.deepEqual(changes.at(-1),{traveler:'family'});
@@ -242,12 +242,23 @@ test('ordinary memory failure retains buffer for retry; conflict blocks repeats 
   sheet.props.onSave();await tick();assert.equal(h.writes.length,2);sheet.props.onReload();assert.equal(h.reloads(),0);
   h.alerts.at(-1)[2].find(b=>b.text==='Reload').onPress();assert.equal(h.reloads(),1);
 });
+test('memory sheet offers Add anyway only when nearWarning is set and saves with acknowledgement',()=>{
+  const h=harness();const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{'@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}},h.hooks);
+  const saves=[];const base={value:{...memory.emptyMemory(sid),name:'Spot',latitude:1,longitude:2},isNew:true,proximity:null,busy:false,blocked:false,error:null,onChange(){},onClose(){},onSave:(...a)=>saves.push(a)};
+  let tree=h.render(MemoryEditorSheet,base);assert.equal(all(tree,'Action').some(n=>n.props.label==='Add anyway'),false);
+  tree=h.render(MemoryEditorSheet,{...base,error:'Check this memory.'});assert.equal(all(tree,'Action').some(n=>n.props.label==='Add anyway'),false);
+  assert.equal(all(h.render(MemoryEditorSheet,{...base,error:memory.NEAR_MEMORY_MESSAGE}),'Action').some(n=>n.props.label==='Add anyway'),false,'text alone does not show it');
+  tree=h.render(MemoryEditorSheet,{...base,error:memory.NEAR_MEMORY_MESSAGE,nearWarning:true});
+  all(tree,'Action').find(n=>n.props.label==='Add anyway').props.onPress();assert.deepEqual(saves,[[true]]);
+  all(tree,'Action').find(n=>n.props.label==='Save memory').props.onPress();assert.deepEqual(saves.at(-1),[]);
+});
 test('memory sheet reuses place selection, exposes notes/details progressively, and keeps Save outside its scroll with safe-area keyboard handling',()=>{
-  const h=harness(),patches=[];const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{'@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}},h.hooks);
+  const h=harness(),patches=[];const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{'@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}},h.hooks);
   let closes=0,saves=0;let props={value:memory.emptyMemory(sid),isNew:true,proximity:place,busy:false,blocked:false,error:null,onChange:p=>patches.push(p),onClose:()=>closes++,onSave:()=>saves++};
   let tree=h.render(MemoryEditorSheet,props);assert.equal(all(tree,'TextInput').length,0);assert.equal(all(tree,'PlacePicker')[0].props.autoSuggest,true);
   assert.equal(all(tree,'SafeAreaView').length,1);assert.equal(all(tree,'KeyboardAvoidingView')[0].props.behavior,'padding');assert.equal(all(all(tree,'ScrollView')[0],'Action').length,0);
-  all(tree,'PlacePicker')[0].props.onSelect(place);assert.deepEqual(patches.at(-1),{name:place.name,latitude:place.latitude,longitude:place.longitude,mapboxId:place.mapboxId});
+  all(tree,'PlacePicker')[0].props.onSelect(place,'typed name');assert.equal(patches.length,0);tree=h.render(MemoryEditorSheet,props);const pinSheet=all(tree,'PinDropSheet')[0];assert.equal(pinSheet.props.initialName,'typed name');assert.equal(pinSheet.props.initial.latitude,place.latitude);
+  pinSheet.props.onConfirm({name:'Typed name',label:'Typed name',latitude:1,longitude:2,mapboxId:null});assert.deepEqual(patches.at(-1),{name:'Typed name',latitude:1,longitude:2,mapboxId:null});
   props={...props,value:{...props.value,...patches.at(-1)}};tree=h.render(MemoryEditorSheet,props);assert.equal(all(tree,'TextInput').length,1);
   all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Add note').props.onPress();tree=h.render(MemoryEditorSheet,props);all(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Memory note').props.onChangeText('A moment');assert.equal(patches.at(-1).description,'A moment');
   assert.equal(all(tree,'TextInput').some(n=>n.props.accessibilityLabel==='Memory day'),false);
@@ -335,7 +346,7 @@ test('new GPS memory still requires a name before explicit save',async()=>{
 test('actual memory sheet capture reveals the name, keeps search independent, locks Save and cancels on close',()=>{
   const h=harness();let busy=false,reveal,cancelled=0,patches=[],saves=0,closes=0;
   const modules={
-    '@/theme/dark-pilot': lightPilotTheme,'@/hooks/use-memory-location':{useMemoryLocation:(_value,_disabled,change,open)=>{reveal=()=>{change({latitude:0,longitude:0,mapboxId:null});open();};return {busy,error:busy?null:'Retry or search.',start:()=>{busy=true;},cancel:()=>{busy=false;cancelled++;},isBusy:()=>busy};}},'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}};
+    '@/theme/dark-pilot': lightPilotTheme,'@/hooks/use-memory-location':{useMemoryLocation:(_value,_disabled,change,open)=>{reveal=()=>{change({latitude:0,longitude:0,mapboxId:null});open();};return {busy,error:busy?null:'Retry or search.',start:()=>{busy=true;},cancel:()=>{busy=false;cancelled++;},isBusy:()=>busy};}},'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'}};
   const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',modules,h.hooks);
   const props={value:memory.emptyMemory(sid),isNew:true,proximity:null,busy:false,blocked:false,error:null,onChange:p=>patches.push(p),onSave:()=>saves++,onClose:()=>closes++};
   let tree=h.render(MemoryEditorSheet,props);const staleSave=all(tree,'Action').find(n=>n.props.label==='Save memory');
@@ -363,12 +374,13 @@ test('both photo actions are disabled while selecting or saving and previews sta
 });
 
 test('redesigned setup preserves title, selected coordinates, duration boundaries and busy controls', () => {
-  const {QuickJourneySetup} = load('src/components/create/quick-journey-setup.tsx', {'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
+  const h=harness();const {QuickJourneySetup} = load('src/components/create/quick-journey-setup.tsx', {'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}},h.hooks);
   const changes=[], titles=[], destinations=[];
   const props={form:{...model.newForm(id),destination:place,traveler:'friends'},disabled:false,onTitle:v=>titles.push(v),onDestination:v=>destinations.push(v),onChange:v=>changes.push(v),onStart(){}};
-  let tree=QuickJourneySetup(props);
+  let tree=h.render(QuickJourneySetup,props);
   const picker=all(tree,'PlacePicker')[0];assert.equal(picker.props.compact,true);assert.equal(picker.props.destinationOnly,true);
-  picker.props.onSelect(place);assert.deepEqual(destinations,[place]);
+  picker.props.onSelect(place,'my typed town');assert.deepEqual(destinations,[]);tree=h.render(QuickJourneySetup,props);const pinned={name:'my typed town',label:'my typed town',latitude:1,longitude:2,mapboxId:null};
+  assert.equal(all(tree,'PinDropSheet')[0].props.initialName,'my typed town');all(tree,'PinDropSheet')[0].props.onConfirm(pinned);assert.deepEqual(destinations,[pinned]);tree=h.render(QuickJourneySetup,props);assert.equal(all(tree,'PinDropSheet').length,0);
   assert.ok(all(tree,'Text').some(n=>n.props.children===place.label));
   assert.equal(all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='friends').props.accessibilityState.selected,true);
   all(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Journey title').props.onChangeText('Coastal escape');assert.deepEqual(titles,['Coastal escape']);
@@ -411,7 +423,7 @@ test('compact creation scrolls feedback and retry together while history stays s
   assert.equal(page.type,'View');assert.equal(page.props.style.flex,undefined);assert.equal(page.props.style.flexShrink,1);assert.equal(page.props.style.minHeight,0);
   assert.equal(h.render().props.style.flexShrink,1);assert.equal(h.render().props.style.flex,undefined,'Quick Start uses natural height so the globe receives slack');
   assert.deepEqual(page.props.children.map(n=>n.type?.name || n.type),['QuickJourneySetup','DraftShortcuts']);
-  const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
+  const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
   const tree=QuickJourneySetup({form:model.newForm(id),disabled:false,onTitle(){},onDestination(){},onChange(){},onStart(){},feedback:{type:'Text',props:{children:'Check destination'}}});
   const controls=all(tree,'ScrollView')[0], footer=controls.props.children.at(-1);
   assert.equal(controls.type,'ScrollView');assert.equal(controls.props.style.flexShrink,1);
@@ -424,7 +436,7 @@ test('compact creation scrolls feedback and retry together while history stays s
 
 test('reference form keeps compact controls and a scrollable CTA when globe header reduces available height', () => {
   const shared=load('src/components/discovery/ui.tsx',{'expo-router':{useRouter:()=>({})}});
-  const setup=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':shared,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{input:{},label:{fontSize:14}}}});
+  const setup=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':shared,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{input:{},label:{fontSize:14}}}});
   const tree=setup.QuickJourneySetup({form:{...model.newForm(id),destination:place},disabled:false,onTitle(){},onDestination(){},onChange(){},onStart(){}});
   const controls=all(tree,'ScrollView')[0], footer=controls.props.children.at(-1), [destination,details]=controls.props.children;
   const [title,traveler,duration]=details.props.children;
@@ -547,7 +559,7 @@ test('restyled memory sheet retains current location, edit name, note limit, pho
   const h=harness(),patches=[];let captures=0,cancels=0,closes=0;
   const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{
     '@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start:()=>captures++,cancel:()=>cancels++,isBusy:()=>false})},
-    '../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
+    '../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
   },h.hooks);
   const props={value:memoryRow(sid,'Beach',{latitude:8.7,longitude:76.7,description:'Keep this note',rating:'0',day:'1'}),isNew:false,proximity:place,busy:false,blocked:false,error:null,onChange:p=>patches.push(p),onClose:()=>closes++,onSave(){},photoControl:{type:'PhotoControl',props:{}}};
   let tree=h.render(MemoryEditorSheet,props);assert.equal(all(tree,'PlacePicker')[0].props.inlineSearch,true);assert.equal(all(tree,'PlacePicker')[0].props.compact,undefined,'Search stays in this sheet, with no nested result modal');
@@ -586,7 +598,7 @@ test('compact cover row expands existing tools without changing selection, remov
 
 test('memory location shortcuts have equal column bases and details appear after name or place choice', () => {
   const h=harness();const {MemoryEditorSheet}=load('src/components/create/memory-editor-sheet.tsx',{
-    '@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
+    '@/hooks/use-memory-location':{useMemoryLocation:()=>({busy:false,error:null,start(){},cancel(){},isBusy:()=>false})},'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
   },h.hooks);
   const props={value:memory.emptyMemory(sid),isNew:true,proximity:place,busy:false,blocked:false,error:null,onChange(){},onClose(){},onSave(){},photoControl:{type:'PhotoControl',props:{}}};
   let tree=h.render(MemoryEditorSheet,props);const modes=all(tree,'ScrollView')[0].props.children[0];
@@ -1088,7 +1100,7 @@ test('editor modal preference query failure keeps transitions disabled', async (
 test('journey settings keeps validation failures open and creation controls expose the existing description',async()=>{
   const h=screenHarness(privateForm());let tree=h.render();all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Journey settings').props.onPress();tree=h.render();
   all(tree,'QuickJourneySetup')[0].props.onTitle('');tree=h.render();all(tree,'QuickJourneySetup')[0].props.onStart();await tick();tree=h.render();assert.equal(all(tree,'Modal').length,1);assert.equal(h.writes.length,0);assert.ok(all(tree,'QuickJourneySetup')[0].props.feedback);
-  const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
+  const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
   const patches=[];tree=QuickJourneySetup({form:privateForm(),editing:true,disabled:false,onTitle(){},onDestination(){},onChange:p=>patches.push(p),onStart(){}});
   const description=all(tree,'TextInput').find(n=>n.props.accessibilityLabel==='Journey description (optional)');assert.equal(description.props.maxLength,5000);description.props.onChangeText('A new note');assert.deepEqual(patches,[{description:'A new note'}]);
   assert.equal(all(tree,'Action')[0].props.label,'Save Changes');assert.equal(all(tree,'PlacePicker')[0].props.destinationOnly,true);

@@ -7,7 +7,7 @@ import { ActivityIndicator, Keyboard, Modal, ScrollView, Pressable, StyleSheet, 
 import { colors, ui as lightUi } from '../discovery/ui';
 import { searchPlaces } from '@/lib/create/places';
 import type { Place } from '@/lib/create/model';
-export function PlacePicker({ label, memorySheet = false, premium = false, homeSearch = false, destinationOnly = false, autoSuggest = false, compact = false, embeddedSuggestions = false, dismissVersion = 0, inlineSearch = false, proximity = null, disabled, onSelect }: { label: string; memorySheet?: boolean; premium?: boolean; homeSearch?: boolean; destinationOnly?: boolean; autoSuggest?: boolean; compact?: boolean; embeddedSuggestions?: boolean; dismissVersion?: number; inlineSearch?: boolean; proximity?: Place | null; disabled: boolean; onSelect: (place: Place) => void }) {
+export function PlacePicker({ label, memorySheet = false, premium = false, homeSearch = false, destinationOnly = false, autoSuggest = false, compact = false, embeddedSuggestions = false, dismissVersion = 0, inlineSearch = false, proximity = null, disabled, onSelect }: { label: string; memorySheet?: boolean; premium?: boolean; homeSearch?: boolean; destinationOnly?: boolean; autoSuggest?: boolean; compact?: boolean; embeddedSuggestions?: boolean; dismissVersion?: number; inlineSearch?: boolean; proximity?: Place | null; disabled: boolean; onSelect: (place: Place, query: string) => void }) {
   const styles = lightStyles_styles;
   const ui = lightUi;
   const input = useRef<TextInput>(null);
@@ -87,9 +87,9 @@ export function PlacePicker({ label, memorySheet = false, premium = false, homeS
         <Pressable accessibilityRole="button" accessibilityLabel="Close destination results" onPress={() => setResults([])} style={styles.search}><Text style={styles.label}>Close results</Text></Pressable>
       </View></View>
     </Modal> : !compact && resultRows()}
-    {!compact && <Text style={styles.note}>Select a result to use its location. Search results © Mapbox.</Text>}
+    {!compact && <Text style={styles.note}>Select a result, then place the pin. Search results © Mapbox.</Text>}
   </View>;
-  function resultRows() { return visibleResults.map((place, index) => <Pressable key={place.mapboxId ?? String(index)} accessibilityRole="button" accessibilityLabel={'Select ' + place.label} disabled={disabled} onPress={() => { if (!disabled) { onSelect(place); if (embeddedSuggestions) Keyboard.dismiss(); change(''); if (homeSearch) dismiss(); } }} style={styles.result}>
+  function resultRows() { return visibleResults.map((place, index) => <Pressable key={place.mapboxId ?? String(index)} accessibilityRole="button" accessibilityLabel={'Select ' + place.label} disabled={disabled} onPress={() => { if (!disabled) { onSelect(place, query.trim()); if (embeddedSuggestions) Keyboard.dismiss(); change(''); if (homeSearch) dismiss(); } }} style={styles.result}>
     <Text style={styles.label}>{place.name}</Text><Text style={ui.body}>{place.label}</Text>
   </Pressable>); }
 }
