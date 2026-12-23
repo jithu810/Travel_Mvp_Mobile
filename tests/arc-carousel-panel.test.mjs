@@ -287,7 +287,7 @@ test('the social store is rebuilt when the journey id set or the viewer changes'
 });
 
 test('a refresh landing while a like load is in flight keeps the card stale until a post-refresh load completes', async () => {
-  const hold = { current: deferred() }, results = [], reads = [];
+  const hold = { current: deferred() }, reads = [];
   let call = 0;
   const port = id => ({ read: async () => { reads.push(id); const n = ++call; await hold.current.promise; return { liked: false, saved: false, likes: 100 + n }; }, write: async () => { throw new Error('never'); } });
   const h = harness({ journeys: journeys(8), userId: 'viewer', extraModules: { '@/lib/social/queries': { socialPort: port } } });

@@ -9,6 +9,14 @@ export function newForm(id: string): CreateForm { return { id, title: '', descri
 export function coordinates(latitude: unknown, longitude: unknown) {
   return typeof latitude === 'number' && Number.isFinite(latitude) && Math.abs(latitude) <= 90 && typeof longitude === 'number' && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
 }
+export const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
+/** True when two points are within ~25 m (haversine), so near-identical pins count as one place. */
+export function samePlace(a: { latitude: number | null; longitude: number | null }, b: { latitude: number | null; longitude: number | null }) {
+  if (!coordinates(a.latitude, a.longitude) || !coordinates(b.latitude, b.longitude)) return false;
+  const rad = Math.PI / 180, dLat = (b.latitude! - a.latitude!) * rad, dLon = (b.longitude! - a.longitude!) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude! * rad) * Math.cos(b.latitude! * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h))) <= 25;
+}
 export function slug(name: string) { return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'destination'; }
 function optionalNumber(value: string) { return value.trim() ? Number(value) : null; }
 export function validateForm(form: CreateForm, status: 'draft' | 'published'): string | null {
@@ -30,7 +38,6 @@ export function validateForm(form: CreateForm, status: 'draft' | 'published'): s
     const day = optionalNumber(stop.day), rating = optionalNumber(stop.rating);
     if (day !== null && (!Number.isInteger(day) || day < 1 || day > days)) return 'Stop days must fit within the journey duration.';
     if (rating !== null && (!Number.isFinite(rating) || rating < 0 || rating > 5)) return 'Stop ratings must be between 0 and 5.';
-    if (stop.mapboxId !== null && stop.mapboxId.length > 500) return 'Invalid place metadata.';
   }
   return null;
 }
@@ -40,11 +47,13 @@ export function savePayload(form: CreateForm, status: 'draft' | 'published') {
     destination_name: destination.name, destination_latitude: destination.latitude, destination_longitude: destination.longitude,
     traveler_type: form.traveler, duration_days: Number(form.days), cover_image_path: form.coverPath ?? null, status, updated_at: form.updatedAt,
     stops: form.stops.map((stop, index) => ({ id: stop.id, sequence: index + 1, name: stop.name.trim(), description: stop.descriptionWasNull && !stop.description ? null : stop.description,
-      latitude: stop.latitude, longitude: stop.longitude, mapbox_place_id: stop.mapboxId, photo_path: stop.photoPath ?? null, rating: optionalNumber(stop.rating), day_number: optionalNumber(stop.day) })) };
+      latitude: stop.latitude, longitude: stop.longitude, mapbox_place_id: null, photo_path: stop.photoPath ?? null, rating: optionalNumber(stop.rating), day_number: optionalNumber(stop.day) })) };
 }
+// Not used by the app UI (memories go through memory.ts, which only warns about nearby stops).
+// Kept as a fixture helper: it only refuses an exact (6-decimal rounded) coordinate repeat.
 export function addStop(stops: StopInput[], place: Place, id: string): StopInput[] {
-  if (stops.length >= 50 || !coordinates(place.latitude, place.longitude) || stops.some(stop => (place.mapboxId && stop.mapboxId === place.mapboxId) || (stop.latitude === place.latitude && stop.longitude === place.longitude))) return stops;
-  return [...stops, { id, name: place.name, description: '', latitude: place.latitude, longitude: place.longitude, mapboxId: place.mapboxId, day: '', rating: '' }];
+  if (stops.length >= 50 || !coordinates(place.latitude, place.longitude) || stops.some(stop => stop.latitude !== null && stop.longitude !== null && round6(stop.latitude) === round6(place.latitude) && round6(stop.longitude) === round6(place.longitude))) return stops;
+  return [...stops, { id, name: place.name, description: '', latitude: place.latitude, longitude: place.longitude, mapboxId: null, day: '', rating: '' }];
 }
 export function moveStop(stops: StopInput[], index: number, offset: number) {
   if (index < 0 || index >= stops.length || index + offset < 0 || index + offset >= stops.length) return stops;

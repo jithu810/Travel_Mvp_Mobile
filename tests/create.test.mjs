@@ -39,10 +39,10 @@ test('ratings retain zero and fractional values; days may repeat but must fit du
   assert.deepEqual(model.savePayload(form, 'published').stops.map(stop => [stop.day_number, stop.rating]), [[2,0],[2,4.5]]);
   for (const patch of [{ day: '4' }, { day: '0' }, { day: '1.5' }, { rating: '-1' }, { rating: '5.1' }, { rating: 'bad' }, { description: 'x'.repeat(1001) }, { name: '' }]) assert.ok(model.validateForm({ ...form, stops: [{ ...form.stops[0], ...patch }] }, 'draft'));
 });
-test('stop addition refuses duplicate locations and place IDs; order changes preserve content and IDs', () => {
+test('stop addition refuses only exact repeated coordinates (never place IDs); order changes preserve content and IDs', () => {
   const stops = model.addStop([], place, stopId);
   assert.equal(model.addStop(stops, { ...place, name: 'Renamed' }, secondId), stops);
-  assert.equal(model.addStop(stops, { ...place, longitude: 1 }, secondId), stops);
+  assert.equal(model.addStop(stops, { ...place, longitude: 1 }, secondId).length, 2, 'ids never de-duplicate; only coordinates do');
   const two = model.addStop(stops, { ...place, name: 'Second', longitude: 1, mapboxId: 'second' }, secondId);
   const before = JSON.stringify(two), reordered = model.moveStop(two, 1, -1);
   assert.deepEqual(reordered.map(stop => stop.id), [secondId, stopId]); assert.equal(JSON.stringify(two), before);
@@ -55,7 +55,7 @@ test('save payload contains only established fields, stable UUIDs, exact order a
   const payload = model.savePayload(form, 'draft');
   assert.equal(payload.id, id); assert.equal(payload.status, 'draft'); assert.equal(payload.updated_at, null);
   assert.equal(payload.title, 'Journey'); assert.equal(payload.destination_latitude, 0); assert.equal(payload.destination_longitude, 0);
-  assert.equal(payload.cover_image_path, null); assert.equal(payload.stops[0].mapbox_place_id, place.mapboxId);
+  assert.equal(payload.cover_image_path, null); assert.equal(payload.stops[0].mapbox_place_id, null);
   assert.equal(payload.stops[0].photo_path, null); assert.equal(payload.user_id, undefined); assert.equal(payload.copied_from_journey_id, undefined);
   assert.equal(payload.likes, undefined); assert.equal(JSON.stringify(form), before);
   assert.equal(model.savePayload(form, 'draft').id, payload.id);
@@ -176,7 +176,7 @@ test('hydration and subsequent save retain IDs, sequence, raw paths, nullable de
   assert.equal(payload.id, id); assert.equal(payload.updated_at, version); assert.equal(payload.destination_slug, 'original-town-slug');
   assert.equal(payload.destination_latitude, 0); assert.equal(payload.destination_longitude, 0);
   assert.equal(payload.cover_image_path, draftRow.cover_image_path); assert.equal(payload.description, null);
-  assert.deepEqual(payload.stops, [...stopRows].sort((a,b) => a.sequence-b.sequence).map(({ journey_id, ...stop }) => stop));
+  assert.deepEqual(payload.stops, [...stopRows].sort((a,b) => a.sequence-b.sequence).map(({ journey_id, ...stop }) => ({ ...stop, mapbox_place_id: null })));
   assert.equal(JSON.stringify(stopRows), before);
   const changed = { ...form, title: 'Edited', stops: model.moveStop(form.stops, 1, -1) };
   assert.deepEqual(model.savePayload(changed, 'draft').stops.map(s => [s.id,s.sequence,s.photo_path]), [[secondId,1,null],[stopId,2,stopRows[1].photo_path]]);
@@ -227,11 +227,11 @@ test('memory snapshots preserve full hydrated metadata and raw media, accept nul
   const baseline=form.stops[0],edit={baseline,value:{...baseline,description:'A fresh note',day:'3',rating:'0'},isNew:false};
   const snapshot=memories.memorySnapshot(form,edit);assert.equal(JSON.stringify(form),before);assert.equal(snapshot.stops[1],form.stops[1]);
   const payload=model.savePayload(snapshot,'draft');assert.equal(payload.cover_image_path,draftRow.cover_image_path);assert.equal(payload.updated_at,version);assert.equal(payload.destination_slug,draftRow.destination_slug);
-  assert.equal(payload.stops[0].photo_path,baseline.photoPath);assert.equal(payload.stops[0].mapbox_place_id,baseline.mapboxId);assert.equal(payload.stops[0].rating,0);
+  assert.equal(payload.stops[0].photo_path,baseline.photoPath);assert.equal(payload.stops[0].mapbox_place_id,null);assert.equal(payload.stops[0].rating,0);
   assert.equal(payload.stops[1].description,null);assert.equal(memories.memoryChanged(edit),true);assert.equal(memories.memoryChanged({...edit,value:baseline}),false);
   const fresh=memories.emptyMemory('55555555-5555-4555-8555-555555555555');const named={baseline:fresh,value:{...fresh,name:'A moment'},isNew:true};
   assert.equal(memories.memorySnapshot(form,named).stops.at(-1).latitude,null);
-  assert.throws(()=>memories.memorySnapshot(form,{...named,value:{...named.value,latitude:0,longitude:0,mapboxId:'other'}}),/already in your journey/);
+  const nearEdit={...named,value:{...named.value,latitude:0,longitude:0,mapboxId:'other'}};assert.throws(()=>memories.memorySnapshot(form,nearEdit),/very close/);assert.equal(memories.memorySnapshot(form,nearEdit,true).stops.length,form.stops.length+1);
   for(const patch of [{name:''},{description:'x'.repeat(1001)},{day:'4'},{rating:'6'},{id:id}])assert.throws(()=>memories.memorySnapshot(form,{...edit,value:{...edit.value,...patch}}));
   assert.throws(()=>memories.memorySnapshot(form,{...edit,isNew:true}),/changed/);assert.throws(()=>memories.memorySnapshot({...form,stops:[]},edit),/changed/);
 });

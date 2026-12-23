@@ -256,7 +256,7 @@ function manualSigner() {
 test('useSignedCovers: a new slice never aborts earlier runs, late results merge, unmount aborts the shared signal and later results are ignored', async () => {
   const m = manualSigner(), h = hookHarness(), useSignedCovers = hook(h, m.signer);
   try {
-    const [e1, e2, e3, e4] = [1, 2, 3, 4].map(n => entry(n));
+    const [e1, e2, e3] = [1, 2, 3].map(n => entry(n));
     h.render(() => useSignedCovers([e1], 0));
     assert.equal(m.calls.length, 1);
     m.settle(m.calls[0], journey => signedOf(1)); await tick();

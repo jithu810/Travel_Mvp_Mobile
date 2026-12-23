@@ -5,12 +5,13 @@ import { AccessibilityInfo, KeyboardAvoidingView, Modal, Pressable, ScrollView, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action } from '../discovery/ui';
 import { PlacePicker } from './place-picker';
+import { PinDropSheet } from './pin-drop-sheet';
 import type { Place, StopInput } from '@/lib/create/model';
 import { useMemoryLocation } from '@/hooks/use-memory-location';
-export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, error, onChange, onClose, onSave, onReload, photoControl, preparingPhoto = false, savingLabel }: {
-  value: StopInput; isNew: boolean; proximity: Place | null; busy: boolean; blocked: boolean; error: string | null;
+export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, error, nearWarning = false, onChange, onClose, onSave, onReload, photoControl, preparingPhoto = false, savingLabel }: {
+  value: StopInput; isNew: boolean; proximity: Place | null; busy: boolean; blocked: boolean; error: string | null; nearWarning?: boolean;
   photoControl?: ReactNode; preparingPhoto?: boolean; savingLabel?: string;
-  onChange: (patch: Partial<StopInput>) => void; onClose: () => void; onSave: () => void; onReload?: () => void;
+  onChange: (patch: Partial<StopInput>) => void; onClose: () => void; onSave: (acknowledgeNear?: boolean) => void; onReload?: () => void;
 }) {
   const [reduceMotion, setReduceMotion] = useState(true);
   useEffect(() => {
@@ -29,6 +30,7 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
   const [nameEdited, setNameEdited] = useState(!isNew);
   const [noteOpen, setNoteOpen] = useState(Boolean(value.description));
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [pin, setPin] = useState<{ latitude: number; longitude: number; name: string } | null>(null);
   const location = useMemoryLocation(value, busy || blocked || preparingPhoto, onChange, () => setNameOpen(true));
   const disabled = busy || blocked || preparingPhoto || location.busy;
   const close = () => { location.cancel(); onClose(); };
@@ -48,10 +50,12 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
             </Pressable>
             </View>
             {location.error && <Text accessibilityRole="alert" style={s.note}>{location.error}</Text>}
-            <PlacePicker memorySheet label="Find a place" inlineSearch proximity={proximity} disabled={disabled} autoSuggest onSelect={place => {
-              onChange({ name: nameEdited && value.name.trim() ? value.name : place.name, latitude: place.latitude, longitude: place.longitude, mapboxId: place.mapboxId }); setNameOpen(true);
+            <PlacePicker memorySheet label="Find a place" inlineSearch proximity={proximity} disabled={disabled} autoSuggest onSelect={(place, query) => {
+              // Search only moves the pin map; the saved point and name come from the user.
+              setPin({ latitude: place.latitude, longitude: place.longitude, name: nameEdited && value.name.trim() ? value.name : query });
             }} />
-            {value.latitude !== null && value.longitude !== null && <View style={s.selectedPlace}><Text style={s.placeTitle}>{value.name || 'Selected location'}</Text><Text style={s.note}>Location selected · {value.latitude.toFixed(4)}, {value.longitude.toFixed(4)}</Text></View>}
+            {value.latitude !== null && value.longitude !== null && <View style={s.selectedPlace}><Text style={s.placeTitle}>{value.name || 'Selected location'}</Text><Text style={s.note}>Location selected · {value.latitude.toFixed(4)}, {value.longitude.toFixed(4)}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Adjust pin" disabled={disabled} onPress={() => setPin({ latitude: value.latitude!, longitude: value.longitude!, name: value.name })} style={s.textAction}><Text style={s.link}>Adjust pin</Text></Pressable></View>}
             {(nameOpen || !!value.name) && <View style={s.field}><Text style={s.label}>Place or memory name · required</Text>
               <TextInput placeholderTextColor={appTheme.muted} selectionColor={appTheme.accent} keyboardAppearance="dark" accessibilityLabel="Memory name" value={value.name} editable={!disabled} onChangeText={name => { setNameEdited(true); onChange({ name }); }} maxLength={200} placeholder="A quiet beach, a roadside café…" style={s.input} /></View>}
             {value.latitude === null && <Text style={s.note}>{nameOpen || value.name ? 'This named memory stays private until you add a location and publish.' : 'Search for a place, or choose Name only to capture a moment.'}</Text>}
@@ -67,6 +71,7 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
           </ScrollView>
           <View style={s.footer}>
             {error && <Text accessibilityRole="alert" style={s.note}>{error}</Text>}
+            {nearWarning && <Action memorySheet label="Add anyway" disabled={disabled} onPress={() => { if (!location.isBusy()) onSave(true); }} />}
             <Action memorySheet label={preparingPhoto ? 'Preparing photo...' : busy ? savingLabel || 'Saving memory…' : 'Save memory'} disabled={disabled} onPress={() => { if (!location.isBusy()) onSave(); }} />
             {blocked && onReload && <Action label="Reload saved draft" onPress={onReload} />}
             <Text style={s.note}>Saves this memory and all current journey changes privately.</Text>
@@ -74,6 +79,9 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    {pin && <PinDropSheet initial={pin} initialName={pin.name} onCancel={() => setPin(null)} onConfirm={place => {
+      onChange({ name: place.name, latitude: place.latitude, longitude: place.longitude, mapboxId: null }); setNameEdited(true); setNameOpen(true); setPin(null);
+    }} />}
   </Modal>;
 }
 const raised = { borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#F7F8FC', boxShadow: '0 3px 7px rgba(39, 54, 85, 0.12)' };

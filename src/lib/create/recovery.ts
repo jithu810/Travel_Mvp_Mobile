@@ -41,14 +41,14 @@ function readStop(value: unknown): StopInput | null {
   const s = row(value);
   if (!s || !id(s.id) || !str(s.name) || !str(s.description) || !nullableNum(s.latitude) || !nullableNum(s.longitude) || !nullableStr(s.mapboxId)
     || !str(s.day, 20) || !str(s.rating, 20) || !(s.photoPath === undefined || nullableStr(s.photoPath)) || !(s.descriptionWasNull === undefined || typeof s.descriptionWasNull === 'boolean')) return null;
-  return { id: s.id, name: s.name, description: s.description, latitude: s.latitude, longitude: s.longitude, mapboxId: s.mapboxId, day: s.day, rating: s.rating,
+  return { id: s.id, name: s.name, description: s.description, latitude: s.latitude, longitude: s.longitude, mapboxId: null, day: s.day, rating: s.rating,
     ...(s.photoPath !== undefined ? { photoPath: s.photoPath } : {}), ...(s.descriptionWasNull !== undefined ? { descriptionWasNull: s.descriptionWasNull } : {}) };
 }
 function readPlace(value: unknown): Place | null | undefined {
   if (value === null) return null;
   const p = row(value);
   if (!p || !str(p.name) || !str(p.label) || typeof p.latitude !== 'number' || typeof p.longitude !== 'number' || !Number.isFinite(p.latitude) || !Number.isFinite(p.longitude) || !nullableStr(p.mapboxId)) return undefined;
-  return { name: p.name, label: p.label, latitude: p.latitude, longitude: p.longitude, mapboxId: p.mapboxId };
+  return { name: p.name, label: p.label, latitude: p.latitude, longitude: p.longitude, mapboxId: null };
 }
 function readForm(value: unknown): CreateForm | null {
   const f = row(value);

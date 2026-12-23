@@ -28,7 +28,7 @@ function fixture(name, query) {
     '@/components/art/journey-art': { StopArt: 'StopArt' },
     '@/components/art/circle-map': { CircleMap: 'CircleMap', circleMapFootprint: 104, circleMapUri: () => null },
     '@/lib/art/journey-art': { artSeed: () => 'seed' },
-    '../discovery/ui': { Action: 'Action' }, './place-picker': { PlacePicker: 'PlacePicker' },
+    '../discovery/ui': { Action: 'Action' }, './place-picker': { PlacePicker: 'PlacePicker' }, './pin-drop-sheet': { PinDropSheet: 'PinDropSheet' },
     '@/hooks/use-memory-location': { useMemoryLocation: () => ({ busy: false, error: null, start() {}, cancel() {}, isBusy: () => false }) },
   };
   const file = name === 'StopStoryViewer' ? 'src/components/journey/stop-story-viewer.tsx' : 'src/components/create/memory-editor-sheet.tsx';
