@@ -24,6 +24,10 @@ test('one-shot capture accepts zero coordinates and only returns the three locat
   assert.deepEqual(h.calls,['permission','services','position']);assert.deepEqual(h.patches,[{latitude:0,longitude:0,mapboxId:null}]);
   assert.deepEqual(h.events.at(-1),{busy:false,error:null});assert.equal(h.timer(),null);
 });
+test('accepted fix passes accuracy separately so it never enters the saved patch',async()=>{
+  const fixes=[];const capture=domain.createMemoryLocationCapture({permission:async()=>({granted:true,canAskAgain:true}),services:async()=>true,position:async()=>({...point,accuracy:7.6})},()=>{},(p,f)=>fixes.push([p,f]),{set:()=>1,clear:()=>{}},()=>100000);
+  capture.start();await tick();assert.deepEqual(fixes,[[{latitude:0,longitude:0,mapboxId:null},{accuracy:7.6}]]);
+});
 test('quality rules reject invalid, stale, future, missing and inaccurate positions; boundaries remain valid',()=>{
   for(const patch of [{latitude:NaN},{longitude:181},{accuracy:null},{accuracy:NaN},{accuracy:-1},{accuracy:50.01},{timestamp:84999},{timestamp:115001},{timestamp:NaN}])assert.throws(()=>domain.locationPatch({...point,...patch},100000),/fresh, accurate/);
   assert.deepEqual(domain.locationPatch({...point,timestamp:85000},100000),{latitude:0,longitude:0,mapboxId:null});
@@ -80,6 +84,14 @@ function hookHarness() {
 test('actual hook patches only buffered coordinates and reveals name without saving or changing existing fields',async()=>{
   const h=hookHarness();h.render().start();await tick();h.pending.resolve(point);await tick();assert.deepEqual(h.patches,[{latitude:0,longitude:0,mapboxId:null}]);assert.equal(h.revealed(),1);
   assert.deepEqual({...h.value,...h.patches[0]},{...h.value,latitude:0,longitude:0,mapboxId:null});
+});
+test('actual hook reports GPS accuracy only while the memory still holds that exact fix',async()=>{
+  const h=hookHarness();assert.equal(h.render().gpsAccuracy,null);h.render().start();await tick();h.pending.resolve({...point,accuracy:12.4});await tick();
+  assert.deepEqual(Object.keys(h.patches[0]).sort(),['latitude','longitude','mapboxId'],'accuracy never reaches the saved patch');
+  const fixed={...h.value,...h.patches[0]};assert.equal(h.render({value:fixed}).gpsAccuracy,12);
+  assert.equal(h.render({value:{...fixed,latitude:0.0001}}).gpsAccuracy,null,'pin moved');
+  assert.equal(h.render({value:{...fixed,id:'another'}}).gpsAccuracy,null,'another memory');
+  assert.equal(h.render({value:fixed}).gpsAccuracy,12,'same fix again');
 });
 test('actual hook invalidates on close/unmount, blur, background, disabled state, another memory and newer coordinates',async()=>{
   for(const cancel of [h=>h.render().cancel(),h=>h.unmount(),h=>h.blur(),h=>h.background(),h=>h.render({disabled:true}),h=>h.render({value:{...h.value,id:'another'}}),h=>h.render({value:{...h.value,latitude:7}})]){

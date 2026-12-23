@@ -19,7 +19,8 @@ export function locationPatch(position: CapturedPosition, now = Date.now()) {
 // One-shot capture only. Cancellation invalidates results; Expo's one-shot API
 // cannot abort an already submitted native acquisition or permission dialog.
 export function createMemoryLocationCapture(port: MemoryLocationPort, notify: (state: LocationCaptureState) => void,
-  accept: (patch: ReturnType<typeof locationPatch>) => void,
+  // fix.accuracy is display-only (validated 0-50 m); it is never part of the saved patch.
+  accept: (patch: ReturnType<typeof locationPatch>, fix: { accuracy: number }) => void,
   timers = { set: (fn: () => void, ms: number) => setTimeout(fn, ms), clear: (id: ReturnType<typeof setTimeout>) => clearTimeout(id) }, now = Date.now) {
   let generation = 0, busy = false, timer: ReturnType<typeof setTimeout> | undefined;
   const clear = () => { if (timer !== undefined) timers.clear(timer); timer = undefined; };
@@ -56,7 +57,7 @@ export function createMemoryLocationCapture(port: MemoryLocationPort, notify: (s
           if (!proceed()) return;
           const patch = locationPatch(position, now());
           clear(); busy = false; generation++;
-          notify({ busy: false, error: null }); accept(patch);
+          notify({ busy: false, error: null }); accept(patch, { accuracy: position.accuracy as number });
         } catch (error) { fail(error instanceof Error ? error.message + ' Retry or search for a place.' : 'Could not get your location. Retry or search for a place.'); }
       })();
       return true;

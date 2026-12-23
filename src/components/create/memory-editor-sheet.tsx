@@ -33,6 +33,11 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
   const [pin, setPin] = useState<{ latitude: number; longitude: number; name: string } | null>(null);
   const location = useMemoryLocation(value, busy || blocked || preparingPhoto, onChange, () => setNameOpen(true));
   const disabled = busy || blocked || preparingPhoto || location.busy;
+  const gpsAccuracy = location.gpsAccuracy;
+  // The confirmation card is newly mounted, which TalkBack does not reliably announce, and iOS has no live regions.
+  useEffect(() => {
+    if (typeof gpsAccuracy === 'number') AccessibilityInfo.announceForAccessibility(gpsLabel(gpsAccuracy));
+  }, [gpsAccuracy]);
   const close = () => { location.cancel(); onClose(); };
   return <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={close}>
     <SafeAreaView style={s.overlay}>
@@ -54,7 +59,9 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
               // Search only moves the pin map; the saved point and name come from the user.
               setPin({ latitude: place.latitude, longitude: place.longitude, name: nameEdited && value.name.trim() ? value.name : query });
             }} />
-            {value.latitude !== null && value.longitude !== null && <View style={s.selectedPlace}><Text style={s.placeTitle}>{value.name || 'Selected location'}</Text><Text style={s.note}>Location selected · {value.latitude.toFixed(4)}, {value.longitude.toFixed(4)}</Text>
+            {value.latitude !== null && value.longitude !== null && <View style={s.selectedPlace}><Text style={s.placeTitle}>{value.name || 'Selected location'}</Text>{typeof gpsAccuracy === 'number'
+                ? <Text accessibilityLiveRegion="polite" accessibilityLabel={gpsLabel(gpsAccuracy)} style={s.note}><Text style={s.gpsSet}>✓ Location set from GPS · ±{gpsAccuracy} m</Text> · {value.latitude.toFixed(4)}, {value.longitude.toFixed(4)}</Text>
+                : <Text style={s.note}>Location selected · {value.latitude.toFixed(4)}, {value.longitude.toFixed(4)}</Text>}
               <Pressable accessibilityRole="button" accessibilityLabel="Adjust pin" disabled={disabled} onPress={() => setPin({ latitude: value.latitude!, longitude: value.longitude!, name: value.name })} style={s.textAction}><Text style={s.link}>Adjust pin</Text></Pressable></View>}
             {(nameOpen || !!value.name) && <View style={s.field}><Text style={s.label}>Place or memory name · required</Text>
               <TextInput placeholderTextColor={appTheme.muted} selectionColor={appTheme.accent} keyboardAppearance="dark" accessibilityLabel="Memory name" value={value.name} editable={!disabled} onChangeText={name => { setNameEdited(true); onChange({ name }); }} maxLength={200} placeholder="A quiet beach, a roadside café…" style={s.input} /></View>}
@@ -84,6 +91,7 @@ export function MemoryEditorSheet({ value, isNew, proximity, busy, blocked, erro
     }} />}
   </Modal>;
 }
+const gpsLabel = (metres: number) => `Location set from GPS, accurate to about ${metres} ${metres === 1 ? 'metre' : 'metres'}`;
 const raised = { borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: '#F7F8FC', boxShadow: '0 3px 7px rgba(39, 54, 85, 0.12)' };
 const shortcut = { ...raised, flex: 1, minWidth: 0, minHeight: 68, paddingHorizontal: 4, paddingVertical: 8, borderRadius: 20, gap: 4 };
 const s = darkPilotStyles(StyleSheet.create({
@@ -109,5 +117,5 @@ const s = darkPilotStyles(StyleSheet.create({
   scroll: { flexShrink: 1 }, content: { paddingHorizontal: 18, paddingBottom: 6, gap: 8 }, field: { gap: 6 },
   footer: { flexShrink: 0, paddingHorizontal: 18, paddingVertical: 10, gap: 7, backgroundColor: '#EAF0F9', borderTopWidth: 1, borderTopColor: '#FFFFFF' },
   textAction: { minHeight: 48, justifyContent: 'center' }, link: { color: '#4858AF', fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  note: { color: '#505D73', fontSize: 11, lineHeight: 16 }, noteInput: { minHeight: 88, textAlignVertical: 'top' },
+  note: { color: '#505D73', fontSize: 11, lineHeight: 16 }, gpsSet: { color: '#356147', fontWeight: '700' }, noteInput: { minHeight: 88, textAlignVertical: 'top' },
 }));
