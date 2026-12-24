@@ -632,7 +632,7 @@ test('loaded editor owns a single cover back action and entry no longer adds a d
 });
 
 
-test('static horizontal history keeps a centered heading, every draft, and no sheet resizing or drag responders', () => {
+test('static horizontal history keeps a left-aligned heading, every draft, and no sheet resizing or drag responders', () => {
   const h=harness(), routes=[];
   const entries=Array.from({length:8},(_,i)=>({id:'draft-'+i,title:'Actual draft '+i}));
   const modules={
@@ -651,9 +651,9 @@ test('static horizontal history keeps a centered heading, every draft, and no sh
     let tree=h.render(DraftShortcuts,{ownerId:uid});tree.props.onLayout({nativeEvent:{layout:{width:width-32}}});tree=h.render(DraftShortcuts,{ownerId:uid});
     assert.equal(tree.type,'View');assert.equal(tree.props.style.flexShrink,0);assert.equal(tree.props.style.marginTop,12);
     assert.equal(tree.props.style.height,undefined);assert.equal(tree.props.onTouchStart,undefined);assert.equal(all(tree,'AnimatedView').length,0);
-    const header=tree.props.children[0], [balance,title,viewAll]=header.props.children;
-    assert.equal(title.props.children,'Your drafts');assert.equal(title.props.style.textAlign,'center');
-    assert.equal(title.props.style.flex,1);assert.equal(balance.props.style.width,viewAll.props.style.width,'Equal side slots center the heading across the whole section');
+    const header=tree.props.children[0], [title,viewAll]=header.props.children;
+    assert.equal(title.props.children,'Your drafts');assert.equal(title.props.style.textAlign,undefined,'Heading lines up with the draft cards');
+    assert.equal(title.props.style.flex,1);assert.equal(viewAll.props.accessibilityLabel,'All private drafts');
     assert.equal(header.props.onMoveShouldSetPanResponderCapture,undefined);assert.equal(header.props.style.minHeight,44);
     const list=all(tree,'ScrollView')[0];assert.equal(list.props.horizontal,true);assert.equal(list.props.directionalLockEnabled,true);
     assert.equal(typeof list.props.onScroll,'function','Scroll only updates Buddy protection measurements');

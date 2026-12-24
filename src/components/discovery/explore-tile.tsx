@@ -35,7 +35,7 @@ export function ExploreTile({ journey, onOpen, separators, columns = 2, onLocate
       : <JourneyArt seed={artSeed(journey.id, journey.stops)} stops={journey.stops} destination={journey.destination} compact />}
     {/* Photo and art tiles share one caption; the tile label already announces it. */}
     <View pointerEvents="none" accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.caption, columns === 3 && styles.compactCaption]}>
-      {title ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.title, columns === 3 && styles.compactTitle]}>{title}</Text> : null}
+      {title ? <Text numberOfLines={2} maxFontSizeMultiplier={1.3} style={[styles.title, columns === 3 && styles.compactTitle]}>{title}</Text> : null}
       {destination ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.destination, columns === 3 && styles.compactDestination]}>{destination}</Text> : null}
       <View style={styles.facts}>
         {journey.durationDays ? <View style={styles.fact}><Feather name="calendar" size={11} color="#fff" accessible={false} /><Text maxFontSizeMultiplier={1.3} style={styles.factCount}>{journey.durationDays}</Text></View> : null}

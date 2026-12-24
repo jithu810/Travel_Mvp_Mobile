@@ -390,7 +390,6 @@ export function DraftShortcuts({ ownerId, keyboardHidden = false }: { ownerId: s
   const cardWidth = Math.max(0, Math.min(320, (historyWidth || 280) - 24));
   return <View {...protection} style={keyboardHidden ? [createStyles.history, { display: 'none' }] : createStyles.history} accessibilityElementsHidden={keyboardHidden} onLayout={event => { protection.onLayout(); setHistoryWidth(event.nativeEvent.layout.width); }}>
     <View style={createStyles.historyHeader}>
-      <View accessible={false} style={createStyles.historyBalance} />
       <Text accessibilityRole="header" style={createStyles.historyHeading}>Your drafts</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="All private drafts" onPress={() => router.push({ pathname: '/account', params: { collection: 'drafts' } })} style={createStyles.allDrafts}><Text style={createStyles.allDraftsText}>View all →</Text></Pressable>
     </View>
@@ -493,11 +492,10 @@ const createStyles = darkPilotStyles(StyleSheet.create({
   publishLabelDisabled: { color: colors.muted },
   quickPage: { flexShrink: 1, minHeight: 0, paddingHorizontal: 16, paddingBottom: 8, gap: 4 },
   history: { flexShrink: 0, marginTop: 12, gap: 4 },
-  historyHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  historyBalance: { width: 88 },
+  historyHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 2 },
   historyScroll: { flexGrow: 0, flexShrink: 0 },
   historyItems: { gap: 10, paddingHorizontal: 2, paddingTop: 3, paddingBottom: 8, alignItems: 'stretch' },
-  historyHeading: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: colors.ink, flex: 1, minWidth: 0, textAlign: 'center' },
+  historyHeading: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: colors.ink, flex: 1, minWidth: 0 },
   draftCard: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 22, backgroundColor: theme.surface, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: '0 3px 5px rgba(57, 49, 29, 0.13)' },
   draftIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: theme.lavender, experimental_backgroundImage: 'linear-gradient(145deg, #DBEEE4 0%, #D9E8F6 100%)', alignItems: 'center', justifyContent: 'center' },
   draftIconText: { color: colors.ink, fontSize: 22 },

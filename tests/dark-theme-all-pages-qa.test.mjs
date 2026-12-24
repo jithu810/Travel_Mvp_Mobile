@@ -120,6 +120,10 @@ test('every rendered traveler chip stays readable when selected or unselected, i
     const tree = exports.QuickJourneySetup({ form: { traveler, title: '', days: '1', description: '', destination: null }, disabled: false, onTitle() {}, onDestination() {}, onChange() {}, onStart() {} });
     const chips = nodes(tree).filter(node => node.type === 'Pressable' && node.props.accessibilityState && 'selected' in node.props.accessibilityState);
     assert.equal(chips.length, 4);
+    const fill = chip => luminance(flatten(chip.props.style).backgroundColor) + .05;
+    const chosen = chips.filter(chip => chip.props.accessibilityState.selected);
+    assert.equal(chosen.length, 1);
+    for (const other of chips) if (other !== chosen[0]) assert.ok(fill(chosen[0]) / fill(other) >= 3, traveler + ' selected chip fill stands out');
     for (const chip of chips) for (const text of nodes(chip).filter(node => node.type === 'Text')) {
       readable(flatten(text.props.style).color, flatten(chip.props.style).backgroundColor, traveler + ' chip ' + text.props.children);
     }
