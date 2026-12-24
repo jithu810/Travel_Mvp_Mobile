@@ -90,6 +90,7 @@ test('Explore tile navigates with source marker and falls back to journey art af
   const render=()=>ExploreTile({journey});let tree=render();tree.props.onPress();assert.deepEqual(routes[0],{pathname:'/journey/[id]',params:{id:'a',source:'search'}});assert.match(tree.props.accessibilityLabel,/Coast.*Kerala.*Owner/);
   const media=t=>t.props.children[0], caption=t=>all(t.props.children[1]).filter(n=>n.type==='Text').map(n=>n.props.children);
   assert.deepEqual(caption(tree),['Coast','Kerala',1],'Photo tiles show title, destination and stop count');
+  assert.deepEqual(all(tree.props.children[1]).filter(n=>n.type==='Text').slice(0,2).map(n=>n.props.numberOfLines),[2,1],'Long titles get a second line; the destination stays on one');
   media(tree).props.onError();tree=render();const art=media(tree);assert.equal(art.type,'JourneyArt');assert.equal(art.props.accessibilityLabel,undefined,'Decorative inside the labelled tile');
   assert.equal(art.props.seed,'seed:a:1');assert.equal(art.props.destination,'Kerala');assert.equal(art.props.showDestination,undefined,'The shared caption replaces the art destination label');assert.equal(art.props.compact,true);
   assert.deepEqual(caption(tree),['Coast','Kerala',1],'Art tiles share the same caption');assert.equal(tree.props.children[1].props.importantForAccessibility,'no-hide-descendants','The tile label already announces the caption');

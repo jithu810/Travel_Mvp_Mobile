@@ -22,6 +22,8 @@ Preserve the current scrolling behavior, including existing accessibility/short-
 | Remix credit | Keep the visible original-journey link. Fitted published credit uses the compact row; it is included in measured footer height, rather than forcing the card section to scroll. Preserve loading, unavailable-source and retry behavior. |
 | Bottom controls | Slider and main navigation occupy separate reserved space and never cover the card, guide, creator or actions. Keep the existing rounded floating appearance and positions. No blocking rectangular panel over the card. |
 | Home Create Journey, expanded sheet | Owner-approved 2026-12-23: a 52dp round gradient + button at the bottom right, above the navigation. The full-width banner stays while the sheet is collapsed. |
+| Create setup and drafts | Owner-approved 2026-12-24: label “Who’s travelling? · required”; the selected chip has a solid accent fill with dark text and icon, same chip size. “Your drafts” is left-aligned with the cards, View all stays right. |
+| Home and Search grid tiles | Owner-approved 2026-12-24: titles use up to two lines; tile size is unchanged and the caption strip grows upward. |
 | Images/icons | Keep current containers, positions, crop/fill behavior, visual proportions, contrast and usable hit targets. Replacing artwork must not resize the layout. |
 | Buddy loop | At the last Story/selected-preview card, another forward swipe or Return to first stop performs the approved jump and gentle direct return to the first card/place. Preserve cancellation and reduced-motion behavior. No layout changes are implied. |
 

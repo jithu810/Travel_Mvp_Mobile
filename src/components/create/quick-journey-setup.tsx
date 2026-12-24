@@ -31,10 +31,10 @@ export function QuickJourneySetup({ form, disabled, editing = false, saving = fa
     <View style={s.field}>
       <TextInput placeholderTextColor={appTheme.muted} selectionColor={appTheme.accent} keyboardAppearance="dark" accessibilityLabel="Journey title" value={form.title} onChangeText={onTitle} editable={!disabled} maxLength={200} placeholder="Your journey title" style={[formStyles.input, editing ? [s.titleInput, s.editInput] : s.titleInput]} />
     </View>
-    <View style={s.field}><Text style={[formStyles.label, editing && s.editLabel]}>Travelling with · required</Text>
+    <View style={s.field}><Text style={[formStyles.label, editing && s.editLabel]}>Who’s travelling? · required</Text>
       <View style={s.choices}>{(['solo', 'couple', 'friends', 'family'] as const).map(type => <Pressable key={type} accessibilityRole="button" accessibilityLabel={type}
         accessibilityState={{ selected: form.traveler === type, disabled }} disabled={disabled} onPress={() => onChange({ traveler: type })}
-        style={[s.chip, { backgroundColor: accents[type] }, form.traveler === type && s.selected]}><Feather accessible={false} name={icons[type]} size={14} color={theme.text} /><Text style={[s.chipText, form.traveler === type && s.selectedText]}>{type.charAt(0).toUpperCase() + type.slice(1)}</Text></Pressable>)}</View>
+        style={[s.chip, { backgroundColor: accents[type] }, form.traveler === type && s.selected]}><Feather accessible={false} name={icons[type]} size={14} color={form.traveler === type ? theme.background : theme.text} /><Text style={[s.chipText, form.traveler === type && [s.selectedText, { color: theme.background }]]}>{type.charAt(0).toUpperCase() + type.slice(1)}</Text></Pressable>)}</View>
     </View>
     <View style={s.durationRow}><View style={s.durationLabel}><Text style={[formStyles.label, editing && s.editLabel]}>Duration</Text></View>
       <View style={s.duration}>
@@ -72,7 +72,7 @@ const s = darkPilotStyles(StyleSheet.create({
   durationLabel: { flexShrink: 1, gap: 4 },
   start: { gap: 4, flexShrink: 0 }, field: { gap: 4 }, choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 48, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, justifyContent: 'center', borderRadius: 16, backgroundColor: colors.pale, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: '0 3px 5px rgba(53, 72, 56, 0.10)' },
-  selected: { backgroundColor: '#263F65', borderColor: '#326A8C', boxShadow: '0 0 0 1px #326A8C, 0 3px 5px rgba(50, 106, 140, 0.14)' }, chipText: { color: colors.ink, fontSize: 12, fontWeight: '600' }, selectedText: { color: '#163F57', fontWeight: '700' },
+  selected: { backgroundColor: theme.accent, borderColor: theme.accent, boxShadow: 'none' }, chipText: { color: colors.ink, fontSize: 12, fontWeight: '600' }, selectedText: { fontWeight: '700' },
   duration: { flexDirection: 'row', alignItems: 'center', gap: 4 }, days: { minWidth: 64, minHeight: 48, padding: 8, textAlign: 'center', borderColor: '#FFFFFF', backgroundColor: theme.surface, boxShadow: '0 2px 4px rgba(57, 49, 29, 0.14)' },
   step: { minWidth: 48, minHeight: 48, borderRadius: 14, backgroundColor: theme.lavender, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: '0 2px 4px rgba(57, 49, 29, 0.14)', alignItems: 'center', justifyContent: 'center' },
   dimmed: { opacity: 0.5 },
