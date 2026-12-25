@@ -101,11 +101,11 @@ export default function DiscoverScreen() {
   const route = useMemo(() => discoveryRoute(selection.data), [selection.data]);
   const open = useCallback((id: string) => router.push({ pathname: '/journey/[id]', params: { id } }), [router]);
   // Hide the signed-in viewer's own journeys; hold the list while the session restores.
-  const journeys = useMemo(() => viewer.pending ? [] : hideViewerJourneys(state.data || [], viewer.id), [state.data, viewer.pending, viewer.id]);
+  const journeys = useMemo(() => viewer.pending ? [] : hideViewerJourneys(state.data || [], viewer.id, viewer.blocked), [state.data, viewer.pending, viewer.id, viewer.blocked]);
   // Signing in can hide a selected journey; drop it so the globe never keeps showing it.
   if (selectedId && !viewer.pending && !journeys.some(j => j.id === selectedId) && state.data?.some(entry => entry.journey.id === selectedId)) setSelectedId(null);
   // Every loaded journey is the viewer's own: point to search instead of "no journeys".
-  const onlyOwn = !viewer.pending && !journeys.length && Boolean(state.data?.length);
+  const onlyOwn = !viewer.pending && !journeys.length && Boolean(state.data?.length) && !state.data?.some(entry => entry.creatorId && viewer.blocked?.has(entry.creatorId));
   const notice = state.error || (selectedId ? selection.error || (selection.loading ? 'Finding this journey on the map…'
     : !selection.data ? 'This journey is no longer public.'
     : !points.features.length ? 'No mapped stops for this journey. Open its story to explore.'

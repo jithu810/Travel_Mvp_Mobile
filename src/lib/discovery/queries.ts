@@ -1,6 +1,6 @@
 import { publicSupabase } from '../supabase/public';
 import type { PublicJourney } from '../../types/journey';
-import { discoveryLimit, isJourneyId, normalizeDiscoveryEntry, normalizePublicDetail, normalizePublicJourney, type DiscoveryEntry, type ListJourney } from './model';
+import { discoveryLimit, isJourneyId, normalizeDiscoveryEntry, normalizePublicDetail, type DiscoveryEntry, type ListJourney } from './model';
 import { createRequestCache } from './request-cache';
 import { journeyDetailCache } from './journey-detail-cache';
 import { storedThumbnailsEnabled, thumbnailStoragePath } from '../media/image-variants';
@@ -151,5 +151,6 @@ export async function loadPublicJourneyCard(id: string, signal: AbortSignal): Pr
   const { data, error } = await client().rpc('get_public_journeys', { journey_filter: id }).abortSignal(signal);
   if (error) throw new Error('We couldn’t check the original journey. Please try again.');
   if (signal.aborted) throw new Error('Request cancelled.');
-  return (Array.isArray(data) ? data.map(normalizePublicJourney).find(journey => journey?.id === id) : null) ?? null;
+  const entry = Array.isArray(data) ? data.map(normalizeDiscoveryEntry).find(item => item?.journey.id === id) : null;
+  return entry ? { ...entry.journey, ...(entry.creatorId ? { creatorId: entry.creatorId } : {}) } : null;
 }

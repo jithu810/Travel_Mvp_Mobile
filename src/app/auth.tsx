@@ -12,6 +12,7 @@ import { authenticate, checkRegistrationEmail } from '@/lib/auth/queries';
 import { googleSignInSupported, isGoogleSignInPending, signInWithGoogle } from '@/lib/auth/google';
 import { StatusBar } from 'expo-status-bar';
 import { signupStyles as authStyles } from '@/components/auth/signup-styles';
+import { AuthTermsLine } from '@/components/safety/policy-links';
 
 export default function AuthScreen() {
   const router = useRouter();
@@ -185,6 +186,7 @@ export default function AuthScreen() {
                 </View>
               </Pressable>
             </View>
+            <AuthTermsLine style={authStyles.body} />
             <Pressable accessibilityRole="button" disabled={busy} onPress={() => { if (submitLock.current) return; setMode(mode === 'signin' ? 'register' : 'signin'); setRegistrationStep('email'); setPassword(''); setError(null); setMessage(null); }} style={[styles.switch, authStyles.switch]}>
               <Text style={[styles.label, authStyles.label]}>{mode === 'signin' ? 'New here? Create an account' : 'Already registered? Sign in'}</Text>
             </Pressable>

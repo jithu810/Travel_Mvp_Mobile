@@ -43,6 +43,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Action, colors, Message, ScreenHeader, ui } from '@/components/discovery/ui';
 import { JourneyMap } from '@/components/journey/map/journey-map';
 import { useSessionState } from '@/hooks/session-context';
+import { ScreenTermsGate, type TermsControlRef } from '@/components/safety/terms-gate';
 import { coordinates, createSaveController, moveStop, newForm, previewStops, validateForm, type CreateForm, type Place, type StopInput } from '@/lib/create/model';
 import { loadEditableDraft, saveNewJourney } from '@/lib/create/queries';
 import { createStoryBuddyPlayback } from '@/lib/journey/story-buddy-playback';
@@ -84,7 +85,7 @@ export const DraftMap = memo(function DraftMap({ geometry, photos, thumbnails, s
     ? <RemixDraftMap geometry={geometry} selectedId={selectedId} onSelect={onSelect} active={active} topInset={topInset} />
     : <JourneyMap stops={stops} presentation="expanded" memoryPhotos={memoryPhotos} animateMemoryRoute={false} preserveEditorMarkers storyBuddy={active && playback ? playback : undefined} storyBuddySize={36} storyBuddyMotion="run" controlTopInset={topInset} selectedId={selectedId} onSelect={onSelect} />}</View>;
 });
-export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocus, dismissSearchVersion = 0, keyboardOpen = false }: { ownerId: string; initial?: CreateForm; onReload?: () => void; onDestinationFocus?: (place: Place | null) => void; dismissSearchVersion?: number; keyboardOpen?: boolean }) {
+export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocus, dismissSearchVersion = 0, keyboardOpen = false, termsRef }: { termsRef?: TermsControlRef; ownerId: string; initial?: CreateForm; onReload?: () => void; onDestinationFocus?: (place: Place | null) => void; dismissSearchVersion?: number; keyboardOpen?: boolean }) {
   const router = useRouter(), navigation = useNavigation();
   const guidedMemory = useLocalSearchParams<{ guide?: string }>().guide === 'memory';
   const celebrate = useBuddyCelebration();
@@ -167,7 +168,22 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
     setForm(withEditorMode(recovery.form)); setMemoryEdit(recovery.memoryEdit); setError(null); setMessage(null); setDirty(true);
     return true;
   }
-  const clearRecovery = useCreationRecovery({ userId: ownerId, form, memoryEdit, dirty, hasLocalPhotos, onRestore: restoreRecovery });
+  const keepRecovery = useRef<(() => Promise<boolean>) | null>(null);
+  const clearRecovery = useCreationRecovery({ userId: ownerId, form, memoryEdit, dirty, hasLocalPhotos, onRestore: restoreRecovery, keepRef: keepRecovery });
+  // Leaving through the terms gate keeps the device copy instead of asking to discard. Photos not yet
+  // saved live only in this editor, so with those (or a save running) the screen stays.
+  useEffect(() => {
+    if (!termsRef) return;
+    const control = termsRef.current;
+    control.keep = async () => {
+      // Decided afresh each time: an earlier permission to leave must not outlive a failed device write.
+      allowExit.current = false;
+      if (lock.current || localPhotos.isBusy() || hasLocalPhotos || !(await keepRecovery.current?.())) return false;
+      allowExit.current = true;
+      return true;
+    };
+    return () => { delete control.keep; };
+  });
   usePreventRemove(dirty || memoryChanged(memoryEdit) || busy || hasLocalPhotos || photoBusy, ({ data }) => {
     if (allowExit.current) { navigation.dispatch(data.action); return; }
     if (localPhotos.isBusy()) { Alert.alert('Preparing photo', 'Wait for photo preparation to finish before leaving.'); return; }
@@ -219,6 +235,8 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
       if (savingSettings) setSettingsOpen(false);
       return;
     }
+    // Every server write and upload needs a current terms acceptance.
+    if (termsRef?.current.allowed?.() === false) { setRepublishReset(value => value + 1); return; }
     lock.current = true; setBusy(true); setError(null); setMessage(null); setAttemptedStatus(status);
     const generation = focus.current.generation;
     const pendingPhotos = { ...localPhotos.candidates };
@@ -405,18 +423,19 @@ export function DraftShortcuts({ ownerId, keyboardHidden = false }: { ownerId: s
       </ScrollView> : <Text style={ui.body}>Your saved drafts will appear here.</Text>}
   </View>;
 }
-function DraftEditorEntry({ id, ownerId, keyboardOpen, editingPublished = false }: { id: string; ownerId: string; keyboardOpen: boolean; editingPublished?: boolean }) {
+function DraftEditorEntry({ id, ownerId, keyboardOpen, editingPublished = false, termsRef }: { termsRef?: TermsControlRef; id: string; ownerId: string; keyboardOpen: boolean; editingPublished?: boolean }) {
   const [revision, setRevision] = useState(0);
   const loader = useCallback((signal: AbortSignal) => { void revision; return loadEditableDraft(id, ownerId, signal, editingPublished); }, [id, ownerId, revision, editingPublished]);
   const draft = useLoad(loader);
   useBuddyScreen({ suppressed: draft.loading || !draft.data });
-  if (!draft.loading && draft.data) return <NewJourneyEditor key={id + ':' + revision} ownerId={ownerId} initial={draft.data} keyboardOpen={keyboardOpen} onReload={() => setRevision(value => value + 1)} />;
+  if (!draft.loading && draft.data) return <NewJourneyEditor key={id + ':' + revision} ownerId={ownerId} initial={draft.data} termsRef={termsRef} keyboardOpen={keyboardOpen} onReload={() => setRevision(value => value + 1)} />;
   return <SafeAreaView edges={['top']} style={{ flex: 1 }}><ScreenHeader title="Your journey" back compact /><View style={ui.list}>
     {draft.loading ? <BrandedLoading message={editingPublished ? 'Opening your published journey…' : 'Opening your private journey…'} /> : <Message title={editingPublished ? 'Journey unavailable' : 'Draft unavailable'} body={draft.error || 'This journey is not available for editing.'} retry={draft.retry} />}
   </View></SafeAreaView>;
 }
 export default function CreateScreen() {
   const router = useRouter(), auth = useSessionState(), prompted = useRef(false);
+  const terms = useRef({});
   const [focus, setFocus] = useState<{ ownerId: string | undefined; place: Place | null; version: number } | null>(null);
   const [dismissSearchVersion, setDismissSearchVersion] = useState(0), [keyboardOpen, setKeyboardOpen] = useState(false);
   const userId = auth.session?.user.id;
@@ -436,8 +455,9 @@ export default function CreateScreen() {
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><Stack.Screen options={{ statusBarStyle: 'light' }} /><View style={ui.page} onTouchStart={!draftId ? () => setDismissSearchVersion(n => n + 1) : undefined}>{draftId ? (!auth.session || auth.loading) && <SafeAreaView edges={['top']}><ScreenHeader title="Your journey" back compact /></SafeAreaView> : <CreateJourneyHeader destination={focus?.ownerId === userId ? focus?.place : null} destinationVersion={focus?.version} keyboardOpen={keyboardOpen} />}
     {params.guide === 'memory' && !auth.loading && auth.session && <FirstOutcomeHint key={draftId ?? 'new'} title={draftId ? 'Add your first memory' : 'Start with the journey behind your memory'}>{draftId ? 'Add a stop to your journey. Give the moment a name or note, then save your changes when ready. A photo and location are optional.' : 'Choose a destination and title, then create a private journey. You can add your first memory next. Photos are optional; nothing is saved until you choose to save.'}</FirstOutcomeHint>}
     {auth.loading ? <ActivityIndicator color={appTheme.accent} /> : !auth.session ? <View style={ui.list}><Message title="Make your next chapter" body="Sign in to create a journey. Nothing is created until you save or publish." retry={() => router.push({ pathname: '/auth', params: { context: 'create' } })} action="Sign in to create" /></View>
-      : draftId ? <DraftEditorEntry key={auth.session.user.id + ':' + draftId + ':' + editingPublished} id={draftId} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} editingPublished={editingPublished} />
-        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor key={auth.session.user.id} ownerId={auth.session.user.id} onDestinationFocus={focusDestination} dismissSearchVersion={dismissSearchVersion} keyboardOpen={keyboardOpen} />}
+      : draftId ? <DraftEditorEntry termsRef={terms} key={auth.session.user.id + ':' + draftId + ':' + editingPublished} id={draftId} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} editingPublished={editingPublished} />
+        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} onDestinationFocus={focusDestination} dismissSearchVersion={dismissSearchVersion} keyboardOpen={keyboardOpen} />}
+    {!auth.loading && auth.session && <ScreenTermsGate key={auth.session.user.id} userId={auth.session.user.id} controlRef={terms} />}
   </View></SafeAreaView>;
 }
 

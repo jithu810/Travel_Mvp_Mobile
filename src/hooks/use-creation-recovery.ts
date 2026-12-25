@@ -7,10 +7,11 @@ import { memoryChanged, type MemoryEdit } from '@/lib/create/memory';
 import { randomUUID } from '@/lib/create/id';
 import type { CreateForm } from '@/lib/create/model';
 // onRestore returns false when the editor is busy and ignored the restore.
-type Options = { userId: string; form: CreateForm; memoryEdit: MemoryEdit | null; dirty: boolean; hasLocalPhotos: boolean; onRestore: (recovery: Recovery) => boolean };
+// keepRef receives a function that writes the copy now; false means unsaved work could not be kept.
+type Options = { keepRef?: { current: (() => Promise<boolean>) | null }; userId: string; form: CreateForm; memoryEdit: MemoryEdit | null; dirty: boolean; hasLocalPhotos: boolean; onRestore: (recovery: Recovery) => boolean };
 // Keeps a private on-device copy of unsaved editor work and offers it back once when the
 // editor opens. Restore and Discard are always the user's choice; nothing is saved here.
-export function useCreationRecovery({ userId, form, memoryEdit, dirty, hasLocalPhotos, onRestore }: Options) {
+export function useCreationRecovery({ userId, form, memoryEdit, dirty, hasLocalPhotos, onRestore, keepRef }: Options) {
   const [debounce] = useState(() => createRecoveryDebounce());
   const [found, setFound] = useState<Recovery | null>(null), [focused, setFocused] = useState(false);
   const ready = useRef(false), shown = useRef(false), mounted = useRef(true), restore = useRef(onRestore);
@@ -54,6 +55,18 @@ export function useCreationRecovery({ userId, form, memoryEdit, dirty, hasLocalP
       } },
     ], { cancelable: false });
   }, [found, focused, userId, write]);
+  useEffect(() => {
+    if (!keepRef) return;
+    keepRef.current = async () => {
+      const current = latest.current;
+      if (!current.dirty && !memoryChanged(current.memoryEdit)) return true;
+      // With a restore offer still open, writing now could replace the copy being offered.
+      if (!ready.current) return false;
+      debounce.cancel();
+      return creationRecovery.save(userId, current.form, current.memoryEdit, current.hasLocalPhotos);
+    };
+    return () => { keepRef.current = null; };
+  }, [keepRef, userId, debounce]);
   // After a save or an explicit discard the private copy is removed.
   return useCallback((id = latest.current.form.id) => { debounce.cancel(); void creationRecovery.clear(userId, id); }, [debounce, userId]);
 }

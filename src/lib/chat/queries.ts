@@ -7,6 +7,7 @@ const unavailable = 'Chat is not available in this build yet.';
 const signIn = 'Sign in to use chat.';
 const loadFailed = 'Couldn’t load chats. Please retry.';
 const unconfirmed = 'Not sent yet. It will retry.';
+const blockBusy = 'Couldn’t confirm that. Please retry.';
 const states: ChatState[] = ['active', 'request', 'pending', 'blocked', 'declined', 'none'];
 // Fixed server texts that are safe to show as-is (they never contain message text).
 const serverMessages = ['Message is empty', 'Message is too long', 'Unblock to send a message', 'Cannot message yourself',
@@ -14,7 +15,7 @@ const serverMessages = ['Message is empty', 'Message is too long', 'Unblock to s
   'Too many messages. Please try later.', 'Too many requests. Please try later.', 'Too many reports. Please try later.',
   'Wait for a reply before sending more messages.', 'Details are too long'];
 const safeMessages = [unavailable, signIn, loadFailed, unconfirmed, 'Chat request cancelled. Please retry.', 'Invalid chat action.',
-  'Couldn’t verify chat. Please retry.', ...serverMessages];
+  'Couldn’t verify chat. Please retry.', blockBusy, ...serverMessages];
 
 function validCommand(command: ChatCommand) {
   const target = 'targetId' in command && command.targetId !== undefined ? isJourneyId(command.targetId) && !('conversationId' in command && command.conversationId)
@@ -69,8 +70,13 @@ export function chatPort(userId: string): ChatPort {
     }
   }
   async function rpc(name: string, args: Record<string, unknown>, signal: AbortSignal, write: boolean) {
-    const { data, error } = await client!.rpc(name, args).abortSignal(signal);
+    const call = () => client!.rpc(name, args).abortSignal(signal);
+    let { data, error } = await call();
+    // A block can lose a database lock race (deadlock or lock timeout): try once more.
+    const busy = () => args.action === 'block' && (error?.code === '40P01' || error?.code === '55P03');
+    if (busy() && !signal.aborted) ({ data, error } = await call());
     if (error) {
+      if (busy()) throw new Error(blockBusy);
       if (error.code === 'PGRST202' || error.code === '42883') throw new Error(unavailable);
       if (error.code === '28000') throw new Error(signIn);
       if (serverMessages.includes(error.message)) throw new Error(error.message);

@@ -22,6 +22,7 @@ const inboxItem = (patch = {}) => ({ id: requestId, person: { id: peer, username
 function uiHarness(patch = {}) {
   let cursor = 0;const slots = [], calls = [], routes = [], announced = [];
   let actResult;
+  const blockList = { ready: false, ids: new Set() };
   const controller = { requestFriend: () => calls.push(['request']), act: (id, command) => { calls.push([id, command]);return actResult; }, load: () => calls.push(['read']),
     select: collection => { state = { ...state, collection };calls.push(['select', collection]); }, close: () => { state = { ...state, collection: null }; }, retryList: () => calls.push(['retry-list']), more: () => calls.push(['more']) };
   let state = { summary: summary(), owner: false, auth: { loading: false, session: { user: { id: viewer } } }, loading: false, busy: null, uncertain: false, error: null, message: null, collection: null, items: [], nextCursor: null, listLoading: false, listError: null, ...patch, controller };
@@ -29,13 +30,14 @@ function uiHarness(patch = {}) {
   const { ProfileStatsRow } = load('src/components/profile/profile-stats-row.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, './profile-styles': { profileUIStyles: {} } });
   const { ProfileConnections } = load('src/components/profile/profile-connections.tsx', {
     '@/components/profile/profile-stats-row': { ProfileStatsRow },
+    '@/hooks/use-blocked-creators': { useBlockedCreators: () => ({ ...blockList }) },
     'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); }, useRef: value => { const index = cursor++;slots[index] ??= { current: value };return slots[index]; } },
     'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) },
     '@/hooks/use-profile-connections': { useProfileConnections: () => state }, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' }, primaryControl: { backgroundColor: '#64c' } }, '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
   });
   const render = (compact = false, onChanged, stats, openInbox) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged, stats, openInbox }); };
-  return { render, calls, routes, announced, state: () => state, set: patch => { state = { ...state, ...patch }; }, setActResult: value => { actResult = value; } };
+  return { render, blockList, calls, routes, announced, state: () => state, set: patch => { state = { ...state, ...patch }; }, setActResult: value => { actResult = value; } };
 }
 const button = (tree, label) => nodes(tree).find(node => node.type === 'Pressable' && node.props.accessibilityLabel === label);
 
@@ -237,4 +239,16 @@ test('P44: openInbox from the Home bell opens the owner Inbox once per request; 
   const visitor = uiHarness({ owner: false });
   visitor.render(true, undefined, undefined, 1);
   assert.ok(!visitor.calls.some(call => call[0] === 'select'));
+});
+
+test('a block or unblock rereads the connection summary and counts once; the first known list does not', () => {
+  const h = uiHarness({ owner: true });let changed = 0;const onChanged = () => { changed++; };
+  const reads = () => h.calls.filter(call => call[0] === 'read').length;
+  h.render(true, onChanged);
+  h.blockList.ready = true;h.render(true, onChanged);h.render(true, onChanged);
+  assert.equal(reads(), 0);
+  h.blockList.ids = new Set([peer]);h.render(true, onChanged);h.render(true, onChanged);
+  assert.equal(reads(), 1);assert.equal(changed, 1);
+  h.blockList.ids = new Set();h.render(true, onChanged);
+  assert.equal(reads(), 2);assert.equal(changed, 2);
 });

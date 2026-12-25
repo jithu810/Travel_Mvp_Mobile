@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 
+const noneBlocked = { ids: new Set() };
 function load(path, modules = {}) {
   const exports = {};
   const source = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: {
@@ -105,6 +106,7 @@ function harness() {
     'expo-router': { Stack: { Screen: 'Stack' }, useLocalSearchParams: () => ({ session: token }),
       useFocusEffect: callback => hooks.useEffect(() => focus ? callback() : undefined, [focus, callback]) },
     'react-native-safe-area-context': { SafeAreaView: 'Safe' }, './journey/[id]': { JourneyStoryContent: 'Story' },
+    '@/hooks/use-blocked-creators': { useBlockedCreators: () => noneBlocked },
     '@/hooks/session-context': { useSessionState: () => ({ loading: false, session: account ? { user: { id: account } } : null }) },
     '@/hooks/use-load': { useLoad }, '@/components/branded-loading': { BrandedLoading: 'Loading' },
     '@/components/discovery/ui': { Message: 'Message', ScreenHeader: 'Header', ui: {} },

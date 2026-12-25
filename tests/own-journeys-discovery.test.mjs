@@ -202,7 +202,8 @@ const signedOut = { session: null, loading: false, error: null };
 const restoring = { session: null, loading: true, error: null };
 const fixture = () => entries([row(1, U, { title: 'Kerala coast', destination_name: 'Kerala' }), row(2, other, { destination_name: 'Goa' }), row(3, V, { destination_name: 'Kerala' })]);
 const ownOnly = () => entries([row(1, U), row(2, U)]);
-const viewerHook = (h, getAuth, timers) => load('src/hooks/use-discovery-viewer.ts', { react: h.hooks, './session-context': { useSessionState: () => getAuth() }, '@/lib/discovery/model': model }, timers);
+const noneBlocked = { ids: new Set(), ready: true };
+const viewerHook = (h, getAuth, timers) => load('src/hooks/use-discovery-viewer.ts', { react: h.hooks, './session-context': { useSessionState: () => getAuth() }, './use-blocked-creators': { useBlockedCreators: () => noneBlocked }, '@/lib/discovery/model': model }, timers);
 const shared = { 'react/jsx-runtime': runtime, 'react-native': native, '@/lib/discovery/model': model };
 function searchScreen(h, getAuth, getView, publicLoader, extra = {}) {
   return load('src/app/search.tsx', { '@/hooks/use-signed-covers': { useSignedCovers: journeys => journeys },
@@ -370,11 +371,11 @@ test('Home shows the only-own empty copy and the panel renders it in place of th
 test('source: Home and Search derive the filter from the session user; detail/profile/story loaders untouched', () => {
   const home = readFileSync('src/app/discover.tsx', 'utf8'), search = readFileSync('src/app/search.tsx', 'utf8'), hook = readFileSync('src/hooks/use-discovery-viewer.ts', 'utf8');
   assert.ok(home.includes('useLoad(loadDiscoveryEntries)') && home.includes('const viewer = useDiscoveryViewer()'));
-  assert.ok(home.includes('hideViewerJourneys(state.data || [], viewer.id)'));
+  assert.ok(home.includes('hideViewerJourneys(state.data || [], viewer.id, viewer.blocked)'));
   assert.ok(home.includes('loading={state.loading || (viewer.pending && !state.error)}'));
   assert.ok(hook.includes('const auth = useSessionState()') && hook.includes('discoveryViewer(auth, timedOut)'));
   assert.ok(search.includes('useLoad(loadDiscoveryEntries)') && search.includes('const viewer = useDiscoveryViewer()'));
-  assert.ok(search.includes('discoveryJourneys(state.data || [], viewer.id, query)'));
+  assert.ok(search.includes('discoveryJourneys(state.data || [], viewer.id, query, viewer.blocked)'));
   assert.ok(search.includes('loadSavedJourneys(userId, signal)'), 'Saved stays account-scoped');
   const queriesSource = readFileSync('src/lib/discovery/queries.ts', 'utf8');
   assert.ok(queriesSource.includes("collections.get('public', signal,"), 'cache key stays viewer-independent');
@@ -384,6 +385,6 @@ test('source: Home and Search derive the filter from the session user; detail/pr
   walk('src');
   assert.deepEqual(users.sort(), ['src/app/discover.tsx', 'src/app/search.tsx', 'src/hooks/use-discovery-viewer.ts', 'src/lib/discovery/model.ts', 'src/lib/discovery/queries.ts']);
   assert.ok(readFileSync('src/app/journey/[id].tsx', 'utf8').includes("import { loadPublicJourney } from '@/lib/discovery/queries'"));
-  assert.ok(/export async function loadPublicJourney\(id: string, signal: AbortSignal\)[\s\S]*journey_filter: id[\s\S]*normalizePublicJourney/.test(queriesSource));
+  assert.ok(/export async function loadPublicJourney\(id: string, signal: AbortSignal\)[\s\S]*journey_filter: id[\s\S]*normalizeDiscoveryEntry/.test(queriesSource));
   assert.ok(readFileSync('src/app/profile/[username].tsx', 'utf8').includes("from '@/lib/profile/queries'"));
 });

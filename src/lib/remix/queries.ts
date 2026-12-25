@@ -61,7 +61,7 @@ export async function loadDraftSourceCards(ids: readonly string[], signal: Abort
     const timer = setTimeout(abort, draftSourceTimeout);
     try {
       const card = await loadPublicJourneyCard(id, controller.signal);
-      cards.set(id, card ? { title: card.title, creatorName: card.creatorName } : null);
+      cards.set(id, card ? { title: card.title, creatorName: card.creatorName, ...(card.creatorId ? { creatorId: card.creatorId } : {}) } : null);
     } catch { /* Falls back to the generic Remix credit. */ }
     finally { clearTimeout(timer); signal.removeEventListener('abort', abort); }
   }, signal);
@@ -84,9 +84,14 @@ export async function loadPrivateDrafts(userId: string, signal: AbortSignal, opt
   });
   return drafts;
 }
-// Attaches looked-up parents; drafts without a result keep the generic credit.
-export function withDraftSources(drafts: readonly PrivateDraftSummary[], cards: ReadonlyMap<string, RemixSource | null>): PrivateDraftSummary[] {
-  return drafts.map(draft => draft.sourceId && cards.has(draft.sourceId) ? { ...draft, source: cards.get(draft.sourceId) } : draft);
+// Attaches looked-up parents; drafts without a result keep the generic credit. A blocked creator's
+// journey reads as no longer public. Applied at render, so the cached cards stay unfiltered.
+export function withDraftSources(drafts: readonly PrivateDraftSummary[], cards: ReadonlyMap<string, RemixSource | null>, blocked?: ReadonlySet<string>): PrivateDraftSummary[] {
+  return drafts.map(draft => {
+    if (!draft.sourceId || !cards.has(draft.sourceId)) return draft;
+    const source = cards.get(draft.sourceId);
+    return { ...draft, source: source?.creatorId && blocked?.has(source.creatorId) ? null : source };
+  });
 }
 export async function remixJourney(sourceId: string, userId: string): Promise<string> {
   const controller = new AbortController();

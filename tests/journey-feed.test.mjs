@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 
+const noneBlocked = { ids: new Set() };
 function load(file, modules = {}) {
   const exports = {};
   new Function('require', 'exports', ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText)(name => {
@@ -127,6 +128,7 @@ function routeHarness({ nextDetail = raw(2) } = {}) {
     react: hooks, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native,
     'expo-router': { Stack: { Screen: 'StackScreen' }, useLocalSearchParams: () => ({ session: token }), useFocusEffect: fn => hooks.useEffect(() => focused ? fn() : undefined, [fn, focused]) },
     'react-native-safe-area-context': { SafeAreaView: 'Safe' }, './journey/[id]': { JourneyStoryContent: 'Story' },
+    '@/hooks/use-blocked-creators': { useBlockedCreators: () => noneBlocked },
     '@/hooks/session-context': { useSessionState: () => ({ session: account ? { user: { id: account } } : null, loading: false }) },
     '@/hooks/use-load': { useLoad }, '@/components/branded-loading': { BrandedLoading: 'Loading' },
     '@/components/discovery/ui': { Message: 'Message', ScreenHeader: 'Header', ui: {} },

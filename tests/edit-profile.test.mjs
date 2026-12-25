@@ -71,11 +71,12 @@ function editorHarness(){let slots=[],cursor=0,effects=[],updates=0,uploadCount=
   const react={useState:init=>{const i=cursor++;if(!(i in slots))slots[i]=typeof init==='function'?init():init;return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v;}];},useRef:init=>{const i=cursor++;return slots[i]??={current:init};},useMemo:memo,useCallback:(fn,deps)=>memo(()=>fn,deps),useEffect:(fn,deps)=>{const i=cursor++;if(!slots[i]||deps.some((d,j)=>d!==slots[i][j])){slots[i]=deps;effects.push(fn);}}};
   const native=Object.fromEntries(['View','Text','TextInput','Pressable','ScrollView','KeyboardAvoidingView','ActivityIndicator'].map(n=>[n,n]));native.StyleSheet={create:s=>s};native.Platform={OS:'android'};native.Alert={alert:(...args)=>alerts.push(args)};
   const modules={'react':react,'react-native':native,'expo-router':{useRouter:()=>({replace:r=>routes.push(r),push:r=>routes.push(r),canGoBack:()=>true,back:()=>routes.push('back')}),useNavigation:()=>({dispatch:r=>routes.push(r)}),useFocusEffect:()=>{}},'expo-router/react-navigation':{usePreventRemove:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
-    '@/components/discovery/ui':{Action:'Action',Message:'Message',ui:{},colors:{}},'@/components/discovery/journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/hooks/session-context':{useSessionState:()=>({session:{user:{id:uid}}})},'@/hooks/use-load':{useLoad:()=>({data:profile})},'@/hooks/use-local-photos':{useLocalPhotos:()=>photos},'@/lib/profile/edit-model':model,
+    '@/components/discovery/ui':{Action:'Action',Message:'Message',ui:{},colors:{}},'@/components/discovery/journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{useSessionState:()=>({session:{user:{id:uid}}})},'@/hooks/use-load':{useLoad:()=>({data:profile})},'@/hooks/use-local-photos':{useLocalPhotos:()=>photos},'@/lib/profile/edit-model':model,
     '@/lib/profile/edit-queries':{loadOwnProfile:async()=>profile,uploadProfileAvatar:async()=>{uploadCount++;return 'profile-avatars/'+uid+'/new.jpg';},updateOwnProfile:async input=>{updates++;if(fail)throw fail;return new Promise(resolve=>{resolveUpdate=()=>resolve({...input,id:uid,avatarPreview:'https://test/new'});});}}};
   const {ProfileEditor}=load('src/app/profile/edit.tsx',modules);
-  const render=()=>{cursor=0;effects=[];const tree=ProfileEditor({profile,ownerId:uid,onReload:()=>routes.push('reload')});effects.forEach(f=>f());return tree;};
-  return {render,routes,alerts,photos,updates:()=>updates,uploads:()=>uploadCount,setFail:e=>fail=e,finish:()=>resolveUpdate()};
+  const termsRef={current:{}};
+  const render=()=>{cursor=0;effects=[];const tree=ProfileEditor({profile,ownerId:uid,termsRef,onReload:()=>routes.push('reload')});effects.forEach(f=>f());return tree;};
+  return {render,termsRef,routes,alerts,photos,updates:()=>updates,uploads:()=>uploadCount,setFail:e=>fail=e,finish:()=>resolveUpdate()};
 }
 test('editor prefills, selects a local preview without upload, locks Save, confirms actual save then returns to refreshed Account',async()=>{
   const h=editorHarness();let tree=h.render();assert.deepEqual(all(tree,'TextInput').map(n=>n.props.value),['Real name','real_user','Real bio']);
@@ -93,4 +94,13 @@ test('editor validation/failure keeps input and candidate; uncertain saves block
   all(tree,'TextInput')[1].props.onChangeText('valid_name');h.photos.candidates.avatar=photo;h.setFail(new model.ProfileEditFailure('Save unconfirmed',true));tree=h.render();all(tree,'Action')[0].props.onPress();await new Promise(setImmediate);tree=h.render();
   assert.equal(all(tree,'TextInput')[1].props.value,'valid_name');assert.equal(h.photos.candidates.avatar,photo);assert.equal(all(tree,'Action').find(n=>n.props.label==='Save Changes').props.disabled,true);
   all(tree,'Action').find(n=>n.props.label==='Reload saved profile').props.onPress();h.alerts.at(-1)[2].find(b=>b.text==='Reload').onPress();assert.equal(h.routes.at(-1),'reload');
+});
+
+test('terms gate on Edit profile: typed text survives, and nothing is uploaded or saved until accepted',async()=>{
+  const h=editorHarness();let tree=h.render();assert.equal(h.termsRef.current.keep(),true,'Untouched form can be left');
+  all(tree,'TextInput')[0].props.onChangeText('Updated name');h.photos.candidates.avatar=photo;tree=h.render();
+  assert.equal(h.termsRef.current.keep(),false,'Unsaved edits keep the screen open');
+  h.termsRef.current.allowed=()=>false;tree=h.render();all(tree,'Action').find(n=>n.props.label==='Save Changes').props.onPress();await new Promise(setImmediate);
+  assert.equal(h.uploads(),0);assert.equal(h.updates(),0);assert.equal(all(h.render(),'TextInput')[0].props.value,'Updated name');
+  h.termsRef.current.allowed=()=>true;all(h.render(),'Action').find(n=>n.props.label==='Save Changes').props.onPress();await new Promise(setImmediate);assert.equal(h.updates(),1);
 });

@@ -87,7 +87,7 @@ function screenHarness(initial, photoState = {}, buddyEvents = [], recoveryStora
     'react-native':{Alert:{alert:(...args)=>alerts.push(args)},...nativeOverrides},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
     '@/components/discovery/ui':ui,'@/components/create/place-picker':{PlacePicker:'PlacePicker',formStyles:{}},
     '@/components/create/quick-journey-setup':{QuickJourneySetup:'QuickJourneySetup'},'@/lib/create/editor-model':editor,
-    '@/components/journey/map/journey-map':{JourneyMap:'JourneyMap'},'@/hooks/session-context':{useSessionState:()=>({loading:false,session:{user:{id:uid}}})},'@/hooks/use-load':{useLoad:()=>({data:{'journey-media/raw/stop.png':'https://signed.test/stop'},error:null})},'@/lib/remix/queries':{},
+    '@/components/journey/map/journey-map':{JourneyMap:'JourneyMap'},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{useSessionState:()=>({loading:false,session:{user:{id:uid}}})},'@/hooks/use-load':{useLoad:()=>({data:{'journey-media/raw/stop.png':'https://signed.test/stop'},error:null})},'@/lib/remix/queries':{},
     '@/lib/create/model':model,'@/lib/create/queries':{saveNewJourney:async payload=>{writes.push(payload);if(pending)await pending;if(fail)throw new model.SaveFailure('This journey changed. Reload saved draft.',uncertain);return {id,status:payload.status,updated_at:'2026-10-14T12:00:00Z'};}},
   };
   // Optional: wire the real on-device recovery hook to a synthetic storage port.
@@ -416,7 +416,7 @@ test('private history resumes actual drafts and keeps all-drafts, empty, loading
     '@/components/create/photo-field':{},'@/components/create/memory-editor-sheet':{},'@/components/create/memory-row':{},'@/lib/create/memory':{},
     '@/lib/discovery/model':{},'expo-router/react-navigation':{},'@/components/create/quick-journey-setup':{},'@/lib/create/editor-model':{},
     '@/lib/create/id':{},'react-native-safe-area-context':{},'@/components/discovery/ui':ui,'@/components/create/place-picker':{},
-    '@/components/journey/map/journey-map':{},'@/hooks/session-context':{},'@/lib/create/model':{},'@/lib/create/queries':{},
+    '@/components/journey/map/journey-map':{},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{},'@/lib/create/model':{},'@/lib/create/queries':{},
     'expo-router':{useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:fn=>fn()},
     '@/hooks/use-load':{useLoad:()=>({...state,refresh:()=>refreshes++})},'@/lib/remix/queries':{},
   };
@@ -641,7 +641,7 @@ test('static horizontal history keeps a left-aligned heading, every draft, and n
     '@/components/create/photo-field':{},'@/components/create/memory-editor-sheet':{},'@/components/create/memory-row':{},'@/lib/create/memory':{},
     '@/lib/discovery/model':{},'expo-router/react-navigation':{},'@/components/create/quick-journey-setup':{},'@/lib/create/editor-model':{},
     '@/lib/create/id':{},'react-native-safe-area-context':{},'@/components/discovery/ui':ui,'@/components/create/place-picker':{},
-    '@/components/journey/map/journey-map':{},'@/hooks/session-context':{},'@/lib/create/model':{},'@/lib/create/queries':{},
+    '@/components/journey/map/journey-map':{},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{},'@/lib/create/model':{},'@/lib/create/queries':{},
     'expo-router':{useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:fn=>fn()},
     '@/hooks/use-load':{useLoad:()=>({data:entries,refresh(){}})},'@/lib/remix/queries':{},
     '@/hooks/use-discovery-sheet':{useDiscoverySheet:()=>{throw Error('Create history must not attach sheet gestures');}},
@@ -1228,4 +1228,33 @@ test('U8 saved-draft guidance describes adding a stop without inventing an Add m
   assert.match(hint.props.children, /^Add a stop to your journey\./);
   assert.doesNotMatch(hint.props.children, /Open Add memory/);
   assert.equal(h.writes.length, 0);
+});
+
+test('terms gate on Create: no write without acceptance; leaving keeps the recovery copy with no discard prompt',async()=>{
+  const recovery=load('src/lib/create/recovery.ts',{}),key=recovery.recoveryKey(uid,id);
+  const initial={...model.newForm(id),title:'Saved',destination:place,traveler:'solo',updatedAt:'2026-10-14T10:00:00Z',stops:[]};
+  const data=new Map([[key,JSON.stringify(recovery.buildSnapshot(uid,{...initial,title:'Recovered'},null,false,Date.now()))]]);
+  let full=false;const storage={getItem:async k=>data.get(k)??null,setItem:async(k,v)=>{if(full)throw Error('full');data.set(k,v);},removeItem:async k=>{data.delete(k);},getAllKeys:async()=>[...data.keys()]};
+  let allowed=false;const termsRef={current:{allowed:()=>allowed}};
+  const h=screenHarness(initial,{},[],storage);const render=()=>h.render({termsRef});
+  render();await new Promise(setImmediate);await new Promise(setImmediate);render();
+  assert.equal(await termsRef.current.keep(),true,'Nothing typed: leaving is free');
+  h.alerts.find(a=>a[0]==='Restore unsaved changes?')[2].find(b=>b.text==='Restore').onPress();render();let tree=render();
+  all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await new Promise(setImmediate);
+  assert.equal(h.writes.length,0);
+  data.delete(key);full=true;
+  assert.equal(await termsRef.current.keep(),false,'A failed device write keeps the screen open');
+  render();h.prevented().callback({data:{action:'leave'}});
+  assert.deepEqual(h.dispatches,[]);assert.equal(h.alerts.at(-1)[0],'Discard unsaved changes?','Back still asks');
+  h.alerts.length=0;full=false;
+  assert.equal(await termsRef.current.keep(),true);
+  assert.match(data.get(key),/Recovered/,'Copy written before leaving');
+  render();h.prevented().callback({data:{action:'leave'}});await new Promise(setImmediate);
+  assert.deepEqual(h.dispatches,['leave']);assert.equal(h.alerts.some(a=>a[0]==='Discard unsaved changes?'),false);assert.ok(data.has(key));
+});
+test('terms gate on Create: unsaved photos cannot be kept in a device copy, so the screen stays',async()=>{
+  const initial={...model.newForm(id),title:'Saved',destination:place,traveler:'solo',updatedAt:'2026-10-14T10:00:00Z',stops:[]};
+  const termsRef={current:{}};
+  const h=screenHarness(initial,{candidates:{cover:{uri:'file://cover.png'}}});h.render({termsRef});
+  assert.equal(await termsRef.current.keep(),false);assert.equal(h.uploads.length,0);
 });

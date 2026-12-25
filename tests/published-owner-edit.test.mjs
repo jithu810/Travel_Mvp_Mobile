@@ -39,7 +39,7 @@ function nodes(tree, type) {
   if(!tree || typeof tree!=='object')return [];
   return [...(tree.type===type?[tree]:[]),...[tree.props?.children].flat(Infinity).flatMap(child=>nodes(child,type))];
 }
-function optionsHarness(user = owner, creatorId = owner) {
+function optionsHarness(user = owner, creatorId = owner, terms = {require:run=>run(),cancel(){},sheet:null,open:false}) {
   const slots=[],routes=[],effects=[];let cursor=0,currentUser=user,loading=false;
   const memo=(fn,deps)=>{const i=cursor++;if(!slots[i]||deps.some((v,n)=>v!==slots[i].deps[n]))slots[i]={value:fn(),deps};return slots[i].value;};
   const react={useEffect:()=>{},useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value;}];},
@@ -51,6 +51,7 @@ function optionsHarness(user = owner, creatorId = owner) {
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'expo-router':{useRouter:()=>({push:value=>routes.push(value)}),useFocusEffect:fn=>{const i=cursor++;if(slots[i]?.fn!==fn){slots[i]?.cleanup?.();slots[i]={fn,cleanup:fn()};effects.push(slots[i]);}}},
     '@/theme/dark-pilot':{usePilotColor:()=>value=>value,darkPilotStyles:value=>value},'@/theme/mobile-theme':{primaryControl:{}},
     './journey-action-icon':{JourneyActionIcon:'JourneyActionIcon'},'../discovery/ui':{Action:'Action',colors:{},ui:{}},
+    '@/components/safety/terms-gate':{useTermsGate:()=>terms},
     '@/hooks/session-context':{useSessionState:()=>({loading,session:currentUser?{user:{id:currentUser}}:null})},
     '@/hooks/action-intent':{useActionIntent:()=>({pending:null,begin:()=>true})},'@/lib/remix/model':{remixStore:store},
     './story-sheet':{StorySheet:'StorySheet'},'@/lib/remix/queries':{remixJourney(){throw Error('Edit cannot call Remix');}},
@@ -223,4 +224,13 @@ test('precise recovery version equality accepts timezone and trailing-zero equiv
  }
  const wholeSecond={...current,updatedAt:'2026-11-01T10:00:00Z'};
  assert.equal(recovery.hasSameBaseVersion(recovery.buildSnapshot(owner,wholeSecond,null,false,Date.now()),{...wholeSecond,updatedAt:'2026-11-01T10:00:00.000000+00:00'}),true);
+});
+
+test('remix: busy while the terms check runs, and leaving the screen cancels it',()=>{
+  let cancelled=0;
+  const h=optionsHarness(other,owner,{require(){},cancel:()=>{cancelled++;},sheet:null,open:true});
+  nodes(h.render(),'Pressable')[0].props.onPress();
+  const button=nodes(h.render(),'Pressable').find(n=>n.props.accessibilityLabel==='Save an editable copy');
+  assert.equal(button.props.disabled,true,'No second copy while the terms are being checked');
+  h.blur();assert.equal(cancelled,1);
 });

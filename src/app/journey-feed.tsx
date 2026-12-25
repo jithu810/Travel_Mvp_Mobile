@@ -4,6 +4,7 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { JourneyStoryContent } from './journey/[id]';
 import { useSessionState } from '@/hooks/session-context';
+import { useBlockedCreators } from '@/hooks/use-blocked-creators';
 import { useLoad } from '@/hooks/use-load';
 import { BrandedLoading } from '@/components/branded-loading';
 import { Message, ScreenHeader, ui } from '@/components/discovery/ui';
@@ -17,6 +18,7 @@ export default function JourneyFeedScreen() {
   const token = typeof params.session === 'string' ? params.session : '';
   const auth = useSessionState();
   const account = auth.session?.user.id || 'anonymous';
+  const blockedCreators = useBlockedCreators(auth.session?.user.id ?? null).ids;
   const session = !auth.loading && !auth.error ? journeyFeedSessions.get(token, account) : null;
   const [index, setIndex] = useState(session?.index || 0);
   const [focused, setFocused] = useState(false);
@@ -68,10 +70,10 @@ export default function JourneyFeedScreen() {
     const card = await loadPublicJourneyCard(id, requestSignal);
     if (!card) { journeyDetailCache.clear(); return null; }
     const raw = await journeyDetailCache.get(id, requestSignal, upstream => loadPublicJourneyMetadata(id, upstream));
-    if (!raw || requestSignal.aborted) return null;
+    if (!raw || requestSignal.aborted || (raw.creatorId && blockedCreators.has(raw.creatorId))) return null;
     return (await resolvePhotos([raw], requestSignal))[0];
     } finally { signal.removeEventListener('abort', abort); if (detailRequest.current === controller) detailRequest.current = null; }
-  }, [active, id, revision, account]);
+  }, [active, id, revision, account, blockedCreators]);
   const state = useLoad(loader);
   const refresh = useCallback(() => { journeyDetailCache.clear(); setRevision(value => value + 1); }, []);
   const onStop = useCallback((stop: string) => { if (id) journeyFeedSessions.selectStop(token, account, id, stop); }, [token, account, id]);
@@ -120,7 +122,7 @@ export default function JourneyFeedScreen() {
     const signal = controller.signal;
     void (async () => {
       const raw = await journeyDetailCache.get(next, signal, upstream => loadPublicJourneyMetadata(next, upstream));
-      if (!raw || signal.aborted) return;
+      if (!raw || signal.aborted || (raw.creatorId && blockedCreators.has(raw.creatorId))) return;
       // Sign and fetch only the first displayed photo; never preload the gallery.
       const remembered = session?.stops.get(next);
       const first = raw.stops.find(stop => stop.id === remembered) || raw.stops[0];
@@ -135,7 +137,7 @@ export default function JourneyFeedScreen() {
       await prefetchFirstImage(uri, signal, start, Image.abortPrefetch);
     })().catch(() => { /* Speculative failure never replaces the active journey. */ });
     return () => { controller.abort(); if (speculativeRequest.current === controller) speculativeRequest.current = null; };
-  }, [active, available, transitioning, state.loading, state.data, session, index, account]);
+  }, [active, available, transitioning, state.loading, state.data, session, index, account, blockedCreators]);
   return <SafeAreaView style={ui.safe} edges={state.data && active ? ['left', 'right', 'bottom'] : ['top', 'left', 'right', 'bottom']}>
     <Stack.Screen options={{ statusBarStyle: 'light' }} />
     {active && state.data ? <Animated.View style={[styles.page, { transform: [{ translateY: offset }] }]}><JourneyStoryContent key={id} journey={state.data} refresh={refresh} refreshing={state.refreshing} error={state.error}
