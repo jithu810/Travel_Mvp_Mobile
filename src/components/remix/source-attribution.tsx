@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Action, ui as lightUi } from '@/components/discovery/ui';
 import { useLoad } from '@/hooks/use-load';
+import { useSessionState } from '@/hooks/session-context';
+import { useBlockedCreators } from '@/hooks/use-blocked-creators';
 import { loadPublicJourneyCard } from '@/lib/discovery/queries';
 import { remixCredit, unavailableSourceCopy } from '@/lib/remix/model';
 import { theme } from '@/theme/mobile-theme';
@@ -19,20 +21,23 @@ export function SourceAttribution({ id, variant = 'draft', compact = false }: { 
   const router = useRouter();
   const loader = useCallback((signal: AbortSignal) => loadPublicJourneyCard(id, signal), [id]);
   const source = useLoad(loader);
+  const blocked = useBlockedCreators(useSessionState().session?.user.id ?? null).ids;
+  // A blocked creator's original reads as unavailable: no title, name or link.
+  const original = source.data?.creatorId && blocked.has(source.data.creatorId) ? null : source.data;
   const open = () => router.push({ pathname: '/journey/[id]', params: { id } });
   if (variant === 'draft') return <View style={{ gap: 10 }}>
-    <Text style={ui.body}>{source.loading ? 'Checking the original journey…' : remixCredit('Remix of', source.data)}</Text>
-    {source.data && <Action label="View original journey" onPress={open} />}
+    <Text style={ui.body}>{source.loading ? 'Checking the original journey…' : remixCredit('Remix of', original)}</Text>
+    {original && <Action label="View original journey" onPress={open} />}
     {source.error && <Action label="Retry source attribution" onPress={source.retry} />}
   </View>;
   if (variant === 'editor') {
-    const text = source.loading ? 'Checking the original journey…' : remixCredit('Remix of', source.data);
+    const text = source.loading ? 'Checking the original journey…' : remixCredit('Remix of', original);
     return source.error && !source.loading
       ? <Pressable accessibilityRole="button" accessibilityLabel={unavailableSourceCopy + ' Retry source attribution'} onPress={source.retry} style={s.retry}><Text numberOfLines={1} style={s.editor}>{unavailableSourceCopy} Retry ↻</Text></Pressable>
       : <Text numberOfLines={1} style={s.editor} accessibilityLiveRegion="polite">{text}</Text>;
   }
-  const text = source.loading ? 'Checking the original journey…' : remixCredit('Remixed from', source.data);
-  return source.data
+  const text = source.loading ? 'Checking the original journey…' : remixCredit('Remixed from', original);
+  return original
     ? <Pressable accessibilityRole="link" accessibilityLabel={text} accessibilityHint="Opens the original journey" onPress={open} style={({ pressed }) => [s.published, compact && s.compactPublished, pressed && { opacity: 0.7 }]}>
       <Text numberOfLines={2} style={[s.publishedText, compact && s.compactText]}>{text} <Text style={s.link}>↗</Text></Text>
     </Pressable>

@@ -20,6 +20,7 @@ function harness(rows, options={}) {
   },rpc(name,args){calls.push({name,args});return {range(start,end){calls.at(-1).range=[start,end];return {async abortSignal(signal){options.beforePage?.({listener,signal});if(options.pending)return new Promise(()=>{});return {data:options.malformed ? null : rows.slice(start,end+1),error:options.error};}};}};}};
   const {loadSavedJourneys}=load('src/lib/social/saved-queries.ts',{
     '../supabase/client':{supabase:client},'../discovery/model':model,
+    '../safety/blocked-list':{blockedIds:()=>new Set(options.blocked||[])},
     '../discovery/queries':{resolvePhotos:async (rows,signal)=>{assert.equal(signal.aborted,false);options.photos?.();return rows;}},
   });
   return {run:signal=>loadSavedJourneys(user,signal ?? new AbortController().signal),calls,cleaned:()=>cleaned,change:id=>listener('SIGNED_IN',id?{user:{id}}:null)};

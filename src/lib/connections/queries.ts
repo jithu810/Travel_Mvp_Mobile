@@ -94,7 +94,7 @@ export function connectionPort(targetId: string, userId: string, _accessToken?: 
     try {
       return await Promise.race([(async () => { await verify(); const result = await operation(controller.signal); check(); await verify(); return result; })(), deadline]);
     } catch (reason) {
-      const safeMessages = [unavailable, 'Sign in to use connections.', 'Connection changed. Refresh before trying again.',
+      const safeMessages = [unavailable, 'Sign in to use connections.', 'Connection changed. Refresh before trying again.', 'Notification unavailable',
         'Too many buddy requests. Please try later.', 'Connections request cancelled. Please retry.', 'Invalid connections list.', 'Invalid connection action.',
         'Couldn’t load connections. Please retry.', 'Couldn’t verify connections. Please retry.', 'Connection update unconfirmed. Refresh before trying again.'];
       const message = reason instanceof Error && safeMessages.includes(reason.message) ? reason.message
@@ -110,6 +110,8 @@ export function connectionPort(targetId: string, userId: string, _accessToken?: 
     const { data, error } = await client!.rpc(name, args).abortSignal(signal);
     if (error) {
       if (error.code === 'PGRST202' || error.code === '42883') throw new Error(unavailable);
+      // Some notifications in the batch are gone; the controller refreshes and retries the rest.
+      if (write && error.code === '42501' && error.message === 'Notification unavailable') throw new Error('Notification unavailable');
       if (write && error.code === '40001') throw new Error('Connection changed. Refresh before trying again.');
       if (write && error.code === '54000') throw new Error('Too many buddy requests. Please try later.');
       throw new Error(write ? 'Connection update unconfirmed. Refresh before trying again.' : 'Couldn’t load connections. Please retry.');

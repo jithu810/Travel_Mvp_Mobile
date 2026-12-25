@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, colors, Message, ui } from '@/components/discovery/ui';
 import { JourneyPhoto } from '@/components/discovery/journey-photo';
 import { useSessionState } from '@/hooks/session-context';
+import { ScreenTermsGate, type TermsControlRef } from '@/components/safety/terms-gate';
 import { useLoad } from '@/hooks/use-load';
 import { useLocalPhotos } from '@/hooks/use-local-photos';
 import { createProfileSaver, ProfileEditFailure, type OwnProfile, type ProfileFields } from '@/lib/profile/edit-model';
@@ -28,7 +29,7 @@ function EditHeader({ onBack }: { onBack: () => void }) {
 }
 const fields = ({ displayName, username, bio, avatarPath }: OwnProfile): ProfileFields => ({ displayName, username, bio, avatarPath });
 
-export function ProfileEditor({ profile, ownerId, onReload }: { profile: OwnProfile; ownerId: string; onReload: () => void }) {
+export function ProfileEditor({ profile, ownerId, onReload, termsRef }: { termsRef?: TermsControlRef; profile: OwnProfile; ownerId: string; onReload: () => void }) {
   const router = useRouter(), navigation = useNavigation();
   const [baseline, setBaseline] = useState(profile), [form, setForm] = useState<ProfileFields>(() => fields(profile));
   const [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState<string | null>(null), [saved, setSaved] = useState(false);
@@ -48,6 +49,13 @@ export function ProfileEditor({ profile, ownerId, onReload }: { profile: OwnProf
       { text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { if (alive.current && !lock.current && !photos.isBusy()) navigation.dispatch(data.action); } },
     ]);
   });
+  // There is no device copy here: with unsaved changes, "Not now" only closes the terms sheet.
+  useEffect(() => {
+    if (!termsRef) return;
+    const control = termsRef.current;
+    control.keep = () => !(dirty || lock.current || photos.isBusy());
+    return () => { delete control.keep; };
+  });
   function change(key: keyof ProfileFields, value: string | null) {
     if (disabled || lock.current || photos.isBusy()) return;
     setForm(current => ({ ...current, [key]: value })); setError(null); setSaved(false);
@@ -61,6 +69,8 @@ export function ProfileEditor({ profile, ownerId, onReload }: { profile: OwnProf
   }
   async function save() {
     if (lock.current || disabled || photos.isBusy() || !dirty) return;
+    // Saving and uploading need a current terms acceptance.
+    if (termsRef?.current.allowed?.() === false) return;
     lock.current = true; setBusy(true); setError(null); setSaved(false);
     request.current = new AbortController();
     const timer = setTimeout(() => request.current.abort(), 20000);
@@ -110,19 +120,22 @@ export function ProfileEditor({ profile, ownerId, onReload }: { profile: OwnProf
     </KeyboardAvoidingView>
   </View></SafeAreaView>;
 }
-function ProfileEntry({ ownerId }: { ownerId: string }) {
+function ProfileEntry({ ownerId, termsRef }: { ownerId: string; termsRef: TermsControlRef }) {
   const router = useRouter();
   const [revision, setRevision] = useState(0);
   const loader = useCallback((signal: AbortSignal) => { void revision; return loadOwnProfile(ownerId, signal); }, [ownerId, revision]);
   const state = useLoad(loader);
-  if (state.data) return <ProfileEditor key={ownerId + ':' + revision} profile={state.data} ownerId={ownerId} onReload={() => setRevision(n => n + 1)} />;
+  if (state.data) return <ProfileEditor key={ownerId + ':' + revision} profile={state.data} termsRef={termsRef} ownerId={ownerId} onReload={() => setRevision(n => n + 1)} />;
   return <SafeAreaView edges={['left','right','bottom']} style={ui.safe}><View style={ui.page}><EditHeader onBack={() => router.canGoBack() ? router.back() : router.replace('/account')} /><View style={s.content}>
     {state.loading ? <BrandedLoading message="Opening your profile…" /> : <Message title="Profile unavailable" body={state.error || 'Your profile could not be loaded.'} retry={state.retry} />}
   </View></View></SafeAreaView>;
 }
 export default function EditProfileScreen() {
-  const auth = useSessionState(), router = useRouter();
-  if (auth.session && !auth.loading) return <ProfileEntry key={auth.session.user.id} ownerId={auth.session.user.id} />;
+  const auth = useSessionState(), router = useRouter(), terms = useRef({});
+  if (auth.session && !auth.loading) {
+    const id = auth.session.user.id;
+    return <><ProfileEntry key={id} ownerId={id} termsRef={terms} /><ScreenTermsGate key={'terms-' + id} userId={id} controlRef={terms} /></>;
+  }
   return <SafeAreaView edges={['left','right','bottom']} style={ui.safe}><View style={ui.page}><EditHeader onBack={() => router.canGoBack() ? router.back() : router.replace('/account')} /><View style={s.content}>
     {auth.loading ? <ActivityIndicator color={appTheme.accent} accessibilityLabel="Loading account" /> : <Message title="Sign in to edit your profile" body="Your profile changes are saved to your existing account." retry={() => router.push('/auth')} action="Sign in" />}
   </View></View></SafeAreaView>;

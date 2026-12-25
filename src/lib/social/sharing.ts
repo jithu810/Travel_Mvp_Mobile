@@ -20,6 +20,11 @@ export function accountDeletionUrl(origin: string | undefined): string | null {
   const site = publicSiteOrigin(origin);
   return site ? new URL('/delete-account', site).href : null;
 }
+/** The website's privacy and terms pages (Play: reachable from inside the app). */
+export function legalPageUrl(page: 'privacy' | 'terms', origin: string | undefined): string | null {
+  const site = publicSiteOrigin(origin);
+  return site ? new URL('/' + page, site).href : null;
+}
 export type SharePort = (content: { title: string; message: string; url?: string }) => Promise<{ action: string }>;
 export async function sharePublicJourney(id: string, title: string, origin: string | undefined, platform: string, share: SharePort) {
   const url = publicJourneyUrl(id, origin);

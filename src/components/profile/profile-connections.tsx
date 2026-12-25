@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StorySheet } from '@/components/journey/story-sheet';
 import { useProfileConnections } from '@/hooks/use-profile-connections';
+import { useBlockedCreators } from '@/hooks/use-blocked-creators';
 import { ProfileStatsRow, type ProfileIdentityStats } from '@/components/profile/profile-stats-row';
 import type { ConnectionCollection, ConnectionCommand, ConnectionItem } from '@/lib/connections/types';
 import { darkPilotStyles } from '@/theme/dark-pilot';
@@ -26,6 +27,15 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
     handledInbox.current = openInbox;
     controller.select('inbox');
   }, [openInbox, connections.owner, controller]);
+  // A block or unblock changes follows, buddies and the inbox on the server: read them again.
+  const blockList = useBlockedCreators(connections.auth.session?.user.id ?? null);
+  const seenBlocks = useRef<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (!blockList.ready) return;
+    const before = seenBlocks.current;
+    seenBlocks.current = blockList.ids;
+    if (before && before !== blockList.ids) { void controller.load(); onChanged?.(); }
+  }, [blockList.ready, blockList.ids, controller, onChanged]);
   const [dialogState, setDialogState] = useState<{ controller: typeof controller; value: Dialog }>({ controller, value: null });
   const dialog = dialogState.controller === controller ? dialogState.value : null;
   const setDialog = (value: Dialog) => setDialogState({ controller, value });

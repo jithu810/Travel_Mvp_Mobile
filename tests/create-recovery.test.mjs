@@ -162,8 +162,8 @@ test('store: Discard/save clear one journey and sign-out clears only that user',
   assert.deepEqual([...storage.data.keys()].sort(), [recovery.recoveryKey(other, draftId), recovery.recoveryKey(uid, newId)].sort());
   await store.clearUser(uid);
   assert.deepEqual([...storage.data.keys()], [recovery.recoveryKey(other, draftId)]);
-  await store.save(uid, draft, null, false); assert.equal(storage.data.size, 1, 'Late writes for a signed-out user are dropped');
-  store.claim(uid, draftId); await store.save(uid, draft, null, false); assert.equal(storage.data.size, 2, 'An editor for that user re-enables writes');
+  assert.equal(await store.save(uid, draft, null, false), false); assert.equal(storage.data.size, 1, 'Late writes for a signed-out user are dropped');
+  store.claim(uid, draftId); assert.equal(await store.save(uid, draft, null, false), true); assert.equal(storage.data.size, 2, 'An editor for that user re-enables writes');
 });
 
 test('store: operations stay ordered so a clear after a write wins', async () => {
@@ -175,7 +175,7 @@ test('store: operations stay ordered so a clear after a write wins', async () =>
 
 test('store: storage failures never throw and offer nothing', async () => {
   const store = newStore(failingStorage());
-  await assert.doesNotReject(store.save(uid, draft, null, false));
+  assert.equal(await store.save(uid, draft, null, false), false, 'A failed write is reported, not thrown');
   assert.equal(await store.find(uid, draft, ids()), null);
   assert.equal(await store.find(uid, model.newForm(newId), ids()), null);
   await assert.doesNotReject(store.clear(uid, draftId)); await assert.doesNotReject(store.clearUser(uid));

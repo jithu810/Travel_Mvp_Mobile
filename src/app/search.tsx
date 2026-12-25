@@ -42,8 +42,11 @@ export default function SearchScreen() {
   const token = auth.session?.access_token;
   const showSaved = explore && savedOnly;
   const canLoadSaved = showSaved && !auth.loading && !auth.error && Boolean(userId);
-  const savedLoader = useCallback((signal: AbortSignal) => canLoadSaved && userId && token
-    ? loadSavedJourneys(userId, signal) : Promise.resolve([]), [canLoadSaved, userId, token]);
+  const viewer = useDiscoveryViewer();
+  const savedLoader = useCallback((signal: AbortSignal) => {
+    void viewer.blocked; // A changed block list reloads Saved.
+    return canLoadSaved && !viewer.pending && userId && token ? loadSavedJourneys(userId, signal) : Promise.resolve([]);
+  }, [canLoadSaved, userId, token, viewer.blocked, viewer.pending]);
   const saved = useLoad(savedLoader);
   const refreshSavedPhotos = () => { setPhotoRetry(value => value + 1); saved.refresh(); };
   const refreshSaved = saved.refresh;
@@ -68,9 +71,8 @@ export default function SearchScreen() {
   // Browsing hides the signed-in viewer's own journeys; a typed query searches all of them.
   // Saved keeps its own account-scoped collection unchanged. While the session
   // restores, only the public results area is held; the search field stays mounted.
-  const viewer = useDiscoveryViewer();
-  const holding = !showSaved && viewer.pending;
-  const results = useMemo(() => holding ? [] : searchJourneys<ListJourney>(showSaved ? saved.data || [] : discoveryJourneys(state.data || [], viewer.id, query), query), [holding, showSaved, saved.data, state.data, viewer.id, query]);
+  const holding = viewer.pending;
+  const results = useMemo(() => holding ? [] : searchJourneys<ListJourney>(showSaved ? (saved.data || []).filter(journey => !journey.creatorId || !viewer.blocked?.has(journey.creatorId)) : discoveryJourneys(state.data || [], viewer.id, query, viewer.blocked), query), [holding, showSaved, saved.data, state.data, viewer.id, query, viewer.blocked]);
   // Sign only what has been scrolled near: the first 24 results, then a buffer ahead of the furthest viewed row.
   const [reach, setReach] = useState(24);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: { index: number | null }[] }) => {
@@ -87,9 +89,9 @@ export default function SearchScreen() {
   // Only a settled, visible Saved result supports a saved-journey claim.
   const savedJourney = showSaved && canLoadSaved && token && !saved.loading && !saved.refreshing && !saved.error ? results[0] : undefined;
   useBuddyScreen({ floating: true, suppressed: state.loading && !state.data, savedJourney: savedJourney ? { id: savedJourney.id, title: savedJourney.title } : undefined });
-  const places = useMemo(() => holding ? [] : [...new Set(hideViewerJourneys(state.data || [], viewer.id).map(j => j.destination))].slice(0, 5), [holding, state.data, viewer.id]);
+  const places = useMemo(() => holding ? [] : [...new Set(hideViewerJourneys(state.data || [], viewer.id, viewer.blocked).map(j => j.destination))].slice(0, 5), [holding, state.data, viewer.id, viewer.blocked]);
   // Browsing with every loaded journey hidden as the viewer's own.
-  const onlyOwn = !showSaved && !holding && !query.trim() && !results.length && Boolean(state.data?.length);
+  const onlyOwn = !showSaved && !holding && !query.trim() && !results.length && Boolean(state.data?.length) && !state.data?.some(entry => entry.creatorId && viewer.blocked?.has(entry.creatorId));
   if (!showSaved && state.loading && !state.data) return <BrandedLoading message="Finding your next journey…" />;
   return <SafeAreaView style={ui.safe}>
     <KeyboardAvoidingView style={ui.page} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

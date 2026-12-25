@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '@/components/discovery/ui';
 import { useBuddySuppression } from '@/hooks/use-journey-buddy';
 
-export function StorySheet({ visible, title, subtitle, onClose, children, scrollable = true, suppressBuddy = true }: { visible: boolean; title: string; subtitle?: string; onClose: () => void; children: ReactNode; scrollable?: boolean; suppressBuddy?: boolean }) {
+export function StorySheet({ visible, title, subtitle, onClose, children, scrollable = true, suppressBuddy = true, keyboardShouldPersistTaps }: { keyboardShouldPersistTaps?: 'handled'; visible: boolean; title: string; subtitle?: string; onClose: () => void; children: ReactNode; scrollable?: boolean; suppressBuddy?: boolean }) {
   const styles = lightStyles_styles;
   const dark = useDarkPilot();
   useBuddySuppression(visible && suppressBuddy);
@@ -28,7 +28,7 @@ export function StorySheet({ visible, title, subtitle, onClose, children, scroll
     <SafeAreaView style={styles.safe}>
       {visible && <StatusBar style={dark ? 'light' : 'dark'} />}
       <View style={styles.header}><View style={styles.heading}><Text accessibilityRole="header" numberOfLines={subtitle ? 2 : undefined} style={styles.title}>{title}</Text>{subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={subtitle ? 'Close journey map' : 'Close ' + title} onPress={onClose} style={styles.close}><Text style={styles.closeLabel}>Close</Text></Pressable></View>
-      {scrollable ? <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView> : <View style={styles.fill}>{children}</View>}
+      {scrollable ? <ScrollView keyboardShouldPersistTaps={keyboardShouldPersistTaps} contentContainerStyle={styles.content}>{children}</ScrollView> : <View style={styles.fill}>{children}</View>}
     </SafeAreaView>
   </Modal>;
 }

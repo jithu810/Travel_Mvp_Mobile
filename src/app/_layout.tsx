@@ -6,6 +6,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActionIntentProvider } from '@/hooks/action-intent';
 import { SessionProvider } from '@/hooks/session-context';
+import { BlockedListSync } from '@/hooks/use-blocked-creators';
 import { BuddyTouchBoundary, JourneyBuddyProvider } from '@/hooks/use-journey-buddy';
 import { JourneyBuddyHost } from '@/components/buddy/journey-buddy-host';
 
@@ -13,7 +14,7 @@ import { JourneyBuddyHost } from '@/components/buddy/journey-buddy-host';
 export const unstable_settings = { initialRouteName: 'index' };
 export default function RootLayout() {
   return (
-    <SessionProvider><ActionIntentProvider><JourneyBuddyProvider>
+    <SessionProvider><ActionIntentProvider><BlockedListSync /><JourneyBuddyProvider>
       <StatusBar style="light" />
       <View style={{ flex: 1 }}><BuddyTouchBoundary><MainNavigationFrame><Stack screenOptions={{ headerShown: false, statusBarStyle: 'light', contentStyle: { backgroundColor: theme.background } }}>
         <Stack.Screen name="index" options={{ freezeOnBlur: true }} />

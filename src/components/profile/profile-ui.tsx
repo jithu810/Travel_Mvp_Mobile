@@ -15,7 +15,7 @@ import { draftRemixCredit, type RemixSource } from '@/lib/remix/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 export { profileStyles } from './profile-styles';
 
-export function ProfileHeader({ onSettings }: { onSettings: () => void }) {
+export function ProfileHeader({ onSettings, onMore }: { onSettings: () => void; onMore?: () => void }) {
   const router = useRouter();
   useFocusEffect(useCallback(() => {
     if (Platform.OS === 'web') return;
@@ -27,6 +27,7 @@ export function ProfileHeader({ onSettings }: { onSettings: () => void }) {
     <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/discover')} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.back}>‹</Text></Pressable>
     <Image source={require('../../../assets/journey-creator-logo.png')} accessible={false} style={s.logo} />
     <Text numberOfLines={1} style={s.brand}>Journey Creator</Text>
+    {onMore && <Pressable accessibilityRole="button" accessibilityLabel="Report or block this person" onPress={onMore} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.gear}>⋯</Text></Pressable>}
     <Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={onSettings} style={({ pressed }) => [s.tool, s.settingsTool, pressed && s.pressed]}><Text style={s.gear}>⚙</Text></Pressable>
   </View></SafeAreaView>;
 }

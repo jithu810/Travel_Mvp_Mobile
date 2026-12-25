@@ -29,6 +29,9 @@ import { journeyFeedSessions } from '@/lib/discovery/journey-feed-session';
 import { BuddyChatPanel } from '@/components/BuddyChatPanel';
 import { buddyAiEnabled } from '@/lib/release-flags';
 import { DeleteAccountRequest } from '@/components/profile/delete-account-request';
+import { SafetySettings } from '@/components/safety/safety-settings';
+import { useBlockedCreators, useBlockedHold } from '@/hooks/use-blocked-creators';
+import { forgetBlocked } from '@/lib/safety/blocked-list';
 
 type Row = { kind: 'draft'; draft: PrivateDraftSummary } | { kind: 'published' | 'saved'; journey: PublicJourney };
 export default function AccountScreen() {
@@ -52,6 +55,8 @@ export default function AccountScreen() {
   const userId = auth.session?.user.id;
   const accessToken = auth.session?.access_token;
   const metadata = auth.session?.user.user_metadata;
+  const blockList = useBlockedCreators(userId ?? null), blockedCreators = blockList.ids;
+  const blockHold = useBlockedHold(userId ?? null, blockList.ready);
 
   const loader = useCallback((signal: AbortSignal) => userId ? loadPrivateDrafts(userId, signal, { lineage: true }) : Promise.resolve([]), [userId]);
   const drafts = useLoad(loader);
@@ -66,9 +71,10 @@ export default function AccountScreen() {
   // Private Saved is loaded only when selected and the current session is settled.
   // Loader replacement hides old results immediately on account/token changes.
   const savedLoader = useCallback((signal: AbortSignal) => {
-    if (tab !== 'saved' || auth.loading || auth.error || !userId || !accessToken) return Promise.resolve([] as PublicJourney[]);
+    void blockedCreators; // A changed block list reloads Saved.
+    if (tab !== 'saved' || blockHold || auth.loading || auth.error || !userId || !accessToken) return Promise.resolve([] as PublicJourney[]);
     return loadSavedJourneys(userId, signal);
-  }, [tab, auth.loading, auth.error, userId, accessToken]);
+  }, [tab, auth.loading, auth.error, userId, accessToken, blockedCreators, blockHold]);
   const saved = useLoad(savedLoader);
   // Follower counts: fail-soft (null shows a dash), refreshed with the profile.
   const statsLoader = useCallback((signal: AbortSignal) => userId ? loadProfileStats(userId, signal) : Promise.resolve(null), [userId]);
@@ -109,7 +115,7 @@ export default function AccountScreen() {
     signOutLock.current = true;
     setBusy(true); setError(null); intent.cancel();
     // Unsaved Create work and unfinished-trip copies on this device belong to the signed-out account only.
-    try { await signOutAccount(); if (userId) { void creationRecovery.clearUser(userId); void tripPersistence.clearUser(userId); void clearChatOutbox(userId); } setSettings(false); } catch { setError('Couldn’t sign out. Please retry.'); } finally { signOutLock.current = false; setBusy(false); }
+    try { await signOutAccount(); if (userId) { void creationRecovery.clearUser(userId); void tripPersistence.clearUser(userId); void clearChatOutbox(userId); void forgetBlocked(userId); } setSettings(false); } catch { setError('Couldn’t sign out. Please retry.'); } finally { signOutLock.current = false; setBusy(false); }
   }
   const profile = published.data?.profile;
   const name = profile?.displayName || (typeof metadata?.display_name === 'string' && metadata.display_name.trim() ? metadata.display_name.trim() : 'Traveler');
@@ -117,13 +123,13 @@ export default function AccountScreen() {
   const avatar = profile?.avatar || (metadataAvatar?.startsWith('https:') ? metadataAvatar : null);
   const bio = profile?.bio || (typeof metadata?.bio === 'string' ? metadata.bio : null);
   const savedVisible = !auth.loading && !auth.error && userId && accessToken;
-  const rows: Row[] = tab === 'drafts' ? withDraftSources(drafts.data || [], credits).map(draft => ({ kind: 'draft', draft }))
-    : tab === 'saved' ? (savedVisible ? saved.data || [] : []).map(journey => ({ kind: 'saved', journey }))
+  const rows: Row[] = tab === 'drafts' ? withDraftSources(drafts.data || [], credits, blockedCreators).map(draft => ({ kind: 'draft', draft }))
+    : tab === 'saved' ? (savedVisible ? saved.data || [] : []).filter(journey => !journey.creatorId || !blockedCreators.has(journey.creatorId)).map(journey => ({ kind: 'saved', journey }))
       : tab === 'map' ? []
       : (published.data?.journeys || []).map(journey => ({ kind: 'published', journey }));
   const collection = tab === 'drafts' ? drafts : tab === 'saved' ? saved : published;
   // The map owns its own loading/error states; it refreshes alongside the published list.
-  const loading = tab === 'map' ? false : collection.loading;
+  const loading = tab === 'map' ? false : collection.loading || (tab === 'saved' && blockHold);
   const collectionError = tab === 'map' ? null : tab === 'saved' && !savedVisible ? auth.error || 'Sign in again to see your saved journeys.' : collection.error;
   const refresh = tab === 'map' ? () => { refreshPublished(); refreshStats(); setMapReload(value => value + 1); } : () => { collection.refresh(); refreshStats(); }, retry = collection.retry;
   const collectionTitle = tab === 'drafts' ? 'Private drafts' : tab === 'saved' ? 'Saved journeys' : tab === 'map' ? 'Travel map' : 'My journeys';
@@ -182,6 +188,7 @@ export default function AccountScreen() {
           {error && <Text accessibilityRole="alert" style={ui.body}>{error}</Text>}
           <DeleteAccountRequest />
         </View> : <Action label="Sign in or register" onPress={() => { setSettings(false); router.push('/auth'); }} />}
+        <SafetySettings userId={userId ?? null} />
       </ScrollView></SafeAreaView></View>
     </Modal>
   </View></SafeAreaView>;

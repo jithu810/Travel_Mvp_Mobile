@@ -211,7 +211,7 @@ test('drafts list without lineage stays a single RPC; lineage failures only omit
   assert.equal((await queries.loadPrivateDrafts(uid, new AbortController().signal, { lineage: true })).length, 2); lineageThrows = false;
   const account = readFileSync('src/app/account.tsx', 'utf8');
   assert.match(account, /loadPrivateDrafts\(userId, signal, \{ lineage: true \}\)/);
-  assert.match(account, /withDraftSources\(drafts\.data \|\| \[\], credits\)/);
+  assert.match(account, /withDraftSources\(drafts\.data \|\| \[\], credits, blockedCreators\)/);
 });
 const parentCard = (title, creatorName) => ({ title, creatorName });
 function draftCreditsHarness(limit = 12) {
@@ -282,13 +282,14 @@ function component(path, modules) {
   return exports;
 }
 const native = { StyleSheet: { create: value => value }, View: 'View', Text: 'Text', Pressable: 'Pressable' };
-function attribution(state) {
+function attribution(state, blocked = []) {
   const routes = [], loaders = [];
   const { SourceAttribution } = component('src/components/remix/source-attribution.tsx', {
     react: { useCallback: fn => fn }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' }, 'react-native': native,
     'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) }, '@/components/discovery/ui': { Action: 'Action', ui: {} },
     '@/hooks/use-load': { useLoad: loader => { loaders.push(loader); return state; } }, '@/lib/discovery/queries': { loadPublicJourneyCard: async id => ['card', id] },
     '@/lib/remix/model': remix, '@/theme/mobile-theme': { theme: {} },
+    '@/hooks/session-context': { useSessionState: () => ({ session: null }) }, '@/hooks/use-blocked-creators': { useBlockedCreators: () => ({ ids: new Set(blocked) }) },
   });
   return { SourceAttribution, routes, loaders };
 }
@@ -314,6 +315,14 @@ test('published credit links to a public original and stays plain text when unav
   h = attribution({ loading: false, data: null, error: null });
   tree = h.SourceAttribution({ id: sourceId, variant: 'published' });
   assert.equal(text(tree), remix.unavailableSourceCopy); assert.equal(nodes(tree).some(n => n.type === 'Pressable'), false);
+});
+test('a blocked creator original shows no title, name or link in any variant', () => {
+  for (const variant of ['draft', 'editor', 'published']) {
+    const h = attribution({ loading: false, data: { ...source, creatorId: sourceId }, error: null }, [sourceId]);
+    const tree = h.SourceAttribution({ id: sourceId, variant });
+    assert.equal(text(tree), remix.unavailableSourceCopy);
+    assert.equal(nodes(tree).some(n => n.type === 'Pressable' || n.type === 'Action'), false);
+  }
 });
 test('draft-screen credit uses the same "Remix of … · by …" copy with the View original action', () => {
   let h = attribution({ loading: false, data: source, error: null });
@@ -362,4 +371,13 @@ test('Account draft card shows the direct-source credit only for remixes', () =>
   assert.equal(credit(ProfileDraftCard({ draft: { id: draftId, title: 'Remix', sourceId, source: null }, onDeleted() {} })), remix.unavailableSourceCopy);
   assert.equal(credit(ProfileDraftCard({ draft: { id: draftId, title: 'Remix', sourceId }, onDeleted() {} })), 'Remix of another journey');
   assert.equal(credit(ProfileDraftCard({ draft: { id: plainId, title: 'Own' }, onDeleted() {} })), undefined);
+});
+
+test('Account drafts hide a blocked creator in the remix credit and show it again after unblocking', () => {
+  const creatorId = '12121212-1212-4212-8212-121212121212', list = [{ id: draftId, title: 'Remix', sourceId }];
+  const cards = new Map([[sourceId, { title: 'Backwaters', creatorName: 'Asha', creatorId }]]);
+  const credit = blocked => remix.draftRemixCredit(queries.withDraftSources(list, cards, blocked)[0].source);
+  assert.equal(credit(new Set([creatorId])), remix.unavailableSourceCopy);
+  assert.equal(credit(new Set()), 'Remix of Backwaters · by Asha');
+  assert.equal(cards.get(sourceId).creatorName, 'Asha', 'Cached cards are not changed');
 });

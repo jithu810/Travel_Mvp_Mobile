@@ -79,14 +79,15 @@ export function discoveryViewer(auth: { session: { user: { id: string } } | null
   return { pending: false, id: id && isUuid(id) ? id.toLowerCase() : null };
 }
 // Per-viewer, render-time filter over the shared anonymous collection; order kept.
-export function hideViewerJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined): ListJourney[] {
+export function hideViewerJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined, blocked?: ReadonlySet<string>): ListJourney[] {
   const viewer = viewerId && isUuid(viewerId) ? viewerId.toLowerCase() : null;
-  return entries.flatMap(entry => viewer && entry.creatorId === viewer ? [] : [entry.journey]);
+  return entries.flatMap(entry => entry.creatorId && (entry.creatorId === viewer || blocked?.has(entry.creatorId)) ? [] : [entry.journey]);
 }
 export const onlyViewerJourneysCopy = 'Only your journeys so far. Find them in Search.';
 // Browsing hides the viewer's own journeys; a typed search covers all of them.
-export function discoveryJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined, query: string): ListJourney[] {
-  return hideViewerJourneys(entries, query.trim() ? null : viewerId);
+// Blocked creators stay hidden in both.
+export function discoveryJourneys(entries: readonly DiscoveryEntry[], viewerId: string | null | undefined, query: string, blocked?: ReadonlySet<string>): ListJourney[] {
+  return hideViewerJourneys(entries, query.trim() ? null : viewerId, blocked);
 }
 
 export function normalizePublicDetail(value: unknown, card: PublicJourney): PublicJourney | null {

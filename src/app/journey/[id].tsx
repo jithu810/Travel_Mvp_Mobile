@@ -20,6 +20,7 @@ import { StorySnapshot } from '@/components/journey/story-extras';
 import { SourceAttribution } from '@/components/remix/source-attribution';
 import { StorySheet } from '@/components/journey/story-sheet';
 import { JourneyOptions } from '@/components/journey/journey-options';
+import { JourneySafety } from '@/components/safety/journey-safety';
 import { JourneyMap } from '@/components/journey/map/journey-map';
 import { createStoryBuddyPlayback } from '@/lib/journey/story-buddy-playback';
 import { ItinerarySheet } from '@/components/journey/itinerary-sheet';
@@ -180,6 +181,7 @@ export function JourneyStoryContent({ journey, refresh, refreshing, error, saveF
         <Text style={ui.body}>Like and Save require sign-in. Share is available without an account. Begin Trip starts the timer and GPS updates after location permission is allowed. GPS updates stop when you pause or finish, leave Travel Mode, or put the app in the background. Returning to an active trip resumes GPS updates.</Text>
         {error && <Text accessibilityRole="alert" style={ui.body}>Couldn’t refresh: {error}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh journey" disabled={refreshing} accessibilityState={{ disabled: refreshing }} onPress={refresh} style={styles.textAction}>{refreshing ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <Text style={styles.link}>Refresh journey ↻</Text>}</Pressable></>}
+        {!temporary && <JourneySafety journey={journey} />}
       </> : null}
     </StorySheet>
     {(error || refreshing) && <Pressable accessibilityRole="button" accessibilityLabel={error ? 'Journey refresh failed. View details.' : 'Refreshing journey'} accessibilityLiveRegion="polite" onPress={() => setPanel('about')} style={[styles.refreshStatus, { top: insets.top + 14 }]}><Text style={styles.link}>{refreshing ? '↻' : '!'}</Text></Pressable>}

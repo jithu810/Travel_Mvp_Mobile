@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 
 // Type-checked compile of the pure model and its real (pure) dependencies.
+const noneBlocked = { ids: new Set() };
 const output = mkdtempSync(join(tmpdir(), 'profile-memory-map-'));
 after(() => rmSync(output, { recursive: true, force: true }));
 const program = ts.createProgram(['src/lib/profile/memory-map.ts', 'src/lib/journey/story-layout.ts', 'src/lib/discovery/request-cache.ts'], {
@@ -284,7 +285,7 @@ const realBadge = {}; new Function('exports', ts.transpileModule(readFileSync('s
 function load(path, modules, react) {
   const code = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
-  new Function('require', 'exports', '__DEV__', code)(name => { if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };
+  new Function('require', 'exports', '__DEV__', code)(name => { if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/components/safety/safety-settings') return { SafetySettings: 'SafetySettings' }; if (name === '@/hooks/use-blocked-creators') return { useBlockedCreators: () => noneBlocked, useBlockedHold: () => false }; if (name === '@/lib/safety/blocked-list') return { forgetBlocked: async () => {} }; if (name === '@/components/safety/profile-safety') return { useProfileSafety: () => ({ blocked: false, onMore: undefined, sheet: null, notice: null }) }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };
     if (name === '@/lib/discovery/journey-feed-session' && !(name in modules)) return { journeyFeedSessions: { create: () => null } };
     if (name === '@/components/BuddyChatPanel' && !(name in modules)) return { BuddyChatPanel: 'BuddyChatPanel' };
     if (name === '@/lib/chat/outbox-store' && !(name in modules)) return { clearChatOutbox: async () => {} };

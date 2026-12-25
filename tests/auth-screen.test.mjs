@@ -43,6 +43,7 @@ function harness({ result = 'confirmation', canGoBack = true, pending = null, he
     'expo-router': { useRouter: () => ({ canGoBack: () => canGoBack, back: () => navigation.push('back'), replace: route => navigation.push(route) }), useLocalSearchParams: () => ({ context }), useFocusEffect: fn => { if (!focused) { focused = true; cleanup = fn(); } } },
     '@/components/discovery/ui': { colors: { ink: '#153E35', white: '#FFFFFF' }, ScreenHeader: 'ScreenHeader', ui: {} },
     '@/components/auth/signup-styles': { signupStyles },
+    '@/components/safety/policy-links': { AuthTermsLine: 'AuthTermsLine' },
     '@/hooks/session-context': { useSessionState: () => ({ loading: false, session: null }) },
     '@/hooks/action-intent': { useActionIntent: () => ({ pending, cancel() { cancellations.push(true); } }) },
     '@/lib/auth/model': authModel,

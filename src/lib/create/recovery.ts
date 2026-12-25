@@ -135,10 +135,12 @@ export function createCreationRecovery(storage: RecoveryStorage, now: () => numb
       let released = false;
       return () => { if (released) return; released = true; const count = (owned.get(formId) || 1) - 1; if (count) owned.set(formId, count); else owned.delete(formId); };
     },
+    // Resolves true only when the copy is really on the device.
     save: (userId: string, form: CreateForm, memoryEdit: MemoryEdit | null, hasLocalPhotos: boolean) => run(async () => {
-      if (signedOut.has(userId)) return;
+      if (signedOut.has(userId)) return false;
       await storage.setItem(recoveryKey(userId, form.id), JSON.stringify(buildSnapshot(userId, form, memoryEdit, hasLocalPhotos, now())));
-    }, undefined),
+      return true;
+    }, false),
     // A saved draft looks up its own key. A new journey gets a fresh id each time, so the
     // newest unsaved new-journey snapshot for this user is used and older ones are dropped.
     // Listing also prunes damaged snapshots and any older than 30 days.

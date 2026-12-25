@@ -19,6 +19,21 @@ export async function findChatWithPeer(port: Pick<ChatPort, 'list'>, peerId: str
   return null;
 }
 
+// The conversation behind a chat screen, to learn who it is with (same bounded pages).
+export async function findChatById(port: Pick<ChatPort, 'list'>, conversationId: string, signal: AbortSignal, maxPages = 3): Promise<ChatConversation | null> {
+  for (const folder of ['chats', 'requests'] as const) {
+    let cursor: ChatCursor | null = null;
+    for (let page = 0; page < maxPages; page++) {
+      const result = await port.list(folder, cursor, signal);
+      const hit = result.items.find(item => item.id === conversationId);
+      if (hit) return hit;
+      if (!result.nextCursor) break;
+      cursor = result.nextCursor;
+    }
+  }
+  return null;
+}
+
 // Text placed in the composer by "Send in chat": the title, then the public link on its own line
 // (the chat screen turns that link into a postcard). The person still taps Send.
 export function journeyShareDraft(title: string, url: string | null): string | null {

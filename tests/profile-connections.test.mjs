@@ -54,7 +54,7 @@ test('incoming acceptance and follow desired state use current revisions and rej
 
 test('uncertain writes require a fresh authoritative read, never automatically resend, and reject mismatched results', async () => {
   let state = summary(), mode = 'timeout', writes = 0;const delayed = deferred();
-  const controller = createConnectionsController({ read: async () => state, write: async () => { writes++;return mode === 'timeout' ? delayed.promise : summary(); } }, peer, viewer, () => requestId, 8);
+  const controller = createConnectionsController({ read: async () => state, write: async () => { writes++;return mode === 'timeout' ? delayed.promise : summary(viewer); } }, peer, viewer, () => requestId, 8);
   controller.resume();await tick();await controller.requestFriend();assert.equal(controller.getSnapshot().uncertain, true);assert.equal(controller.getSnapshot().summary, null);
   await controller.requestFriend();assert.equal(writes, 1);state = summary(peer, { friendStatus: 'outgoing', requestId, requestRevision: 1 });
   await controller.load();assert.equal(controller.getSnapshot().uncertain, false);assert.equal(writes, 1);assert.equal(controller.getSnapshot().summary.friendStatus, 'outgoing');
@@ -96,4 +96,49 @@ test('inbox is never marked read automatically and pending notification actions 
   await controller.act(peer, { action: 'accept', requestId, expectedRevision: 4 });await tick();assert.equal(writes.length, 1);
   await controller.act(viewer, { action: 'read', notificationIds: ['not-visible'] });assert.equal(writes.length, 1);
   await controller.act(viewer, { action: 'read', notificationIds: [requestId] });assert.equal(writes.length, 2);assert.equal(controller.getSnapshot().summary.unreadCount, 1);controller.dispose();
+});
+
+test('a mark-as-read batch with a deleted notification refreshes the inbox once and retries only what is left', async () => {
+  const gone = '55555555-5555-4555-8555-555555555555';
+  const run = async (left, secondFails = false) => {
+    let rows = [item({ kind: 'friend_request' }), item({ id: gone, requestId: gone, kind: 'friend_request' })];
+    const writes = [];let lists = 0;
+    const controller = createConnectionsController({ read: async () => summary(viewer), list: async () => { lists++;return { items: rows, nextCursor: null }; },
+      write: async (_id, command) => {
+        writes.push(command.notificationIds);
+        if (writes.length === 1) { rows = rows.filter(row => left.includes(row.id));throw Error('Notification unavailable'); }
+        if (secondFails) throw Error('Notification unavailable');
+        return summary(viewer);
+      } }, viewer, viewer, () => requestId);
+    controller.resume();await tick();controller.select('inbox');await tick();
+    await controller.act(viewer, { action: 'read', notificationIds: [requestId, gone] });await tick();
+    const state = controller.getSnapshot();controller.dispose();
+    return { writes, lists, state };
+  };
+  const partial = await run([requestId]);
+  assert.deepEqual(partial.writes, [[requestId, gone], [requestId]]);
+  assert.equal(partial.state.error, null);assert.equal(partial.state.uncertain, false);assert.equal(partial.state.items.length, 1);
+  assert.equal(partial.lists, 3, 'open, one refresh for the retry, reload after it');
+  const none = await run([]);
+  assert.equal(none.writes.length, 1);assert.equal(none.state.error, null);assert.equal(none.state.message, null);assert.deepEqual(none.state.items, []);
+  const again = await run([requestId], true);
+  assert.equal(again.writes.length, 2, 'never loops');assert.equal(again.state.uncertain, true);assert.ok(again.state.error);
+});
+
+test('a successful request, accept or follow that changes nothing shows the returned state without error, message or retry', async () => {
+  const incoming = { friendStatus: 'incoming', requestId, requestRevision: 3 };
+  const cases = [
+    [summary(), controller => controller.requestFriend()],
+    [summary(peer, incoming), controller => controller.act(peer, { action: 'accept', requestId, expectedRevision: 3 })],
+    [summary(), controller => controller.act(peer, { action: 'follow', enabled: true, expectedRevision: 0 })],
+  ];
+  for (const [state, run] of cases) {
+    let writes = 0;
+    const controller = createConnectionsController({ read: async () => state, write: async () => { writes++;return { ...state }; } }, peer, viewer, () => requestId);
+    controller.resume();await tick();await run(controller);
+    const after = controller.getSnapshot();
+    assert.deepEqual(after.summary, state);assert.equal(after.error, null);assert.equal(after.message, null);
+    assert.equal(after.uncertain, false);assert.equal(after.busy, null);assert.equal(writes, 1);
+    controller.dispose();
+  }
 });

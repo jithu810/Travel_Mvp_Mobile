@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert, AppState, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChatMenu } from '@/components/chat/chat-menu';
-import { findChatWithPeer } from '@/lib/chat/start';
+import { findChatById, findChatWithPeer } from '@/lib/chat/start';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, Message, ScreenHeader, ui } from '@/components/discovery/ui';
 import { BrandedLoading } from '@/components/branded-loading';
@@ -12,6 +12,7 @@ import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { supabase } from '@/lib/supabase/client';
 import { idsAvailable, randomUUID } from '@/lib/create/id';
 import { isJourneyId } from '@/lib/discovery/model';
+import { changeChatBlock } from '@/lib/safety/blocked-list';
 import { displayMessages, maxMessageLength, messageProblem, outboxItem } from '@/lib/chat/model';
 import { createOutboxSender } from '@/lib/chat/outbox';
 import { chatOutbox } from '@/lib/chat/outbox-store';
@@ -204,10 +205,20 @@ function ChatScreen() {
   const run = useCallback(async (command: ChatCommand) => {
     if (!port) return false;
     setActing(true); setActionError(null);
-    try { await port.mutate(command, new AbortController().signal); fetchPage('latest'); return true; }
+    try {
+      const change = () => port.mutate(command, new AbortController().signal);
+      // Keeps blocked journeys hidden in step with a block made from this chat.
+      if ((command.action === 'block' || command.action === 'unblock') && userId && id) {
+        await changeChatBlock(userId, command.action === 'block', async () => {
+          const peer = (await findChatById(port, id, new AbortController().signal))?.peer;
+          return peer?.id ? { id: peer.id, username: peer.username, displayName: peer.displayName, blockedAt: null } : null;
+        }, change);
+      } else await change();
+      fetchPage('latest'); return true;
+    }
     catch (reason) { setActionError(reason instanceof Error ? reason.message : 'Couldn’t update this chat. Please retry.'); return false; }
     finally { setActing(false); }
-  }, [port, fetchPage]);
+  }, [port, fetchPage, userId, id]);
   const accept = () => { if (id) void run({ action: 'accept', conversationId: id }); };
   const decline = () => {
     if (!id) return;

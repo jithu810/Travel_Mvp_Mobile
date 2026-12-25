@@ -48,7 +48,7 @@ export function needsRemixPhotoHint(sourceId: string | null | undefined, stops: 
 // line when the lookup was skipped or failed, and the unavailable copy when the
 // parent is no longer public.
 export const genericRemixCredit = 'Remix of another journey';
-export type RemixSource = { title: string; creatorName: string };
+export type RemixSource = { title: string; creatorName: string; creatorId?: string };
 export function draftRemixCredit(source: RemixSource | null | undefined) {
   return source === undefined ? genericRemixCredit : remixCredit('Remix of', source);
 }

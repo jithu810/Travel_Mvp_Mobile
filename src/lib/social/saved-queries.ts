@@ -1,6 +1,7 @@
 import { supabase } from '../supabase/client';
 import { isJourneyId, normalizePublicJourney, object } from '../discovery/model';
 import { resolvePhotos } from '../discovery/queries';
+import { blockedIds } from '../safety/blocked-list';
 import type { PublicJourney } from '../../types/journey';
 
 export async function loadSavedJourneys(userId: string, signal: AbortSignal): Promise<PublicJourney[]> {
@@ -44,8 +45,11 @@ export async function loadSavedJourneys(userId: string, signal: AbortSignal): Pr
         // Unlike arbitrary owner-visible account rows, this checked projection
         // has the same public-only contract required by the discovery mapper.
         if (!row || row.status !== 'published' || row.saved !== true || row.is_demo !== false) continue;
+        const creatorId = typeof row.creator_id === 'string' && isJourneyId(row.creator_id) ? row.creator_id.toLowerCase() : null;
+        // Blocked creators are dropped before their photos are signed.
+        if (creatorId && blockedIds(userId).has(creatorId)) continue;
         const journey = normalizePublicJourney(row);
-        if (journey) journeys.set(journey.id, journey);
+        if (journey) journeys.set(journey.id, creatorId ? { ...journey, creatorId } : journey);
       }
       if (data.length < 100) break;
     }

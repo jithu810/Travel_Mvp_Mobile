@@ -10,6 +10,7 @@ import { useSessionState } from '@/hooks/session-context';
 import { useActionIntent } from '@/hooks/action-intent';
 import { remixStore } from '@/lib/remix/model';
 import { StorySheet } from './story-sheet';
+import { useTermsGate } from '@/components/safety/terms-gate';
 import { remixJourney } from '@/lib/remix/queries';
 export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, menu, presentation, onAbout, onOverlayChange }: { id: string; creatorId?: string; onUse: () => void; inlineFeedback?: boolean; presentation?: 'rail'; onAbout?: () => void; onOverlayChange?: (open: boolean) => void; menu?: { visible: boolean; onClose: () => void; onAbout: () => void } }) {
   const pilotColor = usePilotColor();
@@ -18,39 +19,49 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
   const router = useRouter();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [choiceOpen, setChoiceOpen] = useState(false);
-  const overlayOpen = feedbackOpen || choiceOpen || !!menu?.visible;
+  const auth = useSessionState();
+  const userId = auth.session?.user.id;
+  const terms = useTermsGate(userId);
+  const requireTerms = terms.require, cancelTerms = terms.cancel;
+  const overlayOpen = feedbackOpen || choiceOpen || terms.open || !!menu?.visible;
   useEffect(() => { onOverlayChange?.(overlayOpen); return () => onOverlayChange?.(false); }, [overlayOpen, onOverlayChange]);
   const focus = useRef({ active: false, generation: 0, userId: null as string | null });
-  const auth = useSessionState();
   const intent = useActionIntent();
-  const userId = auth.session?.user.id;
   const isOwner = !auth.loading && !!userId && userId === creatorId;
   const editJourney = () => { if (isOwner && focus.current.active && focus.current.userId === userId) { menu?.onClose(); router.push({ pathname: '/create', params: { editPublished: id } }); } };
   useFocusEffect(useCallback(() => {
     focus.current.active = true;
     focus.current.generation++;
     focus.current.userId = userId ?? null;
-    return () => { focus.current.active = false; focus.current.generation++; };
-  }, [userId]));
+    // Leaving drops a pending terms check: no sheet over another screen and no late copy.
+    return () => { focus.current.active = false; focus.current.generation++; cancelTerms(); };
+  }, [userId, cancelTerms]));
   const key = id + ':' + (userId ?? 'anonymous');
   const get = useCallback(() => remixStore.get(key), [key]);
   const state = useSyncExternalStore(remixStore.subscribe, get, get);
-  const copy = useCallback(async () => {
+  const copy = useCallback(() => {
     if (isOwner || auth.loading) return;
     if (!userId) { if (intent.begin(id, 'remix')) router.push('/auth'); return; }
     const generation = focus.current.generation;
-    const copyId = await remixStore.run(key, () => remixJourney(id, userId));
-    if (copyId && focus.current.active && generation === focus.current.generation) router.push({ pathname: '/create', params: { draft: copyId } });
-  }, [id, intent, key, router, userId, isOwner, auth.loading]);
+    // Saving a copy creates content, so the terms are accepted first.
+    requireTerms(() => {
+      if (!focus.current.active || generation !== focus.current.generation) return;
+      void remixStore.run(key, () => remixJourney(id, userId)).then(copyId => {
+        if (copyId && focus.current.active && generation === focus.current.generation) router.push({ pathname: '/create', params: { draft: copyId } });
+      });
+    });
+  }, [id, intent, key, router, userId, isOwner, auth.loading, requireTerms]);
   useFocusEffect(useCallback(() => {
     if (userId && !auth.loading && intent.pending?.journeyId === id && intent.pending.action === 'remix') {
-      if (intent.consume(intent.pending.token)) void copy();
+      if (intent.consume(intent.pending.token)) copy();
     }
   }, [userId, auth.loading, id, intent, copy]));
-  const remixDisabled = auth.loading || state.busy || (state.blocked && !state.copyId);
+  // Busy from the tap until the terms check and the copy have both finished.
+  const busy = state.busy || terms.open;
+  const remixDisabled = auth.loading || busy || (state.blocked && !state.copyId);
   // One entry point explains the choice: a temporary stop selection versus a saved private draft.
   if (presentation === 'rail') return <View style={styles.rail}>
-    <Pressable accessibilityRole="button" accessibilityLabel={isOwner ? 'Edit journey' : 'Make it yours'} accessibilityHint={isOwner ? 'Edit your published journey, then republish your changes.' : 'Choose stops for this trip or save an editable copy.'} disabled={auth.loading} accessibilityState={{ busy: state.busy, disabled: auth.loading }} onPress={isOwner ? editJourney : () => setChoiceOpen(true)} style={styles.railButton}>{state.busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <JourneyActionIcon name={isOwner ? 'edit' : 'remix'} />}<Text style={styles.railLabel}>{isOwner ? 'Edit journey' : 'Make it yours'}</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={isOwner ? 'Edit journey' : 'Make it yours'} accessibilityHint={isOwner ? 'Edit your published journey, then republish your changes.' : 'Choose stops for this trip or save an editable copy.'} disabled={auth.loading} accessibilityState={{ busy: busy, disabled: auth.loading }} onPress={isOwner ? editJourney : () => setChoiceOpen(true)} style={styles.railButton}>{busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <JourneyActionIcon name={isOwner ? 'edit' : 'remix'} />}<Text style={styles.railLabel}>{isOwner ? 'Edit journey' : 'Make it yours'}</Text></Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel="About this journey" onPress={onAbout} style={styles.railButton}><JourneyActionIcon name="info" /><Text style={styles.railLabel}>About</Text></Pressable>
     {/* A rail item of its own, so it never covers the only route to Pick stops. */}
     {(state.error || state.blocked) && <Pressable accessibilityRole="button" accessibilityLabel={state.error || 'Check your Account drafts before saving another copy'} onPress={() => setFeedbackOpen(true)} style={styles.railFeedback}><Text accessibilityLiveRegion="polite" style={styles.remixLabel}>!</Text></Pressable>}
@@ -59,9 +70,9 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
         <JourneyActionIcon name="route" />
         <View style={styles.choiceText}><Text style={styles.choiceTitle}>Pick stops for this trip</Text><Text style={ui.body}>Choose which stops to visit now. Nothing is saved; your selection lasts for this trip.</Text></View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={state.copyId ? 'Open my editable copy' : 'Save an editable copy'} accessibilityHint={(userId ? '' : 'Requires sign-in. ') + 'Creates or opens your private draft.'} disabled={remixDisabled} accessibilityState={{ disabled: remixDisabled, busy: state.busy }}
-        onPress={() => { setChoiceOpen(false); if (state.copyId) router.push({ pathname: '/create', params: { draft: state.copyId } }); else void copy(); }} style={({ pressed }) => [styles.choice, (remixDisabled || pressed) && { opacity: 0.6 }]}>
-        {state.busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <JourneyActionIcon name="remix" />}
+      <Pressable accessibilityRole="button" accessibilityLabel={state.copyId ? 'Open my editable copy' : 'Save an editable copy'} accessibilityHint={(userId ? '' : 'Requires sign-in. ') + 'Creates or opens your private draft.'} disabled={remixDisabled} accessibilityState={{ disabled: remixDisabled, busy: busy }}
+        onPress={() => { setChoiceOpen(false); if (state.copyId) router.push({ pathname: '/create', params: { draft: state.copyId } }); else copy(); }} style={({ pressed }) => [styles.choice, (remixDisabled || pressed) && { opacity: 0.6 }]}>
+        {busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <JourneyActionIcon name="remix" />}
         <View style={styles.choiceText}><Text style={styles.choiceTitle}>{state.copyId ? 'Open my editable copy' : 'Save an editable copy'}</Text><Text style={ui.body}>{state.copyId ? 'You already have a private draft of this journey. Open it to keep editing.' : 'Creates a private draft in your account that you can edit.' + (userId ? '' : ' Requires sign-in.')}</Text></View>
       </Pressable>
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
@@ -71,13 +82,14 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
       {state.blocked && <Action label="Check Account drafts" onPress={() => { setFeedbackOpen(false); router.push({ pathname: '/account', params: { collection: 'drafts' } }); }} />}
     </StorySheet>
+    {terms.sheet}
   </View>;
   const actions = <View style={styles.card}>
     <View style={styles.buttons}>
     <Pressable accessibilityRole="button" accessibilityLabel="Use This Journey" accessibilityHint="Use all stops. Opens Travel Mode. Begin Trip starts the timer and location tracking." onPress={onUse} style={({ pressed }) => [styles.use, pressed && { opacity: 0.7 }]}><Text style={styles.useLabel}>↗ Use all stops</Text></Pressable>
-    <Pressable accessibilityRole="button" disabled={auth.loading || state.busy || (state.blocked && !state.copyId)} accessibilityState={{ disabled: auth.loading || state.busy || (state.blocked && !state.copyId) }}
-      onPress={() => { if (isOwner) editJourney(); else if (state.copyId) router.push({ pathname: '/create', params: { draft: state.copyId } }); else void copy(); }} accessibilityLabel={isOwner ? 'Edit journey' : state.copyId ? "Open private copy" : "Remix This Journey"} accessibilityHint={isOwner ? 'Edit and republish your journey.' : 'Requires sign-in. Creates or opens your private draft.'} style={({ pressed }) => [styles.remix, (auth.loading || state.busy || (state.blocked && !state.copyId) || pressed) && { opacity: 0.65 }]}>
-      {state.busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <Text style={styles.remixLabel}>{isOwner ? 'Edit journey' : state.copyId ? 'My draft ↗' : '↻ Remix'}</Text>}
+    <Pressable accessibilityRole="button" disabled={auth.loading || busy || (state.blocked && !state.copyId)} accessibilityState={{ disabled: auth.loading || busy || (state.blocked && !state.copyId) }}
+      onPress={() => { if (isOwner) editJourney(); else if (state.copyId) router.push({ pathname: '/create', params: { draft: state.copyId } }); else copy(); }} accessibilityLabel={isOwner ? 'Edit journey' : state.copyId ? "Open private copy" : "Remix This Journey"} accessibilityHint={isOwner ? 'Edit and republish your journey.' : 'Requires sign-in. Creates or opens your private draft.'} style={({ pressed }) => [styles.remix, (auth.loading || busy || (state.blocked && !state.copyId) || pressed) && { opacity: 0.65 }]}>
+      {busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <Text style={styles.remixLabel}>{isOwner ? 'Edit journey' : state.copyId ? 'My draft ↗' : '↻ Remix'}</Text>}
     </Pressable>
     {!inlineFeedback && (state.error || state.blocked) && <Pressable accessibilityRole="button" accessibilityLabel={state.error || 'Check your Account drafts before retrying Remix'} onPress={() => setFeedbackOpen(true)} style={styles.feedback}><Text accessibilityLiveRegion="polite" style={styles.remixLabel}>!</Text></Pressable>}
     </View>
@@ -90,7 +102,7 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
       {state.blocked && <Action label="Check Account drafts" onPress={() => { setFeedbackOpen(false); router.push({ pathname: '/account', params: { collection: 'drafts' } }); }} />}
     </StorySheet>
-
+    {terms.sheet}
   </View>;
   // Keep auth/deferred Remix hooks mounted even while native Modal hides children.
   if (!menu) return actions;
