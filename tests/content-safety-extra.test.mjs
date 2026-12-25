@@ -312,7 +312,9 @@ test('screen gate: active only while focused; Not now goes back, or to Home with
 
 test('posting screens mount the gate; every remix entry goes through the gated copy', () => {
   const source = path => readFileSync(path, 'utf8');
-  assert.match(source('src/app/create.tsx'), /<ScreenTermsGate key=\{auth\.session\.user\.id\} userId=\{auth\.session\.user\.id\}/);
+  // The gate is a sibling of the editor, which is keyed by the user id: the same key makes React recreate both in a loop.
+  assert.match(source('src/app/create.tsx'), /<ScreenTermsGate key=\{'terms-' \+ auth\.session\.user\.id\} userId=\{auth\.session\.user\.id\}/);
+  assert.match(source('src/app/profile/edit.tsx'), /<ScreenTermsGate key=\{'terms-' \+ id\}/);
   assert.match(source('src/app/profile/edit.tsx'), /<ScreenTermsGate /);
   const options = source('src/components/journey/journey-options.tsx');
   assert.equal(options.match(/remixJourney\(/g).length, 1);

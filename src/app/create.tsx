@@ -457,7 +457,7 @@ export default function CreateScreen() {
     {auth.loading ? <ActivityIndicator color={appTheme.accent} /> : !auth.session ? <View style={ui.list}><Message title="Make your next chapter" body="Sign in to create a journey. Nothing is created until you save or publish." retry={() => router.push({ pathname: '/auth', params: { context: 'create' } })} action="Sign in to create" /></View>
       : draftId ? <DraftEditorEntry termsRef={terms} key={auth.session.user.id + ':' + draftId + ':' + editingPublished} id={draftId} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} editingPublished={editingPublished} />
         : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} onDestinationFocus={focusDestination} dismissSearchVersion={dismissSearchVersion} keyboardOpen={keyboardOpen} />}
-    {!auth.loading && auth.session && <ScreenTermsGate key={auth.session.user.id} userId={auth.session.user.id} controlRef={terms} />}
+    {!auth.loading && auth.session && <ScreenTermsGate key={'terms-' + auth.session.user.id} userId={auth.session.user.id} controlRef={terms} />}
   </View></SafeAreaView>;
 }
 
