@@ -37,7 +37,7 @@ export function StoryWalkingBuddy({ playback, active, reducedMotion, size, motio
   }, [clip, buddy.visible, buddy.helping, reducedMotion]);
   if (!position.coordinate || failed) return null;
   return <Mapbox.MarkerView coordinate={position.coordinate} anchor={{ x: 0.5, y: 1 }} allowOverlap>
-    <Pressable collapsable={false} accessibilityRole="button" accessibilityLabel="Journey Buddy messages" accessibilityHint="Opens Journey Buddy guidance" disabled={!buddy.visible || !buddy.canHelp} accessibilityState={{ disabled: !buddy.visible || !buddy.canHelp }} onPress={event => { if (buddy.visible && buddy.canHelp) buddy.openHelp({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY }); }} onLayout={event => {
+    <Pressable collapsable={false} accessibilityRole="button" accessibilityLabel="Buddy messages" accessibilityHint="Opens Buddy guidance" disabled={!buddy.visible || !buddy.canHelp} accessibilityState={{ disabled: !buddy.visible || !buddy.canHelp }} onPress={event => { if (buddy.visible && buddy.canHelp) buddy.openHelp({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY }); }} onLayout={event => {
       if (event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0) setDecoded(old => old.layout ? old : { ...old, layout: true });
     }} style={{ width: size, height: size, overflow: 'hidden', opacity: buddy.visible ? 1 : 0, transform: [{ scaleX: position.facing === clip.facing ? 1 : -1 }] }}>
       {([idle, moving, jump] as const).map(sheet => <Image key={sheet === idle ? 'idle' : sheet === jump ? 'jump' : motion} source={sheet.source} accessible={false}

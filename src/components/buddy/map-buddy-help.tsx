@@ -42,7 +42,7 @@ function MapHelp({ api }: { api: NonNullable<ReturnType<typeof useBuddyApi>>; or
   if (!anchor) return bubble;
   return <Modal transparent visible animationType="none" presentationStyle="overFullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal>
-      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close Journey Buddy messages" onPress={close} />
+      <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close Buddy messages" onPress={close} />
       {bubble}
     </View>
   </Modal>;

@@ -1,3 +1,7 @@
+## App name Journey Buddy and new package ID - 2026-12-29
+
+Prepared on feature/journey-buddy-name from origin/develop (P42, Play v1). app.json: name Journey Buddy, Android package site.journeycreator.app (was com.sree8100.journeycreatormobile). The scheme journeycreator, the slug and the EAS project ID are unchanged. In-app texts that named the app Journey Creator now say Journey Buddy; the mascot is now called Buddy. Text only: no layout, backend or dependency change; the logo and icon contain no text. Installed development builds keep their old package ID, so the phone session script and docs are unchanged. Checks: full suite 1401/1401 pass, typecheck and lint pass. Pending: phone check of the new texts; a native build with the new package ID, including Google sign-in.
+
 ## Report, block and terms - 2026-12-25
 
 Prepared on feature/content-safety from origin/develop (P63, Play v1). Journey About gains Report and Block rows; other people's profiles gain a "⋯" button (Report, Block or Unblock); a blocked profile shows Unblock and hides its journeys and counts row. Blocked creators are left out of Home, Search, the journey feed, Saved and remix credits; the list is kept per user on the device and removed on sign-out. Account settings gain Blocked people, Privacy Policy and Terms rows; sign-up gains one terms line. Create, Edit profile and Save an editable copy need a recorded terms acceptance before any write or upload; leaving Create through that sheet keeps the on-device recovery copy, and if the copy cannot be written the screen stays.

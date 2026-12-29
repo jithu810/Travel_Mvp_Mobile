@@ -22,7 +22,7 @@ export function BuddyIntro({ ready, choosing = false, onGuide, onChoose, onClose
       <ScrollView accessibilityViewIsModal style={s.card} contentContainerStyle={s.content} bounces={false}>
         <View style={s.heading}>
           <BuddySprite animate={false} />
-          <Text accessibilityRole="header" style={s.title}>{choosing ? 'What would you like to do?' : 'Meet Journey Buddy'}</Text>
+          <Text accessibilityRole="header" style={s.title}>{choosing ? 'What would you like to do?' : 'Meet Buddy'}</Text>
         </View>
         <Text style={s.body}>{choosing ? 'Choose a starting point. You can explore at your own pace and dismiss the guidance anytime.' : 'A small travel guide who can show you where to find journeys, keep memories and pick up your drafts.'}</Text>
         {choosing ? <View style={s.actions}>
@@ -30,10 +30,10 @@ export function BuddyIntro({ ready, choosing = false, onGuide, onChoose, onClose
           <Pressable accessibilityRole="button" accessibilityLabel="Keep a memory" onPress={() => choose('memory')} style={s.secondary}><Text style={s.secondaryText}>Keep a memory</Text></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Maybe later" onPress={close} style={s.secondary}><Text style={s.secondaryText}>Maybe later</Text></Pressable>
         </View> : <View style={s.actions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Guide me" accessibilityHint="Choose finding a journey or keeping a memory with Journey Buddy." onPress={() => onGuide ? onGuide() : intro.guide()} style={({ pressed }) => [s.primary, pressed && s.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Guide me" accessibilityHint="Choose finding a journey or keeping a memory with Buddy." onPress={() => onGuide ? onGuide() : intro.guide()} style={({ pressed }) => [s.primary, pressed && s.pressed]}>
             <Text style={s.primaryText}>Guide me</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Explore myself" accessibilityHint="Keeps Journey Buddy hidden." onPress={close} style={({ pressed }) => [s.secondary, pressed && s.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Explore myself" accessibilityHint="Keeps Buddy hidden." onPress={close} style={({ pressed }) => [s.secondary, pressed && s.pressed]}>
             <Text style={s.secondaryText}>Explore myself</Text>
           </Pressable>
         </View>}

@@ -110,7 +110,7 @@ test('the token defaults to the trimmed public environment value and is injectab
   }
 });
 
-// Records the Journey Buddy projection each map layer registers (latest wins).
+// Records the Buddy projection each map layer registers (latest wins).
 const buddyProjections = [];
 const buddyGeometry = { useBuddyProtectedBounds: project => { buddyProjections.push(project); return { ref() {}, collapsable: false, onLayout() {} }; } };
 // Component harness: minimal hooks, JSX as plain objects; hook-free function
@@ -207,7 +207,7 @@ test('StaticMapCredit renders one line only when a small map can actually draw',
     assert.equal(StaticMapCredit({ points: [kochi] }), null);
     withToken(() => {
       const wrapper = StaticMapCredit({ points: [{ latitude: null, longitude: null }, kochi] });
-      assert.equal(wrapper.props.collapsable, false, 'The credit line registers with Journey Buddy geometry');
+      assert.equal(wrapper.props.collapsable, false, 'The credit line registers with Buddy geometry');
       const credit = wrapper.props.children;
       assert.equal(credit.props.children, 'Maps © Mapbox © OpenStreetMap'); assert.equal(credit.props.testID, 'static-map-credit');
       assert.equal(StaticMapCredit({ points: [{ latitude: null, longitude: null }] }), null);
@@ -227,7 +227,7 @@ test('StaticMapCredit stays one capped line only when asked; existing uses are u
   assert.equal(Object.assign({}, ...[single.props.style].flat()).lineHeight, 14, 'Height bounded by lineHeight x multiplier');
 }));
 
-test('branded maps keep Journey Buddy off the top-left credit and bottom-left Mapbox logo', () => withToken(() => {
+test('branded maps keep Buddy off the top-left credit and bottom-left Mapbox logo', () => withToken(() => {
   const rect = { x: 20, y: 300, width: 320, height: 180 };
   assert.deepEqual(map.staticMapBrandingRects(rect, 0), [{ x: 20, y: 300, width: 170, height: 22 }, { x: 20, y: 444, width: 100, height: 36 }]);
   assert.deepEqual(map.staticMapBrandingRects(rect, 50)[0], { x: 20, y: 350, width: 170, height: 22 }, 'Credit band follows creditTop');

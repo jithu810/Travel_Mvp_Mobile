@@ -21,6 +21,6 @@ export async function shareArtworkImage(view: View, isActive: () => boolean) {
     // are cache artifacts; bound this process's retained set rather than deleting immediately.
     retained.push(uri);
     while (retained.length > 3) release(retained.shift()!);
-    await sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share Journey Creator image' });
+    await sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share Journey Buddy image' });
   } finally { if (timeout) clearTimeout(timeout); }
 }

@@ -36,7 +36,7 @@ export function BuddyHelpSheet({ canAddMemory, travel, onAddMemory, onCreate, on
       <ScrollView style={s.scroll} keyboardShouldPersistTaps="handled">
         <Text accessibilityLiveRegion="polite" style={s.body}>{step && <Text style={s.step}>{((tour ?? 0) + 1) + '/3  '}</Text>}{text}</Text>
       </ScrollView>
-      <Pressable accessibilityRole="button" accessibilityLabel={step ? 'Exit Buddy tour' : 'Close Journey Buddy help'} onPress={onClose} style={({ pressed }) => [s.close, pressed && s.pressed]}><View style={s.closeCircle}><Text style={s.closeText}>×</Text></View></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={step ? 'Exit Buddy tour' : 'Close Buddy help'} onPress={onClose} style={({ pressed }) => [s.close, pressed && s.pressed]}><View style={s.closeCircle}><Text style={s.closeText}>×</Text></View></Pressable>
     </View>
     {!reaction && <View testID="buddy-bubble-actions" style={s.actions}>
       {step ? <>
@@ -50,7 +50,7 @@ export function BuddyHelpSheet({ canAddMemory, travel, onAddMemory, onCreate, on
     {!fallback && placement && <View pointerEvents="none" style={[s.tail, { left: placement.tailX - 7 }, placement.above ? s.tailBelow : s.tailAbove]} />}
   </View>;
   return fallback ? <Modal transparent visible animationType="none" onRequestClose={onClose}>
-    <SafeAreaView style={s.scrim}><Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close Journey Buddy help" onPress={onClose} />{content}</SafeAreaView>
+    <SafeAreaView style={s.scrim}><Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close Buddy help" onPress={onClose} />{content}</SafeAreaView>
   </Modal> : content;
 }
 function HelpAction({ label, onPress, secondary = false }: { label: string; onPress: () => void; secondary?: boolean }) {

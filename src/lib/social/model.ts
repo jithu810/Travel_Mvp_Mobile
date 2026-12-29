@@ -30,7 +30,7 @@ export function createSocialController(port: SocialPort | null, initialLikes: nu
     },
     async act(action: SocialAction, desired?: boolean) {
       if (disposed || snapshot.busy) return;
-      if (!port) { publish({ ...snapshot, message: 'Sign in required. Like and Save need a Journey Creator account.' }); return; }
+      if (!port) { publish({ ...snapshot, message: 'Sign in required. Like and Save need a Journey Buddy account.' }); return; }
       if (!snapshot.state) return;
       const current = action === 'like' ? snapshot.state.liked : snapshot.state.saved;
       const enabled = desired ?? !current;

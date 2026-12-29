@@ -85,7 +85,7 @@ export function TermsGate({ userId, active, onAccepted, onLeave, controlRef }: {
     else if (left instanceof Promise) void left.then(ok => { if (!ok) setDismissed(true); });
   }
   return <StorySheet visible title="Terms of Service" onClose={leave}>
-    <Text style={s.body}>Before you post on Journey Creator, please read and accept the Terms of Service.</Text>
+    <Text style={s.body}>Before you post on Journey Buddy, please read and accept the Terms of Service.</Text>
     <PolicyLinks />
     {result.kind === 'checking' && <ActivityIndicator color={theme.accent} accessibilityLabel="Checking the terms" />}
     {result.kind === 'error' && <Text accessibilityRole="alert" style={s.error}>{result.message}</Text>}

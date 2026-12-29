@@ -1760,7 +1760,7 @@ test('bounded live companion shares accepted off-route coordinates, leaves dot/h
   assert.equal(icon.props.style.iconRotationAlignment, 'viewport'); assert.deepEqual(icon.props.style.iconTranslate, [32, -12]);
   assert.equal(all(tree, 'SymbolLayer').find(node => node.props.id === 'travel-position-arrow').props.style.iconRotate, 120);
   pending = true; tree = h.render(); assert.ok(source(tree, 'travel-buddy-companion'), 'Follow-camera motion/pending projection keeps the map companion and its ownership');
-  const travelHelp = all(tree, 'Pressable').find(node => node.props.accessibilityLabel === 'Journey Buddy help').props.style.at(-1);
+  const travelHelp = all(tree, 'Pressable').find(node => node.props.accessibilityLabel === 'Buddy help').props.style.at(-1);
   assert.equal(travelHelp.top, undefined); assert.equal(travelHelp.bottom, 312, 'Travel help placement is unchanged above the sheet');
   pending = false; safe = false; tree = h.render(); assert.equal(source(tree, 'travel-buddy-companion'), undefined); assert.ok(source(tree, 'travel-current-position'));
   safe = true; enabled = false; tree = h.render(); assert.equal(source(tree, 'travel-buddy-companion'), undefined); assert.ok(source(tree, 'travel-current-position'));
@@ -1816,7 +1816,7 @@ test('Story walker map omits the separate Buddy help button', () => {
   });
   Object.assign(h.props, { memoryPhotos: {}, animateMemoryRoute: false, controlTopInset: 24, storyBuddy: storyPlayback() });
   let tree = h.measure(); find(tree, 'MapView').props.onDidFinishLoadingMap(); tree = h.render();
-  assert.equal(all(tree, 'Pressable').some(node => node.props.accessibilityLabel === 'Journey Buddy help'), false);
+  assert.equal(all(tree, 'Pressable').some(node => node.props.accessibilityLabel === 'Buddy help'), false);
   assert.ok(find(tree, 'StoryWalkingBuddy')); h.dispose();
 });
 test('rail JourneyOptions explains Customize vs Remix in one choice sheet and preserves anonymous, resumed, existing and blocked Remix', async () => {

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Journey Creator",
+    "name": "Journey Buddy",
     "slug": "journey-creator-mobile",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -15,7 +15,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#06275B"
       },
-      "package": "com.sree8100.journeycreatormobile",
+      "package": "site.journeycreator.app",
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"

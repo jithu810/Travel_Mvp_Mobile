@@ -17,7 +17,7 @@ export const photoDevice: PhotoDevice = {
           : 'Camera permission is blocked. Allow Camera in Settings, then retry, or choose from the gallery. If Camera is missing in Settings, install the camera-enabled development build. Your previous photo is unchanged.';
           const { Alert, Linking } = await import('react-native');
           Alert.alert('Camera access', message, [{ text: 'Cancel', style: 'cancel' }, { text: 'Open Settings', onPress: () => {
-            void Linking.openSettings().catch(() => Alert.alert('Settings unavailable', 'Open your device Settings and allow Camera for Journey Creator, or choose from the gallery.'));
+            void Linking.openSettings().catch(() => Alert.alert('Settings unavailable', 'Open your device Settings and allow Camera for Journey Buddy, or choose from the gallery.'));
           } }]);
           throw new Error(message);
         }
