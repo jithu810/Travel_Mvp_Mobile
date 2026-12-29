@@ -1,12 +1,13 @@
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { memo, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Image, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import type { PublicJourney } from '@/types/journey';
 import { journeyFacts } from '@/lib/discovery/model';
 import { ARC_CARD_HEIGHT } from '@/lib/discovery/arc-carousel';
 import { JourneyArt } from '@/components/art/journey-art';
 import { artSeed } from '@/lib/art/journey-art';
+import { CachedImage, photoIdentity } from './cached-image';
 
 // Photo-forward compact card for the Home arc carousel. Locate is automatic (the carousel locates
 // the centred card) and stays available to screen readers through the custom "locate" action.
@@ -34,7 +35,7 @@ export const HomeJourneyCard = memo(function HomeJourneyCard({ journey, index, w
       onPress={() => (onPress ? onPress(index) : onOpen(journey.id))} style={s.story}>
       <View style={s.cover}>
         {cover && failedUri !== cover
-          ? <Image key={cover} source={{ uri: cover }} accessibilityLabel={journey.title + ' cover photo'} style={s.image} resizeMode="cover" onError={() => { if (thumbnail) setFailedThumbnail(thumbnail); else setFailedUri(cover); }} />
+          ? <CachedImage key={photoIdentity(cover)} source={{ uri: cover }} accessibilityLabel={journey.title + ' cover photo'} style={s.image} resizeMode="cover" onError={() => { if (thumbnail) setFailedThumbnail(thumbnail); else setFailedUri(cover); }} />
           : <JourneyArt seed={artSeed(journey.id, journey.stops)} stops={journey.stops} compact />}
       </View>
       <View pointerEvents="none" style={s.scrim} />
