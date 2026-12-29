@@ -1,3 +1,7 @@
+## Secure Google and email sign-in codes - 2026-12-29
+
+Prepared on bug/google-signin-pkce from origin/develop (P49). Sign-in secrets now use secure random values and SHA-256. Next: phone check of Google sign-in and email sign-up, then the production build.
+
 ## App name Journey Buddy and new package ID - 2026-12-29
 
 Prepared on feature/journey-buddy-name from origin/develop (P42). Name, package ID and in-app texts updated; the mascot is now Buddy. Next: phone check of the texts, then the production build (P49) with a Google sign-in check on the new package ID.
