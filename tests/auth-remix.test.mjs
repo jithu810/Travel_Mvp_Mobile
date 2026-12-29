@@ -148,8 +148,15 @@ const authQueries = require(join(output, 'lib/auth/queries.js'));
 const queries = require(join(output, 'lib/remix/queries.js'));
 test('auth uses existing SDK methods and treats confirmation-required registration as signed out', async () => {
   calls.length = 0; authError = null; confirmation = true;
-  assert.equal(await authQueries.authenticate('register', values), 'confirmation');
-  assert.deepEqual(calls[0], ['register', { email: values.email, password: values.password, options: { data: { display_name: values.name } } }]);
+  const site = process.env.EXPO_PUBLIC_SITE_URL;
+  try {
+    delete process.env.EXPO_PUBLIC_SITE_URL;
+    assert.equal(await authQueries.authenticate('register', values), 'confirmation');
+    assert.deepEqual(calls[0], ['register', { email: values.email, password: values.password, options: { data: { display_name: values.name } } }]);
+    process.env.EXPO_PUBLIC_SITE_URL = 'https://www.example.test'; calls.length = 0;
+    await authQueries.authenticate('register', values);
+    assert.deepEqual(calls[0][1].options, { data: { display_name: values.name }, emailRedirectTo: 'https://www.example.test/email-confirmed' });
+  } finally { if (site === undefined) delete process.env.EXPO_PUBLIC_SITE_URL; else process.env.EXPO_PUBLIC_SITE_URL = site; }
   confirmation = false; assert.equal(await authQueries.authenticate('register', values), 'signed-in');
   assert.equal(await authQueries.authenticate('signin', values), 'signed-in');
   await authQueries.signOutAccount(); assert.deepEqual(calls.at(-1), ['signout', { scope: 'local' }]);

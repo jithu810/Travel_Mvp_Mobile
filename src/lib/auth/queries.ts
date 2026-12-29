@@ -1,5 +1,6 @@
 import { supabase } from '../supabase/client';
 import { clearOwnProfileCache } from '../profile/edit-queries';
+import { emailConfirmedUrl } from '../social/sharing';
 import { validateEmail, type AuthMode, type AuthValues } from './model';
 export async function checkRegistrationEmail(email: string): Promise<boolean> {
   const invalid = validateEmail(email);
@@ -26,10 +27,11 @@ export async function checkRegistrationEmail(email: string): Promise<boolean> {
 export async function authenticate(mode: AuthMode, values: AuthValues): Promise<'signed-in' | 'confirmation'> {
   if (!supabase) throw new Error('Authentication unavailable.');
   if (mode === 'register') {
-    // Use the existing project's confirmation email/redirect configuration.
-    // Confirm in the browser, then sign in here; no new redirect allowlist.
+    // Confirm in the browser, then sign in here. The page must be on Supabase's redirect allow list;
+    // otherwise, or without a site address in this build, the link opens the website's home page.
+    const confirmed = emailConfirmedUrl(process.env.EXPO_PUBLIC_SITE_URL);
     const { data, error } = await supabase.auth.signUp({
-      email: values.email, password: values.password, options: { data: { display_name: values.name } },
+      email: values.email, password: values.password, options: { data: { display_name: values.name }, ...(confirmed ? { emailRedirectTo: confirmed } : {}) },
     });
     if (error) throw error;
     return data.session ? 'signed-in' : 'confirmation';

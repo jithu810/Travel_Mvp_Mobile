@@ -18,6 +18,7 @@ test('accountDeletionUrl: only a plain public https origin gives the /delete-acc
   for (const bad of [undefined, '', 'http://www.example.test', 'https://localhost', 'https://10.0.0.2', 'https://www.example.test:8443',
     'https://user:pw@www.example.test', 'https://www.example.test/app', 'https://www.example.test/?x=1', 'not a url']) {
     assert.equal(sharing.accountDeletionUrl(bad), null, String(bad));
+    assert.equal(sharing.emailConfirmedUrl(bad), null, String(bad));
   }
 });
 
