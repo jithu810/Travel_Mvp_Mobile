@@ -6,6 +6,10 @@ Prepared on bug/google-signin-pkce from origin/develop (P49). Sign-in secrets no
 
 Prepared on feature/journey-buddy-name from origin/develop (P42). Name, package ID and in-app texts updated; the mascot is now Buddy. Next: phone check of the texts, then the production build (P49) with a Google sign-in check on the new package ID.
 
+## Stable photo cache - 2026-12-29
+
+Prepared on feature/stable-image-cache from origin/develop (P58). Next: check covers in the production-type test build (P49).
+
 ## Report, block and terms - 2026-12-25
 
 Prepared on feature/content-safety from origin/develop (P63). In-app report, block, blocked list, legal links and terms acceptance before posting. Needs the live migration 20261225120000_content_safety_v1 first. Next: live migration (separate approval), phone check, then the production build. Before Messages is turned on: complete the chat block text and gate chat sending on the terms.

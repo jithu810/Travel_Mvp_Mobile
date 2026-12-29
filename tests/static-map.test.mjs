@@ -1,3 +1,4 @@
+import { cachedImageStub } from './helpers/cached-image-stub.mjs';
 import { appMobileTheme, lightPilotTheme } from './helpers/dark-pilot-harness.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -131,7 +132,7 @@ function components(h) {
   const base = { react: h.react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' }, 'react-native': native, '@/lib/media/static-map': map, '@/hooks/use-buddy-geometry': buddyGeometry, '@/lib/buddy/model': {} };
   const staticMapPhoto = load('src/components/discovery/static-map-photo.tsx', base);
   const placeholder = load('src/components/discovery/travel-photo-placeholder.tsx', { ...base, './static-map-photo': staticMapPhoto, '../../../assets/images/journey-photo-fallback.png': 17 });
-  const photo = load('src/components/discovery/journey-photo.tsx', { ...base, './static-map-photo': staticMapPhoto, './ui': { colors: {} } });
+  const photo = load('src/components/discovery/journey-photo.tsx', { ...base, './static-map-photo': staticMapPhoto, './cached-image': cachedImageStub, './ui': { colors: {} } });
   return { ...staticMapPhoto, ...placeholder, ...photo };
 }
 const layout = (width, height) => ({ nativeEvent: { layout: { width, height } } });

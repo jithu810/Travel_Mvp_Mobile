@@ -1,3 +1,4 @@
+import { cachedImageStub } from './helpers/cached-image-stub.mjs';
 import { appMobileTheme, lightPilotTheme } from './helpers/dark-pilot-harness.mjs';
 import { buddyGeometryStub } from './helpers/buddy-geometry-stub.mjs';
 import assert from 'node:assert/strict';
@@ -169,7 +170,7 @@ test('Home and Explore prefer thumbnails, retry original once on failure then de
  for(const kind of ['home','explore']) {
   const h=stateHarness();const journey={id:'a',title:'Coast',destination:'Kerala',creatorName:'Owner',cover:'https://example.test/full.jpg',coverThumbnail:'https://example.test/thumb.jpg',stops:[]};
   const modules={'react/jsx-runtime':runtime,react:{...h.hooks,memo:fn=>fn},'react-native':native,'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push(){}})},'./journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:()=>''},'./ui':{colors:{}},'./home-control-icon':{HomeControlIcon:'Icon'},...artModules};
-  modules['@/hooks/use-journey-social']={useJourneySocial:()=>({state:null})};
+  modules['@/hooks/use-journey-social']={useJourneySocial:()=>({state:null})};modules['./cached-image']=cachedImageStub;
   modules['@/lib/discovery/arc-carousel']=load('src/lib/discovery/arc-carousel.ts',{});
   const exports=load(kind==='home'?'src/components/discovery/home-journey-card.tsx':'src/components/discovery/explore-tile.tsx',modules);
   const render=()=>h.render(()=>kind==='home'?exports.HomeJourneyCard({journey,width:300,selected:false,onOpen(){},onLocate(){}}):exports.ExploreTile({journey}));
