@@ -1,3 +1,4 @@
+import { cachedImageStub } from './helpers/cached-image-stub.mjs';
 import { appMobileTheme, lightPilotTheme } from './helpers/dark-pilot-harness.mjs';
 import { buddyGeometryStub, buddyMapPinsStub } from './helpers/buddy-geometry-stub.mjs';
 import assert from 'node:assert/strict';
@@ -48,6 +49,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if (name === './travel-photo-placeholder') return load('src/components/discovery/travel-photo-placeholder.tsx', {});
     if (name === './static-map-photo') return load('src/components/discovery/static-map-photo.tsx', {});
     if (name === '@/lib/media/static-map') return load('src/lib/media/static-map.ts', {});
+    if (name === './cached-image') return cachedImageStub;
     if (name === './home-control-icon') return load('src/components/discovery/home-control-icon.tsx', {});
     if (name === '@expo/vector-icons') return { Ionicons: 'Ionicons', MaterialCommunityIcons: 'MaterialCommunityIcons' };
     if (name === 'expo-status-bar') return {StatusBar:'StatusBar'};
@@ -280,6 +282,14 @@ function card(cover = journey.cover, failed = null) {
   return { calls, all: nodes(component.HomeJourneyCard({ journey: { ...journey, cover }, index: 0, liked: false, likes: null, width: 300, selected: false, onOpen: id => calls.push(['open', id]), onLocate: id => calls.push(['locate', id]) })) };
 }
 const action = (node, actionName) => node.props.onAccessibilityAction({ nativeEvent: { actionName } });
+test('Home card keeps its photo mounted across a renewed link and swaps it when the photo changes', () => {
+  const signed = (name, token) => 'https://project.example.test/storage/v1/object/sign/journey-media/' + name + '?token=' + token;
+  const photo = cover => card(cover).all.find(n => n.type === 'Image');
+  const before = photo(signed('a.jpg', 'one')), after = photo(signed('a.jpg', 'two')), other = photo(signed('b.jpg', 'one'));
+  assert.equal(after.key, before.key);
+  assert.equal(after.props.source.uri, signed('a.jpg', 'two'));
+  assert.notEqual(other.key, before.key);
+});
 test('Home fills the photo-forward card with the cover, a fixed arc card height and no side panels', () => {
   const { all } = card();
   const images = all.filter(n => n.type === 'Image');
