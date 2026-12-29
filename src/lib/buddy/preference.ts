@@ -16,7 +16,7 @@ export function createBuddyPreference(storage: Storage) {
       const version = revision;
       loaded = Promise.resolve().then(() => storage.getItem(BUDDY_PREFERENCE_KEY)).then(value => {
         if (version === revision) publish({ loaded: true, enabled: value === 'true', chosen: value !== null, error: null });
-      }, () => { if (version === revision) publish({ loaded: true, enabled: false, chosen: true, error: 'Couldn’t load Journey Buddy. Try the switch again.' }); });
+      }, () => { if (version === revision) publish({ loaded: true, enabled: false, chosen: true, error: 'Couldn’t load Buddy. Try the switch again.' }); });
       return loaded;
     },
     setEnabled(enabled: boolean) {
@@ -25,7 +25,7 @@ export function createBuddyPreference(storage: Storage) {
       queue = queue.then(async () => {
         try { await storage.setItem(BUDDY_PREFERENCE_KEY, String(enabled)); }
         catch {
-          if (version === revision) publish({ loaded: true, enabled: false, chosen: true, error: 'Couldn’t save Journey Buddy settings. Buddy is off. Try again.' });
+          if (version === revision) publish({ loaded: true, enabled: false, chosen: true, error: 'Couldn’t save Buddy settings. Buddy is off. Try again.' });
         }
       });
       return queue;

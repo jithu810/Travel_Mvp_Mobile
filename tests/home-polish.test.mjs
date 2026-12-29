@@ -152,7 +152,7 @@ test('Home embeds place search; Account and navigation retain existing routes an
   });
   const tree = home.default();
   const all = nodes(tree);
-  assert.ok(!all.some(n => n.props?.accessibilityLabel === 'Journey Creator logo'));
+  assert.ok(!all.some(n => ['Journey Creator logo', 'Journey Buddy logo'].includes(n.props?.accessibilityLabel)));
   const page = [tree.props.children].flat()[0], header = page.props.children[1];
   assert.equal(header.props.style[0].flexDirection, 'row');
   // Search and the notification bell (P44); signed out it leads to sign-in and shows no dot.
@@ -185,7 +185,7 @@ test('Home embeds place search; Account and navigation retain existing routes an
     assert.ok(width - reserved >= 150, 'Remaining Search width on common narrow phones');
   }
   assert.deepEqual(tree.props.edges, ['left', 'right']);
-  assert.ok(!all.some(n => n.type === 'Text' && ['JC', 'Journey Creator'].includes(n.props.children)));
+  assert.ok(!all.some(n => n.type === 'Text' && ['JC', 'Journey Creator', 'Journey Buddy'].includes(n.props.children)));
   for (const [label, route] of [['Open account', '/account'], ['Search journeys and creators', '/search?view=search'], ['Open messages', '/messages'], ['Create Journey from Home', '/create'], ['Create Journey', '/create']]) {
     all.find(n => n.props?.accessibilityLabel === label).props.onPress();
     assert.equal(pushed.at(-1), route);

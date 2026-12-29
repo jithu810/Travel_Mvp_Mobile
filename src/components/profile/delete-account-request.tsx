@@ -11,7 +11,7 @@ export function DeleteAccountRequest({ origin = process.env.EXPO_PUBLIC_SITE_URL
   const url = accountDeletionUrl(origin);
   async function open() {
     setMessage(null);
-    if (!url) { setMessage('The deletion request page isn’t available in this build. Visit the Journey Creator website and open Request account deletion.'); return; }
+    if (!url) { setMessage('The deletion request page isn’t available in this build. Visit the Journey Buddy website and open Request account deletion.'); return; }
     try { await openUrl(url); setConfirming(false); }
     catch { setMessage('Couldn’t open the browser. Visit this page to request deletion:\n' + url); }
   }

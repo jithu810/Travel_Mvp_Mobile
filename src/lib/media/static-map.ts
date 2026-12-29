@@ -90,7 +90,7 @@ export function staticMapCircleUrl(point: MapPoint | null | undefined, token?: s
 export function canDrawStaticMap(points: readonly MapPoint[] | null | undefined, token?: string | null) {
   return staticMapUrl(token === undefined ? { points, width: 1, height: 1 } : { points, width: 1, height: 1, token }) !== null;
 }
-// Journey Buddy keeps clear of these window-space rects on a branded (wide) map:
+// Buddy keeps clear of these window-space rects on a branded (wide) map:
 // the app-drawn top-left text credit and Mapbox's bottom-left logo.
 export const staticMapCreditBand = { width: 170, height: 22 };
 export const staticMapLogoBand = { width: 100, height: 36 };

@@ -26,7 +26,7 @@ export function ProfileHeader({ onSettings, onMore }: { onSettings: () => void; 
   return <SafeAreaView edges={['top']} style={s.headerSafe}><View {...protection} style={s.toolbar}>
     <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/discover')} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.back}>‹</Text></Pressable>
     <Image source={require('../../../assets/journey-creator-logo.png')} accessible={false} style={s.logo} />
-    <Text numberOfLines={1} style={s.brand}>Journey Creator</Text>
+    <Text numberOfLines={1} style={s.brand}>Journey Buddy</Text>
     {onMore && <Pressable accessibilityRole="button" accessibilityLabel="Report or block this person" onPress={onMore} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.gear}>⋯</Text></Pressable>}
     <Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={onSettings} style={({ pressed }) => [s.tool, s.settingsTool, pressed && s.pressed]}><Text style={s.gear}>⚙</Text></Pressable>
   </View></SafeAreaView>;

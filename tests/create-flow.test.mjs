@@ -1163,7 +1163,7 @@ test('empty onboarding guards preparation and ambiguous-save state while seconda
  h.setFailure(true,true);all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await tick();tree=h.render();assert.equal(all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Add your first stop').props.disabled,true);cta.props.onPress();tree=h.render();assert.equal(all(tree,'MemoryEditorSheet').length,0);assert.equal(h.writes.length,1);assert.equal(h.uploads.length,0);
 });
 
-test('Journey Buddy uses the actual guarded memory buffer, never writes on opening and advertises only loaded editable drafts',()=>{
+test('Buddy uses the actual guarded memory buffer, never writes on opening and advertises only loaded editable drafts',()=>{
  const registrations=[];const h=screenHarness(privateForm(),{},registrations);let tree=h.render();
  assert.equal(registrations.at(-1).state.canAddMemory,true);const open=registrations.at(-1).actions.addMemory;
  open();open();tree=h.render();assert.equal(all(tree,'MemoryEditorSheet').length,1);assert.equal(h.writes.length,0);assert.equal(h.uploads.length,0);

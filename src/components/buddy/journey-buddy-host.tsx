@@ -346,7 +346,7 @@ function BuddyActor({ api, path, geometry, screen, interacting }: { api: Api; pa
   return <>
     <Animated.View pointerEvents="box-none" style={[s.character, { transform: position.getTranslateTransform() }]}>
       <View {...gesture.panHandlers} collapsable={false} pointerEvents="box-only" accessible focusable
-        accessibilityRole="button" accessibilityLabel="Journey Buddy" accessibilityHint={asleep ? 'Buddy is sleeping. Double tap to wake Buddy.' : 'Double tap for journey help. Drag to park Buddy.'}
+        accessibilityRole="button" accessibilityLabel="Buddy" accessibilityHint={asleep ? 'Buddy is sleeping. Double tap to wake Buddy.' : 'Double tap for journey help. Drag to park Buddy.'}
         accessibilityActions={[{ name: 'activate', label: asleep ? 'Wake Buddy' : 'Open journey help' }]} onAccessibilityTap={openHelp}
         onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') openHelp(); }}
         onTouchStart={event => event.stopPropagation()} style={s.touch}>

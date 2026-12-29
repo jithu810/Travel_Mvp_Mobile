@@ -42,7 +42,7 @@ export type StaticMapState = ReturnType<typeof useStaticMap>;
 
 // Decorative image; the surrounding slot owns the accessibility label. Wide maps carry
 // the Mapbox logo plus an inline text credit; narrow ones rely on StaticMapCredit.
-// While a branded map shows, Journey Buddy keeps clear of its credit and logo corners.
+// While a branded map shows, Buddy keeps clear of its credit and logo corners.
 export function StaticMapLayer({ state }: { state: StaticMapState }) {
   const branded = Boolean(state.uri && state.inlineCredit), creditTop = state.creditTop;
   const project = useCallback((rect: BuddyRect): readonly BuddyRect[] => branded ? staticMapBrandingRects(rect, creditTop) : [], [branded, creditTop]);

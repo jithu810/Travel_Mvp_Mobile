@@ -335,7 +335,7 @@ test('manual help dialog is visible without measurement, retains actions and dis
   draftAction.props.onPress(); assert.equal(drafts, 1);
   tree.props.onRequestClose(); assert.equal(closes, 1);
   assert.equal(back(), true); assert.equal(closes, 2);
-  all(tree, 'Pressable').find(n => n.props.accessibilityLabel === 'Close Journey Buddy help').props.onPress(); assert.equal(closes, 3);
+  all(tree, 'Pressable').find(n => n.props.accessibilityLabel === 'Close Buddy help').props.onPress(); assert.equal(closes, 3);
   h.dispose();
 });
 
@@ -456,7 +456,7 @@ test('actual actor discards reduced-motion, help and arrival celebrations and cl
   h.native.motion(true); h.api.store.celebrate('/create', 'jump', {});
   let tree = settleActor(h); assert.equal(all(tree, 'BuddySprite')[0].props.animate, false); assert.equal(h.api.store.getCelebration(), null);
   h.native.motion(false); tree = settleActor(h);
-  all(tree, 'View').find(node => node.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap();
+  all(tree, 'View').find(node => node.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap();
   h.api.store.celebrate('/create', 'jump', {}); tree = settleActor(h);
   assert.equal(all(tree, 'BuddySprite')[0].props.animation, 'idle'); assert.equal(h.api.store.getCelebration(), null);
   all(tree, 'BuddyHelpSheet')[0].props.onClose(); settleActor(h);
@@ -500,7 +500,7 @@ test('actual actor walks on low-frequency schedule, pauses interaction, clamps d
 });
 test('one bounded accessible View owns native Buddy gestures; drag cannot trigger a competing press and ordinary tap opens help once', async () => {
   const h = await hostHarness(); h.renderHost(); let tree = h.renderActor(); await tick(); tree = h.renderActor();
-  let owner = all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy');
+  let owner = all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy');
   assert.ok(owner); assert.equal(owner.props.pointerEvents, 'box-only'); assert.equal(owner.props.collapsable, false);
   assert.equal(owner.props.accessible, true); assert.equal(owner.props.focusable, true); assert.equal(owner.props.accessibilityRole, 'button');
   assert.equal(all(tree, 'Pressable').length, 0, 'No child Pressable can claim the responder or dispatch onPress after a drag');
@@ -509,9 +509,9 @@ test('one bounded accessible View owns native Buddy gestures; drag cannot trigge
   assert.equal(owner.props.style.width, 64); assert.equal(owner.props.style.height, 64);
   owner.props.onPanResponderGrant(); owner.props.onPanResponderMove(null, { dx: -70, dy: 0 }); owner.props.onPanResponderRelease(null, { dx: -70, dy: 0 });
   tree = h.renderActor(); assert.equal(all(tree, 'BuddyHelpSheet').length, 0); assert.equal(all(tree, 'AnimatedView')[0].props.style[1].transform[0].translateX, 218);
-  owner = all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy');
+  owner = all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy');
   owner.props.onPanResponderGrant(); owner.props.onPanResponderRelease(null, { dx: 2, dy: 1 }); tree = h.renderActor(); assert.equal(all(tree, 'BuddyHelpSheet').length, 1);
-  all(tree, 'BuddyHelpSheet')[0].props.onClose(); tree = h.renderActor(); owner = all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy');
+  all(tree, 'BuddyHelpSheet')[0].props.onClose(); tree = h.renderActor(); owner = all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy');
   assert.deepEqual(owner.props.accessibilityActions, [{ name: 'activate', label: 'Open journey help' }]);
   owner.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } }); tree = h.renderActor(); assert.equal(all(tree, 'BuddyHelpSheet').length, 1);
   h.actorHooks.dispose(); h.hostHooks.dispose();
@@ -519,7 +519,7 @@ test('one bounded accessible View owns native Buddy gestures; drag cannot trigge
 test('actual actor helper actions reject stale route, disabled preference and removed owner; reduced motion is static', async () => {
   const h = await hostHarness(); h.renderHost(); let tree = h.renderActor(); await tick(); h.renderActor();
   h.native.motion(true); tree = h.renderActor(); assert.equal(all(tree, 'BuddySprite')[0].props.animate, false); assert.equal([...h.timers.jobs.values()].filter(job => job.ms !== 60000).length, 0);
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap(); tree = h.renderActor(); const help = all(tree, 'BuddyHelpSheet')[0]; assert.ok(help); assert.equal(help.props.canAddMemory, true);
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap(); tree = h.renderActor(); const help = all(tree, 'BuddyHelpSheet')[0]; assert.ok(help); assert.equal(help.props.canAddMemory, true);
   await h.api.preference.setEnabled(false); help.props.onAddMemory(); assert.equal(h.adds(), 0);
   await h.api.preference.setEnabled(true); h.api.store.removeScreen(h.owner); help.props.onAddMemory(); assert.equal(h.adds(), 0);
   h.path('/search'); help.props.onCreate(); assert.deepEqual(h.routes, []);
@@ -644,7 +644,7 @@ test('Travel Walk is a bounded stationary progress reaction, never an active-sta
 
 test('actual bubble tour visits screens, survives actor remount, exits and guards stale callbacks', async () => {
   const h = await hostHarness(true); h.renderHost(); let tree = h.renderActor(); await tick(); tree = h.renderActor();
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap(); tree = h.renderActor();
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap(); tree = h.renderActor();
   let bubble = all(tree, 'BuddyHelpSheet')[0]; bubble.props.onMeasure(240); tree = h.renderActor(); bubble = all(tree, 'BuddyHelpSheet')[0];
   assert.ok(bubble.props.placement); assert.equal(all(tree, 'BuddySprite')[0].props.animate, false);
   bubble.props.onTour(); tree = h.renderActor(); bubble = all(tree, 'BuddyHelpSheet')[0]; assert.equal(bubble.props.tour, 0); assert.ok(bubble.props.placement, 'Starting tour retains measured placement without another native onLayout');
@@ -675,7 +675,7 @@ test('bubble placement searches stay idle while closed and reuse a measured no-f
   const stripes = [116, 240, 364, 488, 612, 736].map(y => ({ x: 0, y, width: 390, height: 28 }));
   const cramped = geometry.createBuddyGeometry({ x: 0, y: 0, width: 390, height: 844 }, { top: 0, bottom: 0, left: 0, right: 0 }, stripes);
   tree = h.renderActor({ geometry: cramped });
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap();
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap();
   tree = h.renderActor({ geometry: cramped });
   const searched = h.placementCalls; assert.ok(searched > 0);
   for (let i = 0; i < 20; i++) tree = h.renderActor({ geometry: cramped });
@@ -685,7 +685,7 @@ test('bubble placement searches stay idle while closed and reuse a measured no-f
   assert.equal(h.placementCalls, searched, 'Measurement reuses the known no-fit result');
   assert.equal(all(tree, 'BuddyHelpSheet')[0].props.fallback, true);
   all(tree, 'BuddyHelpSheet')[0].props.onClose(); tree = h.renderActor({ geometry: cramped });
-  assert.equal(all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onStartShouldSetPanResponder(), true);
+  assert.equal(all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onStartShouldSetPanResponder(), true);
   h.actorHooks.dispose(); h.hostHooks.dispose();
 });
 
@@ -696,7 +696,7 @@ test('manual help uses the dialog when only a below-Buddy bubble would fit', asy
   assert.equal(geometry.placeBuddyBubble({ x: 292, y: 40 }, belowOnly, 252, 124).above, false);
   assert.equal(geometry.placeBuddyBubble({ x: 292, y: 40 }, belowOnly, 252, 124, 'above'), null);
   let tree = h.renderActor({ geometry: belowOnly }); await tick(); tree = h.renderActor({ geometry: belowOnly });
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap();
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap();
   tree = h.renderActor({ geometry: belowOnly });
   assert.equal(all(tree, 'BuddyHelpSheet')[0].props.fallback, true);
   assert.equal(all(tree, 'BuddyHelpSheet')[0].props.placement, undefined);
@@ -707,7 +707,7 @@ test('exact zoomed-map geometry opens manual help, retains tour and guards stale
   const h = await hostHarness(true); h.renderHost(); const zoom = zoomedBuddyGeometry();
   assert.equal(geometry.placeBuddyBubble({ x: 292, y: 250 }, zoom, 252, 124), null);
   let tree = h.renderActor({ geometry: zoom }); await tick(); tree = h.renderActor({ geometry: zoom });
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap();
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap();
   tree = h.renderActor({ geometry: zoom }); let dialog = all(tree, 'BuddyHelpSheet')[0];
   assert.equal(dialog.props.fallback, true); assert.ok(dialog.props.width >= 252); assert.ok(dialog.props.maxHeight > 124);
   assert.equal(all(tree, 'BuddySprite')[0].props.animate, false);
@@ -738,15 +738,15 @@ test('a measured no-fit bubble stays usable in a manual dialog and closes before
   const cramped = geometry.createBuddyGeometry({ x:0,y:0,width:390,height:844 }, { top:0,bottom:0,left:0,right:0 }, stripes);
   assert.ok(cramped.areas.length); assert.equal(geometry.placeBuddyBubble({x:300,y:40},cramped,252,124),null);
   let tree = h.renderActor({ geometry: cramped }); await tick(); tree = h.renderActor({ geometry: cramped });
-  all(tree,'View').find(n=>n.props.accessibilityLabel==='Journey Buddy').props.onAccessibilityTap(); tree = h.renderActor({ geometry: cramped });
+  all(tree,'View').find(n=>n.props.accessibilityLabel==='Buddy').props.onAccessibilityTap(); tree = h.renderActor({ geometry: cramped });
   all(tree,'BuddyHelpSheet')[0].props.onMeasure(124); h.renderActor({ geometry: cramped }); tree = h.renderActor({ geometry: cramped });
   assert.equal(all(tree,'BuddyHelpSheet')[0].props.fallback,true);
   assert.equal(all(tree,'BuddySprite')[0].props.animate,false);
   all(tree,'BuddyHelpSheet')[0].props.onClose(); tree=h.renderActor({geometry:cramped});
-  let buddy = all(tree,'View').find(n=>n.props.accessibilityLabel==='Journey Buddy');
+  let buddy = all(tree,'View').find(n=>n.props.accessibilityLabel==='Buddy');
   assert.equal(buddy.props.onStartShouldSetPanResponder(),true);
   buddy.props.onPanResponderGrant(); buddy.props.onPanResponderMove(null,{dx:-50,dy:0}); buddy.props.onPanResponderRelease(null,{dx:-50,dy:0});
-  tree = h.renderActor(); buddy = all(tree,'View').find(n=>n.props.accessibilityLabel==='Journey Buddy'); buddy.props.onAccessibilityTap(); tree = h.renderActor();
+  tree = h.renderActor(); buddy = all(tree,'View').find(n=>n.props.accessibilityLabel==='Buddy'); buddy.props.onAccessibilityTap(); tree = h.renderActor();
   all(tree,'BuddyHelpSheet')[0].props.onMeasure(200); tree = h.renderActor(); assert.ok(all(tree,'BuddyHelpSheet')[0].props.placement);
   all(tree,'BuddyHelpSheet')[0].props.onClose(); tree=h.renderActor(); assert.equal(all(tree,'BuddyHelpSheet').length,0);
   h.actorHooks.dispose();h.hostHooks.dispose();
@@ -1007,7 +1007,7 @@ test('B1a: the bubble uses a screen-specific first action only when there is no 
 });
 test('B1a: actual host offers Account a Create action through the guarded navigate and keeps Create unchanged', async () => {
   const h = await hostHarness(); h.renderHost(); let tree = h.renderActor(); await tick(); h.renderActor();
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap(); tree = h.renderActor();
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap(); tree = h.renderActor();
   assert.equal(all(tree, 'BuddyHelpSheet')[0].props.primary, undefined, 'Create keeps Capture a moment / Open my drafts');
   h.actorHooks.dispose(); h.hostHooks.dispose();
   const a = await hostHarness(); a.path('/account');
@@ -1015,7 +1015,7 @@ test('B1a: actual host offers Account a Create action through the guarded naviga
   a.api.store.protect(a.region, '/account', [{ x: 0, y: 0, width: 360, height: 592 }, { x: 0, y: 680, width: 360, height: 120 }]);
   a.renderHost();
   tree = a.renderActor(); await tick(); tree = settleActor(a);
-  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Journey Buddy').props.onAccessibilityTap(); tree = a.renderActor();
+  all(tree, 'View').find(n => n.props.accessibilityLabel === 'Buddy').props.onAccessibilityTap(); tree = a.renderActor();
   const help = all(tree, 'BuddyHelpSheet')[0]; assert.equal(help.props.primary.label, 'Start a new journey');
   await a.api.preference.setEnabled(false); help.props.primary.onPress(); assert.deepEqual(a.routes, [], 'Disabled Buddy cannot navigate');
   await a.api.preference.setEnabled(true); help.props.primary.onPress(); assert.deepEqual(a.routes, ['/create']);
@@ -1051,7 +1051,7 @@ test('B3 actual host opens a loaded saved Story and rejects obsolete help callba
  a.api.store.screen(owner,{path:'/search',state,act(){}});
  a.api.store.protect(a.region,'/search',[{x:0,y:0,width:360,height:592},{x:0,y:680,width:360,height:120}]);
  a.renderHost();a.renderActor();await tick();let tree=settleActor(a);
- all(tree,'View').find(n=>n.props.accessibilityLabel==='Journey Buddy').props.onAccessibilityTap();tree=a.renderActor();
+ all(tree,'View').find(n=>n.props.accessibilityLabel==='Buddy').props.onAccessibilityTap();tree=a.renderActor();
  const help=all(tree,'BuddyHelpSheet')[0];assert.equal(help.props.primary.label,'Open saved journey');assert.match(help.props.contextualLine,/Coast trip.*saved|saved.*Coast trip/i);
  a.api.store.screen(owner,{path:'/search',state:{floating:true},act(){}});help.props.primary.onPress();assert.deepEqual(a.routes,[]);
  a.api.store.screen(owner,{path:'/search',state,act(){}});help.props.primary.onPress();assert.deepEqual(a.routes,[{pathname:'/journey/[id]',params:{id:'saved',source:'search'}}]);
@@ -1063,7 +1063,7 @@ test('B2 actual manual help uses explicit tips but keeps Saved and draft continu
  const a=await hostHarness(true,false,preferences);a.path('/search');
  a.api.store.screen(a.owner,{path:'/search',state:{floating:true},act(){}});
  a.renderHost();a.renderActor();await tick();let tree=settleActor(a);
- all(tree,'View').find(n=>n.props.accessibilityLabel==='Journey Buddy').props.onAccessibilityTap();tree=a.renderActor();
+ all(tree,'View').find(n=>n.props.accessibilityLabel==='Buddy').props.onAccessibilityTap();tree=a.renderActor();
  let help=all(tree,'BuddyHelpSheet')[0];assert.match(help.props.contextualLine,/Nature.*tips only/);assert.equal(help.props.primary.label,'Start my own journey');
  a.api.store.screen(a.owner,{path:'/search',state:{floating:true,savedJourney:{id:'saved',title:'Actual save'}},act(){}});a.renderHost();tree=a.renderActor();help=all(tree,'BuddyHelpSheet')[0];assert.match(help.props.contextualLine,/Actual save/);assert.doesNotMatch(help.props.contextualLine,/Nature/);assert.equal(help.props.primary.label,'Open saved journey');
  preferences.loaded=false;a.api.store.screen(a.owner,{path:'/search',state:{floating:true},act(){}});a.renderHost();tree=a.renderActor();help=all(tree,'BuddyHelpSheet')[0];assert.doesNotMatch(help.props.contextualLine,/Nature/);
