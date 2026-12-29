@@ -205,7 +205,7 @@ test('signOutAccount clears the own-profile cache after a successful sign-out on
   const authModel = load('src/lib/auth/model.ts');
   for (const failing of [false, true]) {
     const h = ownProfileApi();
-    const auth = load('src/lib/auth/queries.ts', { '../supabase/client': { supabase: h.client }, '../profile/edit-queries': h.api, './model': authModel });
+    const auth = load('src/lib/auth/queries.ts', { '../supabase/client': { supabase: h.client }, '../profile/edit-queries': h.api, '../social/sharing': { emailConfirmedUrl: () => null }, './model': authModel });
     await h.api.loadOwnProfileCached(uid(1), signal());
     assert.equal(h.profileReads(), 1);
     if (failing) { h.setSignOutError({ message: 'offline' }); await assert.rejects(auth.signOutAccount()); } else await auth.signOutAccount();

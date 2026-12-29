@@ -25,6 +25,11 @@ export function legalPageUrl(page: 'privacy' | 'terms', origin: string | undefin
   const site = publicSiteOrigin(origin);
   return site ? new URL('/' + page, site).href : null;
 }
+/** Where sign-up confirmation emails land: a page telling the person to open the app and sign in. */
+export function emailConfirmedUrl(origin: string | undefined): string | null {
+  const site = publicSiteOrigin(origin);
+  return site ? new URL('/email-confirmed', site).href : null;
+}
 export type SharePort = (content: { title: string; message: string; url?: string }) => Promise<{ action: string }>;
 export async function sharePublicJourney(id: string, title: string, origin: string | undefined, platform: string, share: SharePort) {
   const url = publicJourneyUrl(id, origin);
