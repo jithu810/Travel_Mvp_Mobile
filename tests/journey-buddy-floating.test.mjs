@@ -279,7 +279,7 @@ test('main-page enabled/off geometry has no Buddy spacer, padding, margin or hei
   const source = readFileSync('src/components/floating-navigation.tsx', 'utf8'); assert.ok(!source.includes('BuddyDock')); assert.ok(!source.includes('useBuddyPreference'));
   const jsx = (type, props) => ({ type, props }); let path = '/journey/id', enabled = false;
   const setHeight = () => {};
-  const { MainNavigationFrame } = load('src/components/floating-navigation.tsx', { '@/theme/mobile-theme': { theme: {} }, react: { useState: initial => [initial, setHeight], useCallback: fn => fn }, 'react/jsx-runtime': { jsx, jsxs: jsx },
+  const { MainNavigationFrame } = load('src/components/floating-navigation.tsx', { '@expo/vector-icons/Feather': 'Feather', '@/hooks/use-inbox-unread': {}, '@/theme/mobile-theme': { theme: {} }, react: { useState: initial => [initial, setHeight], useCallback: fn => fn }, 'react/jsx-runtime': { jsx, jsxs: jsx },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path, useGlobalSearchParams: () => ({}), useRouter() {}, useFocusEffect() {} }, 'react-native': { StyleSheet: { create: v => v } }, 'react-native-safe-area-context': {},
     '@/hooks/session-context': {}, '@/hooks/use-load': {}, '@/hooks/use-chat': {}, '@/lib/profile/edit-queries': {}, '@/lib/discovery/model': {}, '@/hooks/use-buddy-geometry': { useBuddyProtectedBounds: () => ({ enabled }) } });
   for (path of ['/journey/id', '/journey-feed', '/create', '/search', '/account', '/profile/name']) {

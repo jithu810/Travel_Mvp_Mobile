@@ -24,13 +24,15 @@ import { creationRecovery } from '@/lib/create/recovery-store';
 import { tripPersistence } from '@/lib/journey/trip-recovery-store';
 import { loadSavedJourneys } from '@/lib/social/saved-queries';
 import { ProfileConnections } from '@/components/profile/profile-connections';
-import { ProfileMemoryMap } from '@/components/profile/profile-memory-map';
+import { SettingsGroup, SettingsInfo, SettingsRow } from '@/components/profile/settings-list';
 import type { PublicJourney } from '@/types/journey';
 import { journeyFeedSessions } from '@/lib/discovery/journey-feed-session';
 import { BuddyChatPanel } from '@/components/BuddyChatPanel';
 import { buddyAiEnabled } from '@/lib/release-flags';
 import { DeleteAccountRequest } from '@/components/profile/delete-account-request';
-import { SafetySettings } from '@/components/safety/safety-settings';
+import { BlockedPeopleRow } from '@/components/safety/safety-settings';
+import { PolicyRows } from '@/components/safety/policy-links';
+import { StorySheet } from '@/components/journey/story-sheet';
 import { useBlockedCreators, useBlockedHold } from '@/hooks/use-blocked-creators';
 import { forgetBlocked } from '@/lib/safety/blocked-list';
 
@@ -44,11 +46,6 @@ export default function AccountScreen() {
   const tab = requested ?? selectedTab;
   // A deep link is a one-time collection request. Consume it so a later View all
   // request can select Drafts again while normal Back keeps the chosen tab.
-  // The Home bell asks for the Inbox; each request opens it once.
-  const [inboxRequest, setInboxRequest] = useState(0);
-  const inboxRequested = params.collection === 'inbox';
-  const [lastInboxRequest, setLastInboxRequest] = useState(false);
-  if (inboxRequested !== lastInboxRequest) { setLastInboxRequest(inboxRequested); if (inboxRequested) setInboxRequest(value => value + 1); }
   useEffect(() => {
     if (params.collection === undefined) return;
     router.setParams({ collection: undefined });
@@ -83,9 +80,7 @@ export default function AccountScreen() {
   const [settings, setSettings] = useState(false), [busy, setBusy] = useState(false);
   const signOutLock = useRef(false);
   const [deleteMessage, setDeleteMessage] = useState('');
-  // Map loads only inside its mounted component. Focus is a soft refresh (45 s cache);
-  // foreground and pull-to-refresh force a fresh read.
-  const [mapRefresh, setMapRefresh] = useState(0), [mapReload, setMapReload] = useState(0);
+  const [preferences, setPreferences] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const buddy = useBuddyPreference();
   const resetBuddyGreetings = useBuddyGreetingsReset();
@@ -93,21 +88,19 @@ export default function AccountScreen() {
   // Only a loaded draft is offered; nothing is written and no copy is made from here.
   // A failed or running refresh may hold a deleted draft in the last-known list, so offer only a settled, successful load.
   const resumeDraft = drafts.error || drafts.refreshing ? undefined : drafts.data?.[0];
-  // Temporarily hidden during profile design; preference and resume context stay intact.
-  useBuddyScreen({ floating: tab !== 'map', suppressed: tab !== 'map' || settings || auth.loading || !auth.session, resume: resumeDraft ? { id: resumeDraft.id, title: resumeDraft.title } : undefined });
+  // Buddy stays off the profile; preference and resume context stay intact.
+  useBuddyScreen({ floating: true, suppressed: true, resume: resumeDraft ? { id: resumeDraft.id, title: resumeDraft.title } : undefined });
   const refreshDrafts = drafts.refresh, refreshPublished = published.refresh, refreshSaved = saved.refresh;
   const activeTab = useRef(tab);
   useEffect(() => { activeTab.current = tab; }, [tab]);
   useFocusEffect(useCallback(() => {
     refreshDrafts(); refreshPublished(); refreshStats();
     if (activeTab.current === 'saved') refreshSaved();
-    if (activeTab.current === 'map') setMapRefresh(value => value + 1);
     const listener = AppState.addEventListener('change', next => {
       if (next !== 'active') return;
       if (activeTab.current === 'drafts') refreshDrafts();
       else if (activeTab.current === 'saved') refreshSaved();
       else { refreshPublished(); refreshStats(); }
-      if (activeTab.current === 'map') setMapReload(value => value + 1);
     });
     return () => listener.remove();
   }, [refreshDrafts, refreshPublished, refreshSaved, refreshStats]));
@@ -126,70 +119,68 @@ export default function AccountScreen() {
   const savedVisible = !auth.loading && !auth.error && userId && accessToken;
   const rows: Row[] = tab === 'drafts' ? withDraftSources(drafts.data || [], credits, blockedCreators).map(draft => ({ kind: 'draft', draft }))
     : tab === 'saved' ? (savedVisible ? saved.data || [] : []).filter(journey => !journey.creatorId || !blockedCreators.has(journey.creatorId)).map(journey => ({ kind: 'saved', journey }))
-      : tab === 'map' ? []
       : (published.data?.journeys || []).map(journey => ({ kind: 'published', journey }));
   const collection = tab === 'drafts' ? drafts : tab === 'saved' ? saved : published;
-  // The map owns its own loading/error states; it refreshes alongside the published list.
-  const loading = tab === 'map' ? false : collection.loading || (tab === 'saved' && blockHold);
-  const collectionError = tab === 'map' ? null : tab === 'saved' && !savedVisible ? auth.error || 'Sign in again to see your saved journeys.' : collection.error;
-  const refresh = tab === 'map' ? () => { refreshPublished(); refreshStats(); setMapReload(value => value + 1); } : () => { collection.refresh(); refreshStats(); }, retry = collection.retry;
-  const collectionTitle = tab === 'drafts' ? 'Private drafts' : tab === 'saved' ? 'Saved journeys' : tab === 'map' ? 'Travel map' : 'My journeys';
+  const loading = collection.loading || (tab === 'saved' && blockHold);
+  const collectionError = tab === 'saved' && !savedVisible ? auth.error || 'Sign in again to see your saved journeys.' : collection.error;
+  const refresh = () => { collection.refresh(); refreshStats(); }, retry = collection.retry;
+  const collectionTitle = tab === 'drafts' ? 'Private drafts' : tab === 'saved' ? 'Saved journeys' : 'My journeys';
   const grid = tab === 'published' || tab === 'saved';
-  const fullWidthCollection = grid || tab === 'map';
-  const [listHeight, setListHeight] = useState(0), [headerHeight, setHeaderHeight] = useState(0), [mapOnScreen, setMapOnScreen] = useState(false);
-  const listOffset = useRef(0);
-  const mapHeight = Math.max(160, listHeight - headerHeight - 6);
-  useEffect(() => { setMapOnScreen(listOffset.current + listHeight > headerHeight + 6 && listOffset.current < headerHeight + 6 + mapHeight); }, [listHeight, headerHeight, mapHeight]);
   const openJourney = (id: string) => {
     const ids = rows.flatMap(row => row.kind === 'draft' ? [] : [row.journey.id]);
     const session = journeyFeedSessions.create(ids, id, userId || 'anonymous', { fullCollection: true });
     if (session) router.push({ pathname: '/journey-feed', params: { session } });
   };
-  const emptyCollection = tab === 'map' ? (userId ? <ProfileMemoryMap key={userId} ownerId={userId} refreshKey={mapRefresh} reloadKey={mapReload} owner fullBleed mapHeight={mapHeight} onScreen={mapOnScreen} journeyCovers={published.data?.journeys} /> : null) : loading ? <ActivityIndicator color={appTheme.accent} accessibilityLabel={'Loading ' + collectionTitle.toLowerCase()} /> : collectionError ? <Message title="Couldn’t load this collection" body={collectionError} retry={retry} />
+  const emptyCollection = loading ? <ActivityIndicator color={appTheme.accent} accessibilityLabel={'Loading ' + collectionTitle.toLowerCase()} /> : collectionError ? <Message title="Couldn’t load this collection" body={collectionError} retry={retry} />
           : tab === 'saved' ? <Message title="No saved journeys yet" body="Save a journey you love and find it here when you are ready to explore." retry={() => router.push('/search')} action="Explore journeys" />
             : <Message title={tab === 'drafts' ? 'No private drafts yet' : 'No public journeys yet'} body={tab === 'drafts' ? 'Start with a place and a title, then save your journey privately. You can return here to add stops and memories before publishing.' : 'Journeys you choose to publish will appear here. You can start a private draft and share it when you are ready.'} retry={() => router.push('/create')} action="Start a journey" />;
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><View style={ui.page}>
     <ProfileHeader onSettings={() => setSettings(true)} />
-    <View style={{ flex: 1, minHeight: 0 }} onLayout={event => { const next = event.nativeEvent.layout.height;if (next > 0) setListHeight(previous => previous === next ? previous : next); }}>
+    <View style={{ flex: 1, minHeight: 0 }}>
     {auth.loading ? <ActivityIndicator color={appTheme.accent} accessibilityLabel="Loading account" /> : !auth.session ? <View style={s.content}><Message title="Your next chapter" body="Sign in to Like, Save, and create private journey copies." retry={() => router.push('/auth')} action="Sign in or register" />{auth.error && <Text accessibilityRole="alert" style={ui.body}>{auth.error}</Text>}</View>
-      : <FlatList {...scroll} key={tab === 'drafts' ? 'draft-list' : 'journey-grid-3'} numColumns={tab === 'drafts' ? 1 : 3} columnWrapperStyle={tab === 'drafts' ? undefined : grid ? s.seamlessGridRow : s.gridRow}
-        onScroll={event => { scroll.onScroll(event);listOffset.current = event.nativeEvent.contentOffset.y;setMapOnScreen(listOffset.current + listHeight > headerHeight + 6 && listOffset.current < headerHeight + 6 + mapHeight); }} scrollEventThrottle={32}
-        data={rows} keyExtractor={row => row.kind + ':' + (row.kind === 'draft' ? row.draft.id : row.journey.id)} contentContainerStyle={fullWidthCollection ? tab === 'map' ? [s.accountGridContent, { paddingBottom: 0 }] : s.accountGridContent : s.content} showsVerticalScrollIndicator={false}
+      : <FlatList {...scroll} key={tab === 'drafts' ? 'draft-list' : 'journey-grid-3'} numColumns={tab === 'drafts' ? 1 : 3} columnWrapperStyle={grid ? s.seamlessGridRow : undefined}
+        data={rows} keyExtractor={row => row.kind + ':' + (row.kind === 'draft' ? row.draft.id : row.journey.id)} contentContainerStyle={grid ? s.accountGridContent : s.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={collection.refreshing} onRefresh={refresh} tintColor={colors.ink} />}
         renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
-        ListHeaderComponent={<View style={fullWidthCollection ? s.accountInset : undefined} onLayout={event => { const next = event.nativeEvent.layout.height;if (next > 0) setHeaderHeight(previous => previous === next ? previous : next); }}>
+        ListHeaderComponent={<View style={grid ? s.accountInset : undefined}>
           {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
           <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar}
             badge={published.data ? travellerLevel(published.data.journeys) : null}
-            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats} openInbox={inboxRequest}
+            connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats}
               stats={{ journeys: published.data ? published.data.journeys.length : null, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} /> : null} />
           <ProfileCollections publishedCount={published.data ? published.data.journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
-          {tab !== 'published' && tab !== 'map' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
+          {tab !== 'published' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
           {(error || auth.error) && <Text accessibilityRole="alert" style={ui.body}>{error || auth.error}</Text>}
           {collectionError && rows.length > 0 && <Message title="Couldn’t refresh journeys" body={collectionError} retry={retry} />}
         </View>}
         ListEmptyComponent={grid ? <View style={s.accountInset}>{emptyCollection}</View> : emptyCollection}
-        ListFooterComponentStyle={fullWidthCollection ? s.accountInset : undefined}
-        ListFooterComponent={tab === 'map' ? null : <Pressable {...footerProtection} accessibilityRole="button" accessibilityLabel={'Refresh ' + collectionTitle.toLowerCase()} onPress={refresh} style={s.close}><Text style={ui.body}>↻ Refresh {tab === 'drafts' ? 'drafts' : tab === 'saved' ? 'saved journeys' : 'journeys'}</Text></Pressable>} />}
+        ListFooterComponentStyle={grid ? s.accountInset : undefined}
+        ListFooterComponent={<Pressable {...footerProtection} accessibilityRole="button" accessibilityLabel={'Refresh ' + collectionTitle.toLowerCase()} onPress={refresh} style={s.close}><Text style={ui.body}>↻ Refresh {tab === 'drafts' ? 'drafts' : tab === 'saved' ? 'saved journeys' : 'journeys'}</Text></Pressable>} />}
     {buddyAiEnabled() && <BuddyChatPanel accessToken={accessToken} userAvatar={avatar} userName={name} />}
     </View>
     <Modal visible={settings} transparent animationType="none" onRequestClose={() => { if (!busy) setSettings(false); }}>
       <View style={s.shade}><SafeAreaView edges={['bottom', 'left', 'right']} style={s.sheet}><ScrollView keyboardShouldPersistTaps="handled">
         <View style={s.settingsRow}><Text accessibilityRole="header" style={s.heading}>Account settings</Text><Pressable accessibilityRole="button" accessibilityLabel="Close account settings" disabled={busy} onPress={() => setSettings(false)} style={s.close}><Text style={s.heading}>×</Text></Pressable></View>
-        <View style={[s.settingsRow, { gap: 12, marginBottom: 12 }]}><View style={{ flex: 1 }}><Text style={s.heading}>Buddy</Text><Text style={ui.body}>A tiny explorer for your adventures. Saved on this device.</Text></View>
-          <Switch trackColor={{ false: appTheme.border, true: appTheme.navigation }} thumbColor={appTheme.white} ios_backgroundColor={appTheme.border} accessibilityLabel="Buddy" accessibilityHint="Show or hide your little journey helper" style={{ minWidth: 48, minHeight: 48 }} disabled={!buddy.loaded} value={buddy.enabled} onValueChange={buddy.setEnabled} /></View>
-        <Action label="Show Buddy greetings again" secondary onPress={resetBuddyGreetings} />
-        <View style={{ marginTop: 12 }}><Action label="Guide me" secondary onPress={() => { setSettings(false); router.navigate({ pathname: '/discover', params: { guide: '1' } }); }} /></View>
+        {auth.session ? <SettingsGroup title="Account">
+          {auth.session.user.email && <SettingsInfo first icon="mail" label={auth.session.user.email} />}
+          <BlockedPeopleRow userId={auth.session.user.id} first={!auth.session.user.email} />
+        </SettingsGroup> : <View style={{ marginBottom: 16 }}><Action label="Sign in or register" onPress={() => { setSettings(false); router.push('/auth'); }} /></View>}
+        <SettingsGroup title="Buddy">
+          <SettingsInfo first icon="smile" label="Show Buddy" hint="A tiny explorer for your adventures">
+            <Switch trackColor={{ false: appTheme.border, true: appTheme.navigation }} thumbColor={appTheme.white} ios_backgroundColor={appTheme.border} accessibilityLabel="Buddy" accessibilityHint="Show or hide your little journey helper" style={{ minWidth: 48, minHeight: 48 }} disabled={!buddy.loaded} value={buddy.enabled} onValueChange={buddy.setEnabled} />
+          </SettingsInfo>
+          {auth.session && <SettingsRow icon="sliders" label="Travel preferences" onPress={() => setPreferences(true)} />}
+          <SettingsRow icon="compass" label="Guide me" onPress={() => { setSettings(false); router.navigate({ pathname: '/discover', params: { guide: '1' } }); }} />
+          <SettingsRow icon="rotate-ccw" label="Show Buddy greetings again" end="none" onPress={resetBuddyGreetings} />
+        </SettingsGroup>
         {buddy.error && <Text accessibilityRole="alert" style={ui.body}>{buddy.error}</Text>}
-        <TravelPreferencesSettings />
-        {auth.session ? <View style={{ gap: 12 }}><Text selectable style={ui.body}>{auth.session.user.email}</Text>
-          <Action label="Create Journey" onPress={() => { setSettings(false); router.push('/create'); }} />
-          <Action label="Refresh drafts" secondary onPress={() => { refreshDrafts(); setTab('drafts'); setSettings(false); }} />
+        <SettingsGroup title="About"><PolicyRows /></SettingsGroup>
+        {auth.session && <View style={{ gap: 12 }}>
           <Action disabled={busy} label={busy ? 'Signing out…' : 'Sign out'} secondary onPress={() => { void signOut(); }} />
           {error && <Text accessibilityRole="alert" style={ui.body}>{error}</Text>}
           <DeleteAccountRequest />
-        </View> : <Action label="Sign in or register" onPress={() => { setSettings(false); router.push('/auth'); }} />}
-        <SafetySettings userId={userId ?? null} />
+        </View>}
+        <StorySheet visible={preferences && Boolean(auth.session)} title="Travel preferences" onClose={() => setPreferences(false)}><TravelPreferencesSettings /></StorySheet>
       </ScrollView></SafeAreaView></View>
     </Modal>
   </View></SafeAreaView>;

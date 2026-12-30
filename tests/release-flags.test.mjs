@@ -59,6 +59,7 @@ function renderNavigation(enabled) {
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0 }) },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ navigate() {} }), useFocusEffect() {}, useGlobalSearchParams: () => ({}), usePathname: () => '/search' },
     '@/theme/dark-pilot': lightPilotTheme, '@/theme/mobile-theme': appMobileTheme,
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
     '@/hooks/session-context': { useSessionState: () => ({ session: null }) },
     '@/hooks/use-load': { useLoad: () => ({ data: null, refresh() {} }) },
     '@/lib/profile/edit-queries': { loadOwnProfile: async () => null, loadOwnProfileCached: async () => null },
@@ -80,12 +81,12 @@ function renderNavigation(enabled) {
   return { buttons, chatReads: chatReads.length };
 }
 
-test('Navigation: Messages off shows four tabs and starts no chat reads; on keeps the five-tab bar', () => {
+test('Navigation: Messages off shows five tabs with Notifications and starts no chat reads; on adds Messages', () => {
   const off = renderNavigation(false);
-  assert.deepEqual(off.buttons, ['Explore', 'Search journeys and creators', 'Create Journey', 'Open account']);
+  assert.deepEqual(off.buttons, ['Explore', 'Search journeys and creators', 'Create Journey', 'Open notifications', 'Open account']);
   assert.equal(off.chatReads, 0);
   const on = renderNavigation(true);
-  assert.deepEqual(on.buttons, ['Explore', 'Search journeys and creators', 'Create Journey', 'Open messages', 'Open account']);
+  assert.deepEqual(on.buttons, ['Explore', 'Search journeys and creators', 'Create Journey', 'Open messages', 'Open notifications', 'Open account']);
   assert.equal(on.chatReads, 1);
 });
 

@@ -1,0 +1,44 @@
+import { useEffect } from 'react';
+import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandedLoading } from '@/components/branded-loading';
+import { Action, colors, ScreenHeader, ui } from '@/components/discovery/ui';
+import { ConnectionList } from '@/components/profile/connection-list';
+import { useSessionState } from '@/hooks/session-context';
+import { setInboxUnread } from '@/hooks/use-inbox-unread';
+import { useBuddyScreen } from '@/hooks/use-journey-buddy';
+import { useProfileConnections } from '@/hooks/use-profile-connections';
+import { darkPilotStyles } from '@/theme/dark-pilot';
+
+// Buddy requests and accepted requests. Opened from the bottom bar.
+export default function NotificationsScreen() {
+  const s = styles;
+  const auth = useSessionState(), router = useRouter();
+  const userId = auth.session?.user.id;
+  useBuddyScreen({ floating: true, suppressed: true });
+  if (auth.loading) return <BrandedLoading message="Opening notifications…" />;
+  return <SafeAreaView style={ui.safe}><View style={ui.page}>
+    <ScreenHeader title="Notifications" />
+    {userId && !auth.error ? <Notifications key={userId} userId={userId} /> : <View style={s.signedOut}>
+      <Text style={s.title}>Sign in to see your notifications</Text>
+      <Text style={s.body}>Buddy requests from other travelers appear here.</Text>
+      <Action label="Sign in or register" onPress={() => router.push('/auth')} />
+    </View>}
+  </View></SafeAreaView>;
+}
+
+function Notifications({ userId }: { userId: string }) {
+  const connections = useProfileConnections(userId);
+  const { controller, summary } = connections;
+  useEffect(() => { controller.select('inbox'); }, [controller]);
+  useEffect(() => { if (summary) setInboxUnread(userId, summary.unreadCount); }, [summary, userId]);
+  return <View style={styles.list}><ConnectionList connections={connections} act={(peerId, command) => { void controller.act(peerId, command); }} /></View>;
+}
+
+const styles = darkPilotStyles(StyleSheet.create({
+  list: { flex: 1, minHeight: 0, paddingHorizontal: 16 },
+  signedOut: { padding: 24, gap: 12 },
+  title: { fontSize: 20, fontWeight: '700', color: colors.ink },
+  body: { fontSize: 15, lineHeight: 21, color: colors.muted },
+}));
