@@ -1,3 +1,4 @@
+import Feather from '@expo/vector-icons/Feather';
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { theme } from '@/theme/mobile-theme';
 import type { ReactNode } from 'react';
@@ -11,11 +12,12 @@ import { loadOwnProfileCached } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 import { useChatSummary } from '@/hooks/use-chat';
+import { useInboxUnread } from '@/hooks/use-inbox-unread';
 import { messagesEnabled } from '@/lib/release-flags';
 
 import { NavigationCompactContext, NavigationControlContext, useNavigationAnimation } from '@/hooks/use-navigation-scroll';
 
-type Destination = 'explore' | 'search' | 'create' | 'messages' | 'account' | null;
+type Destination = 'explore' | 'search' | 'create' | 'messages' | 'notifications' | 'account' | null;
 // Unread chats + waiting requests; shown as a small count on the Messages tab.
 function MessagesBadge() {
   const styles = lightStyles_styles;
@@ -23,6 +25,13 @@ function MessagesBadge() {
   const count = summary ? summary.unreadChats + summary.pendingRequests : 0;
   if (!count) return null;
   return <View accessible={false} style={styles.badge}><Text style={styles.badgeText}>{count > 9 ? '9+' : count}</Text></View>;
+}
+// Unread buddy notifications, read again as the traveler moves between screens.
+function NotificationsBadge() {
+  const styles = lightStyles_styles;
+  const { unread } = useInboxUnread(usePathname());
+  if (!unread) return null;
+  return <View accessible={false} testID="navigation-notifications-badge" style={styles.badge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View>;
 }
 function AccountAvatar() {
   const styles = lightStyles_styles;
@@ -47,6 +56,7 @@ function NavigationIcon({ name, selected }: { name: Exclude<Destination, null>; 
   if (name === 'create') return <View style={styles.createIcon}><View style={styles.plusHorizontal} /><View style={styles.plusVertical} /></View>;
   if (name === 'search') return <View style={styles.searchIcon}><View style={styles.searchHandle} /></View>;
   if (name === 'messages') return <View><View style={styles.bubble}><View style={styles.bubbleLine} /><View style={[styles.bubbleLine, styles.bubbleLineShort]} /></View><View style={styles.bubbleTail} /><MessagesBadge /></View>;
+  if (name === 'notifications') return <View><Feather name="bell" size={21} accessible={false} style={styles.bell} /><NotificationsBadge /></View>;
   return <View style={[styles.globe, !selected && styles.globeIdle]}><View style={[styles.meridian, !selected && styles.globeIdle]} /><View style={[styles.equator, !selected && styles.equatorIdle]} /></View>;
 }
 export function FloatingNavigation({ active, onHeight }: { active: Destination; onHeight?: (height: number) => void }) {
@@ -65,9 +75,10 @@ export function FloatingNavigation({ active, onHeight }: { active: Destination; 
     { key: 'search', label: 'Search', accessible: 'Search journeys and creators', route: '/search?view=search' },
     { key: 'create', label: 'Create', accessible: 'Create Journey', route: '/create' },
     { key: 'messages', label: 'Messages', accessible: 'Open messages', route: '/messages' },
+    { key: 'notifications', label: 'Notifications', accessible: 'Open notifications', route: '/notifications' },
     { key: 'account', label: 'Account', accessible: 'Open account', route: '/account' },
   ] as const;
-  // Release flag: store builds without Messages show four tabs (the badge's chat reads never start).
+  // Release flag: store builds without Messages show five tabs (the badge's chat reads never start).
   const items = messagesEnabled() ? allItems : allItems.filter(item => item.key !== 'messages');
   return <View {...protection} pointerEvents="box-none" style={[styles.slot, { bottom: Math.max(0, insets.bottom) + 8, left, right }]}
     onLayout={event => { protection.onLayout(); setMeasuredWidth(event.nativeEvent.layout.width); onHeight?.(event.nativeEvent.layout.height); }}>
@@ -89,9 +100,9 @@ export function MainNavigationFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
   const [height, setHeight] = useState(56);
-  const visible = path === '/search' || path === '/create' || path === '/account' || path === '/messages' || (path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/') || path.startsWith('/profile/');
+  const visible = path === '/search' || path === '/create' || path === '/account' || path === '/messages' || path === '/notifications' || (path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/') || path.startsWith('/profile/');
   // Journey pages highlight no tab (owner decision 2026-11-28: Story tab became Messages).
-  const active: Destination = path === '/search' ? 'search' : path === '/create' ? 'create' : path === '/account' ? 'account' : path === '/messages' ? 'messages' : null;
+  const active: Destination = path === '/search' ? 'search' : path === '/create' ? 'create' : path === '/account' ? 'account' : path === '/messages' ? 'messages' : path === '/notifications' ? 'notifications' : null;
   const routeKey = path + ':' + (view || '');
   const [navigation, setNavigation] = useState({ routeKey, compact: false });
   const setCompact = useCallback((compact: boolean) => setNavigation(previous => previous.routeKey === routeKey && previous.compact === compact ? previous : { routeKey, compact }), [routeKey]);
@@ -126,6 +137,7 @@ const lightStyles_styles = darkPilotStyles(StyleSheet.create({
   bubbleLine: { height: 1.5, backgroundColor: '#283B56', borderRadius: 1 },
   bubbleLineShort: { width: 7 },
   bubbleTail: { position: 'absolute', left: 4, bottom: -3, width: 6, height: 6, borderLeftWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#283B56', transform: [{ skewY: '-30deg' }] },
+  bell: { color: '#283B56' },
   badge: { position: 'absolute', top: -6, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: '#D6453D', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: 9, lineHeight: 11, fontWeight: '700' },
   accountIcon: { width: 23, height: 23, borderWidth: 1.5, borderColor: '#283B56', borderRadius: 12, alignItems: 'center', overflow: 'hidden' },

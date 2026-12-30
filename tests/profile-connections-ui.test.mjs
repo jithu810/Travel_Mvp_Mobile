@@ -28,7 +28,10 @@ function uiHarness(patch = {}) {
   let state = { summary: summary(), owner: false, auth: { loading: false, session: { user: { id: viewer } } }, loading: false, busy: null, uncertain: false, error: null, message: null, collection: null, items: [], nextCursor: null, listLoading: false, listError: null, ...patch, controller };
   const native = Object.fromEntries(['View', 'Text', 'Pressable', 'ActivityIndicator', 'FlatList'].map(name => [name, name]));native.StyleSheet = { create: value => value };native.AccessibilityInfo = { announceForAccessibility: text => announced.push(text) };
   const { ProfileStatsRow } = load('src/components/profile/profile-stats-row.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, './profile-styles': { profileUIStyles: {} } });
+  const theme = { '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' } } };
+  const list = load('src/components/profile/connection-list.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) }, ...theme });
   const { ProfileConnections } = load('src/components/profile/profile-connections.tsx', {
+    '@/components/profile/connection-list': list,
     '@/components/profile/profile-stats-row': { ProfileStatsRow },
     '@/hooks/use-blocked-creators': { useBlockedCreators: () => ({ ...blockList }) },
     'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); }, useRef: value => { const index = cursor++;slots[index] ??= { current: value };return slots[index]; } },
@@ -36,14 +39,14 @@ function uiHarness(patch = {}) {
     '@/hooks/use-profile-connections': { useProfileConnections: () => state }, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' }, primaryControl: { backgroundColor: '#64c' } }, '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
   });
-  const render = (compact = false, onChanged, stats, openInbox) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged, stats, openInbox }); };
+  const render = (compact = false, onChanged, stats) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged, stats }); };
   return { render, blockList, calls, routes, announced, state: () => state, set: patch => { state = { ...state, ...patch }; }, setActResult: value => { actResult = value; } };
 }
 const button = (tree, label) => nodes(tree).find(node => node.type === 'Pressable' && node.props.accessibilityLabel === label);
 
-test('compact owner stamps keep Following/Inbox sheet access and block unavailable or uncertain reads; Edit needs no connection state', () => {
+test('compact owner stamps keep Following sheet access and block unavailable or uncertain reads; Edit needs no connection state', () => {
   const h = uiHarness({ owner: true });
-  for (const [label, collection] of [['Following, 4', 'following'], ['Inbox, 1 unread', 'inbox']]) {
+  for (const [label, collection] of [['Following, 4', 'following']]) {
     const control = button(h.render(true), label);
     assert.ok(control);assert.equal(control.props.disabled, false);control.props.onPress();
     assert.deepEqual(h.calls.at(-1), ['select', collection]);
@@ -55,22 +58,17 @@ test('compact owner stamps keep Following/Inbox sheet access and block unavailab
   assert.equal(button(h.render(true), 'Following, 0').props.disabled, true);
 });
 
-test('owner stamps are Edit / Following / Inbox: Edit routes to /profile/edit, no big buttons, Inbox shows a dot only when unread', () => {
+test('owner stamps are Edit / Following: Edit routes to /profile/edit, no big buttons; notifications live in the bottom bar', () => {
   const h = uiHarness({ owner: true });
   const stamps = tree => nodes(tree).filter(node => node.type === 'Pressable');
   const labels = tree => stamps(tree).map(s => nodes(s).filter(n => n.type === 'Text')[0].props.children);
   const icons = tree => stamps(tree).map(s => nodes(s).find(n => n.type === 'Feather').props.name);
-  assert.deepEqual(labels(h.render(true)), ['Edit', 'Following · 4', 'Inbox']);
-  assert.deepEqual(icons(h.render(true)), ['edit-2', 'compass', 'inbox']);
+  assert.deepEqual(labels(h.render(true)), ['Edit', 'Following · 4']);
+  assert.deepEqual(icons(h.render(true)), ['edit-2', 'compass']);
   assert.ok(stamps(h.render(true)).every(s => s.props.accessibilityRole === 'button'));
   const texts = nodes(h.render(true)).filter(n => n.type === 'Text').map(n => n.props.children);
   assert.ok(!texts.includes('Edit profile') && !texts.includes('New journey') && !texts.includes('Buddies · 2'), 'No big buttons or Buddies stamp');
   button(h.render(true), 'Edit profile').props.onPress();assert.deepEqual(h.routes.at(-1), '/profile/edit');
-  const dot = tree => nodes(tree).some(n => n.type === 'View' && n.props.accessible === false && n.props.style?.position === 'absolute');
-  assert.equal(dot(h.render(true)), true, 'unread 1 -> dot');
-  assert.equal(button(h.render(true), 'Inbox, 1 unread').props.accessibilityLabel, 'Inbox, 1 unread');
-  h.set({ summary: summary({ unreadCount: 0 }) });
-  assert.equal(dot(h.render(true)), false, 'unread 0 -> no dot');
   h.set({ summary: null });
   assert.ok(nodes(h.render(true)).some(node => node.type === 'Text' && node.props.children === 'Following · —'), 'Unknown count is a dash');
 });
@@ -226,21 +224,6 @@ test('profile card hides success text (stamps show the result) but announces it;
   h.set({ message: null, error: 'Couldn’t update this connection.' });
   assert.ok(texts(h.render()).includes('Couldn’t update this connection.'), 'errors are shown');
 });
-test('P44: openInbox from the Home bell opens the owner Inbox once per request; visitors are never switched', () => {
-  const owner = uiHarness({ owner: true });
-  owner.render(true, undefined, undefined, 0);
-  assert.ok(!owner.calls.some(call => call[0] === 'select'), 'no request, no Inbox');
-  owner.render(true, undefined, undefined, 1);
-  assert.deepEqual(owner.calls.filter(call => call[0] === 'select'), [['select', 'inbox']]);
-  owner.render(true, undefined, undefined, 1);
-  assert.equal(owner.calls.filter(call => call[0] === 'select').length, 1, 'the same request never reopens it');
-  owner.render(true, undefined, undefined, 2);
-  assert.equal(owner.calls.filter(call => call[0] === 'select').length, 2, 'a new bell tap opens it again');
-  const visitor = uiHarness({ owner: false });
-  visitor.render(true, undefined, undefined, 1);
-  assert.ok(!visitor.calls.some(call => call[0] === 'select'));
-});
-
 test('a block or unblock rereads the connection summary and counts once; the first known list does not', () => {
   const h = uiHarness({ owner: true });let changed = 0;const onChanged = () => { changed++; };
   const reads = () => h.calls.filter(call => call[0] === 'read').length;

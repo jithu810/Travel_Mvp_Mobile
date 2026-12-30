@@ -40,7 +40,7 @@ export default function JourneyStoryScreen() {
   const ui = lightUi;
   const params = useLocalSearchParams<{ id: string | string[]; source?: string; stop?: string | string[] }>();
   const id = typeof params.id === 'string' ? params.id : '';
-  // Optional entry stop (profile travel map). Only a single UUID is considered, and
+  // Optional entry stop. Only a single UUID is considered, and
   // Story still selects it only when it matches a loaded stop; otherwise the first stop.
   const initialStop = typeof params.stop === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.stop) ? params.stop : undefined;
   const loader = useCallback((signal: AbortSignal) => loadPublicJourney(id, signal), [id]);

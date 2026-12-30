@@ -9,7 +9,6 @@ type PreferenceHook = ReturnType<typeof useTravelPreferences>;
 export function TravelPreferencesSettings() {
   const preferences = useTravelPreferences();
   return <View style={s.section}>
-    <Text accessibilityRole="header" style={s.title}>Travel preferences</Text>
     <Text style={s.body}>Optional tips for Buddy, on this phone only, never synced. They do not change search results or routes, or turn Buddy on.</Text>
     <Text style={s.body}>Kept after sign-out, hidden from guests and other accounts, and shown when this account signs in again on this phone. Use Forget to remove them.</Text>
     {!preferences.available ? <Text style={s.body}>Sign in to view or change preferences for this account. Guests get general tips.</Text>

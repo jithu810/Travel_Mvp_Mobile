@@ -24,9 +24,9 @@ function hooks(){let slots=[],cursor=0,effects=[];return {
 function load(path,modules={},react=hooks().react){
   modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/lib/profile/badge':realBadge,...modules};
   modules={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},...modules};
-  modules={'@/components/BuddyChatPanel':{BuddyChatPanel:'BuddyChatPanel'},'@/lib/chat/outbox-store':{clearChatOutbox:async()=>{}},'@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},'@/components/profile/profile-memory-map':{ProfileMemoryMap:'ProfileMemoryMap'},'@/components/buddy/travel-preferences-settings':{TravelPreferencesSettings:'TravelPreferencesSettings'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async()=>{}}},...modules};const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+  modules={'@/components/BuddyChatPanel':{BuddyChatPanel:'BuddyChatPanel'},'@/lib/chat/outbox-store':{clearChatOutbox:async()=>{}},'@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},'@/components/profile/settings-list':{SettingsGroup:'SettingsGroup',SettingsInfo:'SettingsInfo',SettingsRow:'SettingsRow'},'@/components/safety/policy-links':{PolicyRows:'PolicyRows'},'@/components/journey/story-sheet':{StorySheet:'StorySheet'},'@/components/buddy/travel-preferences-settings':{TravelPreferencesSettings:'TravelPreferencesSettings'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async()=>{}}},...modules};const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   modules={'@/hooks/use-journey-buddy':{useBuddyScreen(state){buddyScreens.push(state);},useBuddyGreetingsReset:()=>()=>{},useBuddyPreference:()=>({loaded:true,enabled:false,error:null,setEnabled(){}})},...modules};
-  new Function('require','exports','__DEV__',code)(name=>{ if (name === '@/lib/media/photo-cache') return { clearPhotoCache: async () => {} }; if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/components/safety/safety-settings') return { SafetySettings: 'SafetySettings' }; if (name === '@/hooks/use-blocked-creators') return { useBlockedCreators: () => noneBlocked, useBlockedHold: () => false }; if (name === '@/lib/safety/blocked-list') return { forgetBlocked: async () => {} }; if (name === '@/components/safety/profile-safety') return { useProfileSafety: () => ({ blocked: false, onMore: undefined, sheet: null, notice: null }) }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };  if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme; return name==='@/theme/mobile-theme'?mobileTheme:name==='@/components/discovery/thumbnail-photo'?{ThumbnailPhoto:'JourneyPhoto'}:name==='./profile-styles'?load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}):name==='react'?react:name==='@/components/delete-draft-action'?{DeleteDraftAction:'DeleteDraftAction'}:name==='@/lib/remix/model'?{draftRemixCredit:source=>source===undefined?'Remix of another journey':source===null?'Remixed from an original journey that is currently unavailable.':'Remix of '+source.title+' · by '+source.creatorName}:name==='@/components/branded-loading'?{BrandedLoading:'BrandedLoading'}:name==='@/components/art/journey-art'?{JourneyArt:'JourneyArt',StopArt:'StopArt'}:name==='@/lib/art/journey-art'?{artSeed:(id,stops)=>'seed:'+id+':'+(stops||[]).length}:name==='react/jsx-runtime'?{jsx,jsxs:jsx,Fragment:'Fragment'}:name==='react-native'?native:name.endsWith('.png')?1:name in modules?modules[name]:(()=>{throw Error(name);})(); },exports,false);return exports;}
+  new Function('require','exports','__DEV__',code)(name=>{ if (name === '@/lib/media/photo-cache') return { clearPhotoCache: async () => {} }; if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/components/safety/safety-settings') return { BlockedPeopleRow: 'BlockedPeopleRow' }; if (name === '@/hooks/use-blocked-creators') return { useBlockedCreators: () => noneBlocked, useBlockedHold: () => false }; if (name === '@/lib/safety/blocked-list') return { forgetBlocked: async () => {} }; if (name === '@/components/safety/profile-safety') return { useProfileSafety: () => ({ blocked: false, onMore: undefined, sheet: null, notice: null }) }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };  if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme; return name==='@/theme/mobile-theme'?mobileTheme:name==='@/components/discovery/thumbnail-photo'?{ThumbnailPhoto:'JourneyPhoto'}:name==='./profile-styles'?load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}):name==='react'?react:name==='@/components/delete-draft-action'?{DeleteDraftAction:'DeleteDraftAction'}:name==='@/lib/remix/model'?{draftRemixCredit:source=>source===undefined?'Remix of another journey':source===null?'Remixed from an original journey that is currently unavailable.':'Remix of '+source.title+' · by '+source.creatorName}:name==='@/components/branded-loading'?{BrandedLoading:'BrandedLoading'}:name==='@/components/art/journey-art'?{JourneyArt:'JourneyArt',StopArt:'StopArt'}:name==='@/lib/art/journey-art'?{artSeed:(id,stops)=>'seed:'+id+':'+(stops||[]).length}:name==='react/jsx-runtime'?{jsx,jsxs:jsx,Fragment:'Fragment'}:name==='react-native'?native:name.endsWith('.png')?1:name in modules?modules[name]:(()=>{throw Error(name);})(); },exports,false);return exports;}
 function all(tree,type){if(!tree||typeof tree!=='object')return [];return [...(tree.type===type?[tree]:[]),...[tree.props?.children].flat(Infinity).flatMap(t=>all(t,type))];}
 const uid='22222222-2222-4222-8222-222222222222';const journey={id:'real',title:'Hill journey',destination:'Ponmudi',cover:'https://test/cover.jpg',durationDays:1,stops:[{},{}]};
 function shared(routes=[]){return load('src/components/profile/profile-ui.tsx',{'expo-router':{useFocusEffect:()=>{},useRouter:()=>({canGoBack:()=>true,back:()=>routes.push('back'),push:r=>routes.push(r)})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/discovery/journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:j=>j.durationDays+' day · '+j.stops.length+' stops'}});}
@@ -42,9 +42,6 @@ test('reference profile composition retains real identity/avatar, a compact avat
     const avatar=all(tree,'View').find(n=>Array.isArray(n.props.style)&&n.props.style[1]?.width);assert.equal(avatar.props.style[1].width,width<360?48:52);
   }
   const visitor=components.ProfileIdentity({name:'Visitor',count:0});assert.equal(all(visitor,'Pressable').length,0);assert.equal(all(visitor,'JourneyPhoto').length,0);
-  const tabs=components.ProfileTabs({selected:'published',onSelect(){}});assert.deepEqual(all(tabs,'Pressable').map(n=>n.props.accessibilityLabel),['Published journeys','Travel map of published journey stops'],'No private Drafts tab for a visitor');
-  let selected;const ownerTabs=components.ProfileTabs({selected:'drafts',drafts:true,onSelect:v=>selected=v});all(ownerTabs,'Pressable')[0].props.onPress();assert.equal(selected,'published');
-  assert.equal(all(ownerTabs,'Pressable')[1].props.accessibilityState.selected,true);
 });
 
 test('profile journey and draft cards retain their routes, truthful facts and photo fallbacks',()=>{
@@ -65,7 +62,7 @@ test('profile journey and draft cards retain their routes, truthful facts and ph
 const buddyScreens=[];
 function accountHarness(initialParams={}){const h=hooks(),routes=[],loaders=[],feedCalls=[];let params=initialParams;let auth={loading:false,session:{access_token:'token-owner',user:{id:uid,email:'private@example.test',user_metadata:{display_name:'Real owner'}}}},finish,fail=false,calls=0,cancels=0;const recoveryCleared=[],tripsCleared=[];
   let draftRefreshes=0;const draftState={data:[{id:'draft',title:'Actual draft'}],refresh(){draftRefreshes++;},retry(){},loading:false};const publishedState={data:{profile:null,journeys:[journey]},refresh(){},retry(){},loading:false};const savedState={data:[],refresh(){},retry(){},loading:false};let statsRefreshes=0;const statsState={data:{friends:3,followers:24,following:11},refresh(){statsRefreshes++;},retry(){},loading:false};
-  const components=Object.fromEntries(['ProfileHeader','ProfileIdentity','ProfileCollections','ProfileDraftCard','ProfileJourneyCard','ProfileTabs'].map(n=>[n,n]));components.profileStyles=load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}).profileStyles;
+  const components=Object.fromEntries(['ProfileHeader','ProfileIdentity','ProfileCollections','ProfileDraftCard','ProfileJourneyCard'].map(n=>[n,n]));components.profileStyles=load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}).profileStyles;
   const modules={'expo-router':{useLocalSearchParams:()=>params,useRouter:()=>({push:r=>routes.push(r),setParams:update=>{params={...params,...update};}}),useFocusEffect:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/profile/profile-ui':components,
     '@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:(...args)=>{feedCalls.push(args);return 'profile-session';}}},
     '@/hooks/session-context':{useSessionState:()=>auth},'@/hooks/action-intent':{useActionIntent:()=>({cancel(){cancels++;}})},
@@ -82,7 +79,7 @@ function accountHarness(initialParams={}){const h=hooks(),routes=[],loaders=[],f
 test('Account tabs preserve private draft entry, published cards, settings actions and guarded sign-out failure',async()=>{
   const h=accountHarness();let tree=h.render(),list=all(tree,'FlatList')[0];assert.equal(list.props.data[0].kind,'published');assert.equal(list.props.numColumns,3);
   const authoritative=await h.loaders.at(-3)(new AbortController().signal);assert.equal(authoritative.profile.username,'real');assert.equal(authoritative.profile.displayName,'Real owner');
-  let header=list.props.ListHeaderComponent;assert.equal(all(header,'ProfileTabs').length,0,'Count tiles are the single Account collection selector');assert.equal(all(header,'ProfileIdentity')[0].props.name,'Real owner');assert.equal(all(header,'ProfileCollections')[0].props.publishedCount,1);assert.equal(all(header,'ProfileCollections')[0].props.draftCount,1);
+  let header=list.props.ListHeaderComponent;assert.equal(all(header,'ProfileIdentity')[0].props.name,'Real owner');assert.equal(all(header,'ProfileCollections')[0].props.publishedCount,1);assert.equal(all(header,'ProfileCollections')[0].props.draftCount,1);
   all(header,'ProfileCollections')[0].props.onSelect('published');tree=h.render();list=all(tree,'FlatList')[0];assert.equal(list.props.data[0].kind,'published');assert.equal(list.props.renderItem({item:list.props.data[0]}).type,'ProfileJourneyCard');
   all(tree,'ProfileHeader')[0].props.onSettings();tree=h.render();assert.equal(all(tree,'Modal')[0].props.visible,true);
   const signOut=all(tree,'Action').find(n=>n.props.label==='Sign out');assert.equal(signOut.props.secondary,true);h.setFail(true);signOut.props.onPress();signOut.props.onPress();assert.equal(h.calls(),1);assert.equal(h.cancels(),1);
@@ -99,21 +96,33 @@ test('Account gates private content while signed out/loading and preserves draft
   h.draftState.error=null;list=all(h.render(),'FlatList')[0];assert.equal(list.props.ListEmptyComponent.props.title,'No private drafts yet');assert.match(list.props.ListEmptyComponent.props.body,/save your journey privately/);assert.equal(list.props.ListEmptyComponent.props.action,'Start a journey');list.props.ListEmptyComponent.props.retry();assert.equal(h.routes.at(-1),'/create');
 });
 
-test('only the Map tab permits a map Buddy and Account settings suppress it without enabling a floating duplicate',()=>{
-  const h=accountHarness();let tree=h.render();assert.equal(buddyScreens.at(-1).suppressed,true);assert.equal(buddyScreens.at(-1).floating,true);
-  all(all(tree,'FlatList')[0].props.ListHeaderComponent,'ProfileCollections')[0].props.onSelect('map');tree=h.render();
-  assert.equal(buddyScreens.at(-1).suppressed,false);assert.equal(buddyScreens.at(-1).floating,false);
-  all(tree,'ProfileHeader')[0].props.onSettings();tree=h.render();assert.equal(buddyScreens.at(-1).suppressed,true);assert.equal(buddyScreens.at(-1).floating,false);
-  all(tree,'Modal')[0].props.onRequestClose();tree=h.render();assert.equal(buddyScreens.at(-1).suppressed,false);
-  all(all(tree,'FlatList')[0].props.ListHeaderComponent,'ProfileCollections')[0].props.onSelect('published');h.render();assert.equal(buddyScreens.at(-1).suppressed,true);
+test('Buddy stays off the Account profile, with settings open or closed',()=>{
+  const h=accountHarness(),tree=h.render();assert.equal(buddyScreens.at(-1).suppressed,true);
+  all(tree,'ProfileHeader')[0].props.onSettings();h.render();assert.equal(buddyScreens.at(-1).suppressed,true);
+});
+test('Account settings are three short groups with sign out and deletion set apart at the end',()=>{
+  const h=accountHarness();all(h.render(),'ProfileHeader')[0].props.onSettings();let tree=h.render(),modal=all(tree,'Modal')[0];
+  assert.deepEqual(all(modal,'SettingsGroup').map(n=>n.props.title),['Account','Buddy','About']);
+  const [account,buddy,about]=all(modal,'SettingsGroup');
+  assert.equal(all(account,'SettingsInfo')[0].props.label,'private@example.test');assert.equal(all(account,'BlockedPeopleRow')[0].props.userId,uid);
+  assert.equal(all(buddy,'SettingsInfo')[0].props.children.props.accessibilityLabel,'Buddy','The switch sits on its own row');assert.deepEqual(all(buddy,'SettingsRow').map(n=>n.props.label),['Travel preferences','Guide me','Show Buddy greetings again']);
+  assert.equal(all(about,'PolicyRows').length,1);
+  assert.deepEqual(all(modal,'Action').map(n=>n.props.label),['Sign out'],'Create Journey and Refresh drafts live elsewhere');assert.equal(all(modal,'DeleteAccountRequest').length,1);
+  const sheet=()=>all(all(h.render(),'Modal')[0],'StorySheet')[0];assert.equal(sheet().props.visible,false,'Preferences stay folded away');
+  all(buddy,'SettingsRow')[0].props.onPress();assert.equal(sheet().props.visible,true);assert.equal(all(sheet(),'TravelPreferencesSettings').length,1);sheet().props.onClose();assert.equal(sheet().props.visible,false);
+});
+test('signed-out settings offer sign in, Buddy and policies only',()=>{
+  const h=accountHarness();h.setAuth({loading:false,session:null});const modal=all(h.render(),'Modal')[0];
+  assert.deepEqual(all(modal,'SettingsGroup').map(n=>n.props.title),['Buddy','About']);assert.deepEqual(all(modal,'SettingsRow').map(n=>n.props.label),['Guide me','Show Buddy greetings again']);
+  assert.equal(all(modal,'DeleteAccountRequest').length,0);const signIn=all(modal,'Action');assert.deepEqual(signIn.map(n=>n.props.label),['Sign in or register']);signIn[0].props.onPress();assert.equal(h.routes.at(-1),'/auth');
 });
 test('public Profile exposes only published data and gates owner tab navigation',()=>{
   const routes=[];let viewer=null,state={data:{profile:{id:uid,username:'real',displayName:'Actual creator',avatar:null,bio:'Bio'},journeys:[journey]}};
   const modules={'expo-router':{useFocusEffect:()=>{},useRouter:()=>({push:r=>routes.push(r)}),useLocalSearchParams:()=>({username:'real'})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,
     '@/components/profile/profile-ui':{ProfileHeader:'ProfileHeader',ProfileIdentity:'ProfileIdentity',ProfileJourneyCard:'JourneyCard',ProfileCollections:'ProfileCollections',profileStyles:{}},
     '@/hooks/session-context':{useSessionState:()=>({session:viewer?{user:{id:viewer}}:null})},'@/hooks/use-load':{useLoad:()=>state},'@/lib/profile/queries':{loadPublicProfile(){},loadProfileStats(){}}};
-  const {default:Screen}=load('src/app/profile/[username].tsx',modules);let tree=Screen(),list=all(tree,'FlatList')[0];let tabs=all(list.props.ListHeaderComponent,'ProfileCollections')[0];assert.deepEqual([...tabs.props.items],['published','map'],'Visitors see public collections only');tabs.props.onSelect('drafts');tabs.props.onSelect('saved');assert.equal(routes.length,0);
-  viewer=uid;list=all(Screen(),'FlatList')[0];tabs=all(list.props.ListHeaderComponent,'ProfileCollections')[0];assert.deepEqual([...tabs.props.items],['published','saved','drafts','map']);tabs.props.onSelect('drafts');assert.deepEqual(routes.at(-1),{pathname:'/account',params:{collection:'drafts'}});
+  const {default:Screen}=load('src/app/profile/[username].tsx',modules);let tree=Screen(),list=all(tree,'FlatList')[0];let tabs=all(list.props.ListHeaderComponent,'ProfileCollections')[0];assert.deepEqual([...tabs.props.items],['published'],'Visitors see public collections only');tabs.props.onSelect('drafts');tabs.props.onSelect('saved');assert.equal(routes.length,0);
+  viewer=uid;list=all(Screen(),'FlatList')[0];tabs=all(list.props.ListHeaderComponent,'ProfileCollections')[0];assert.deepEqual([...tabs.props.items],['published','saved','drafts']);tabs.props.onSelect('drafts');assert.deepEqual(routes.at(-1),{pathname:'/account',params:{collection:'drafts'}});
   const card=list.props.renderItem({item:journey,index:0});assert.equal(card.props.edgeToEdge,true,'Same edge-to-edge grid as Account');
   state={data:null,error:'Offline',retry(){}};assert.equal(all(Screen(),'Message')[0].props.body,'Offline');state={loading:true};assert.equal(all(Screen(),'BrandedLoading').length,1);
 });
@@ -122,15 +131,16 @@ test('public Profile exposes only published data and gates owner tab navigation'
 test('collection tiles use loaded counts, distinguish unknown from zero and select the matching list',()=>{
   const {ProfileCollections}=shared();let selected;
   const tree=ProfileCollections({publishedCount:9,draftCount:0,savedCount:2,selected:'drafts',onSelect:value=>selected=value});
-  const buttons=all(tree,'Pressable');assert.equal(buttons.length,4);assert.ok(buttons.every(n=>n.props.accessibilityRole==='tab'));
-  assert.deepEqual(all(tree,'Feather').map(n=>n.props.name),['grid','bookmark','edit','map']);
+  const buttons=all(tree,'Pressable');assert.equal(buttons.length,3);assert.ok(buttons.every(n=>n.props.accessibilityRole==='tab'));
+  assert.deepEqual(all(tree,'Feather').map(n=>n.props.name),['grid','bookmark','edit']);
   assert.equal(all(tree,'Text').length,0,'Collection selectors show icons with spoken labels');
   assert.equal(buttons[0].props.accessibilityLabel,'Published journeys, 9');
   assert.equal(buttons[2].props.accessibilityLabel,'Private drafts, 0');
   buttons[0].props.onPress();assert.equal(selected,'published');buttons[1].props.onPress();assert.equal(selected,'saved');buttons[2].props.onPress();assert.equal(selected,'drafts');
   assert.equal(buttons[2].props.accessibilityState.selected,true);
+  assert.equal(ProfileCollections({publishedCount:9,draftCount:null,selected:'published',items:['published'],onSelect(){}}),null,'A visitor has nothing to switch between, so no strip');
   const unknown=ProfileCollections({publishedCount:null,draftCount:null,selected:'drafts',onSelect(){}});
-  assert.ok(all(unknown,'Pressable').slice(0,3).every(n=>n.props.accessibilityLabel.includes('count unavailable')));
+  assert.ok(all(unknown,'Pressable').every(n=>n.props.accessibilityLabel.includes('count unavailable')));
 });
 test('account card has no Create/Edit buttons (stamps and bottom navigation own them) and deletion refreshes drafts and announces success',()=>{
   const h=accountHarness({collection:'drafts'});let list=all(h.render(),'FlatList')[0],header=list.props.ListHeaderComponent;

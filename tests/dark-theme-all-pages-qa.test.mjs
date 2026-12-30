@@ -92,7 +92,7 @@ test('Create settings and empty-state backgrounds have no remaining pale gradien
 
 test('Account selected tabs, itinerary selection and profile errors preserve inverse/status contrast', () => {
   const account = styles('src/components/profile/profile-styles.ts', 'profileUIStyles');
-  readable(account.activeTabText.color, account.activeTab.backgroundColor, 'selected Account tab');
+  readable(account.selectedCollectionText.color, account.selectedCollection.backgroundColor ?? theme.background, 'selected Account tab');
   const itinerary = styles('src/components/journey/map-itinerary.tsx', 'lightStyles_styles');
   readable(itinerary.selectedText.color, itinerary.selectedNumber.backgroundColor, 'selected stop badge');
   const profile = styles('src/app/profile/edit.tsx', 's');

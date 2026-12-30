@@ -63,7 +63,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
     if(name==='@/hooks/use-chat' && !(name in dependencies))return {useChatSummary:()=>null};
     if(name==='@/lib/discovery/model' && !(name in dependencies))return {safePhoto:()=>null,hideViewerJourneys:rows=>rows.map(r=>r.journey),discoveryJourneys:rows=>rows.map(r=>r.journey)};
     if(name==='@/hooks/use-discovery-viewer' && !(name in dependencies))return {useDiscoveryViewer:()=>({pending:false,id:null})};
-    if(name==='expo-router')return {useNavigation:()=>({isFocused:()=>true}),Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),useLocalSearchParams:()=>({}),...dependencies[name]};
+    if(name==='expo-router')return {usePathname:()=>'/discover',useNavigation:()=>({isFocused:()=>true}),Stack:{Screen:'StackScreen'},useFocusEffect:()=>{},useGlobalSearchParams:()=>({}),useLocalSearchParams:()=>({}),...dependencies[name]};
     if (name in dependencies) return name==='@/lib/discovery/map'?{worldCamera:{centerCoordinate:[35,18]},...dependencies[name]}:dependencies[name];
     if(name in panelSocial&&name!=='@/lib/discovery/arc-carousel'&&name!=='@/hooks/session-context')return panelSocial[name];if(name==='@/components/branded-loading')return {BrandedLoading:'BrandedLoading'};if(name==='@/components/buddy/buddy-intro')return {BuddyIntro:'BuddyIntro'};throw Error(name);
   }, exports);
@@ -76,7 +76,7 @@ function nodes(tree) {
 }
 const colors = { paper: '#fff' };
 test('shared Search route highlights Search, Messages highlights Messages and journey pages highlight no tab', () => {
-  for (const [path, view, active] of [['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'search'], ['/journey/a', undefined, null], ['/customized/a', undefined, null], ['/account', undefined, 'account'], ['/messages', undefined, 'messages']]) {
+  for (const [path, view, active] of [['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'search'], ['/journey/a', undefined, null], ['/customized/a', undefined, null], ['/account', undefined, 'account'], ['/messages', undefined, 'messages'], ['/notifications', undefined, 'notifications']]) {
     const nav = load('src/components/floating-navigation.tsx', {
       'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path, useGlobalSearchParams: () => ({ view }) },
       'react-native-safe-area-context': {},
@@ -157,14 +157,8 @@ test('Home embeds place search; Account and navigation retain existing routes an
   assert.ok(!all.some(n => ['Journey Creator logo', 'Journey Buddy logo'].includes(n.props?.accessibilityLabel)));
   const page = [tree.props.children].flat()[0], header = page.props.children[1];
   assert.equal(header.props.style[0].flexDirection, 'row');
-  // Search and the notification bell (P44); signed out it leads to sign-in and shows no dot.
-  const search = header.props.children[0];
-  const bell = header.props.children[1];
-  assert.equal(bell.props.testID, 'home-notifications');
-  assert.equal(bell.props.accessibilityLabel, 'Notifications, sign in to see your inbox');
-  assert.ok(!nodes(bell).some(n => n.props?.testID === 'home-notifications-dot'));
-  assert.ok(bell.props.style.minWidth >= 48 && bell.props.style.minHeight >= 48);
-  const before = pushed.length; bell.props.onPress(); assert.deepEqual(pushed.slice(before), ['/auth']);
+  // Search has the whole header; notifications live in the bottom bar.
+  const search = header.props.children;
   assert.equal(search.props.style.flex, 1);
   assert.equal(search.props.style.minWidth, 0);
   assert.ok(search.props.style.minHeight >= 48);
@@ -188,11 +182,11 @@ test('Home embeds place search; Account and navigation retain existing routes an
   }
   assert.deepEqual(tree.props.edges, ['left', 'right']);
   assert.ok(!all.some(n => n.type === 'Text' && ['JC', 'Journey Creator', 'Journey Buddy'].includes(n.props.children)));
-  for (const [label, route] of [['Open account', '/account'], ['Search journeys and creators', '/search?view=search'], ['Open messages', '/messages'], ['Create Journey from Home', '/create'], ['Create Journey', '/create']]) {
+  for (const [label, route] of [['Open account', '/account'], ['Search journeys and creators', '/search?view=search'], ['Open messages', '/messages'], ['Open notifications', '/notifications'], ['Create Journey from Home', '/create'], ['Create Journey', '/create']]) {
     all.find(n => n.props?.accessibilityLabel === label).props.onPress();
     assert.equal(pushed.at(-1), route);
   }
-  assert.equal(all.filter(n => /notification/i.test(n.props?.accessibilityLabel ?? '')).length, 1, 'Exactly one notification control: the header bell');
+  assert.equal(all.filter(n => /notification/i.test(n.props?.accessibilityLabel ?? '')).length, 1, 'Exactly one notification control: the bottom tab');
   assert.ok(!all.some(n => n.props?.accessibilityLabel === 'Choose a starting point'), 'The ? guidance entry moved to Account settings');
   assert.ok(all.some(n => n.type === 'Globe'));
   assert.ok(all.some(n => n.type === 'Panel'));all.find(n=>n.type==='Panel').props.onRefresh();assert.deepEqual(refreshOrder,['invalidate','refresh']);
@@ -215,7 +209,7 @@ test('Home embeds place search; Account and navigation retain existing routes an
   assert.equal(explore.props.accessibilityState.selected, true);
   assert.equal(explore.props.style({ pressed: false })[1].backgroundColor, '#263F65');
   const nav = all.find(n => [n.props?.children].flat(Infinity).includes(explore));
-  assert.equal(nav.props.children.length, 5);
+  assert.equal(nav.props.children.length, 6);
   assert.equal(nav.props.style[0].position, 'absolute');
   const slot = all.find(n => n.props?.pointerEvents === 'box-none' && n.props.style?.[0]?.height === 58);
   assert.equal(slot.props.style[1].bottom, bottomInset + 8);
@@ -232,10 +226,9 @@ test('Home embeds place search; Account and navigation retain existing routes an
   }
   }
 });
-function bellHome({ inbox, params = {}, state = null }) {
+function guideHome({ params = {}, state = null }) {
   const pushed = [], setParams = [];
   const home = load('src/app/discover.tsx', {
-    '@/hooks/use-inbox-unread': { useInboxUnread: () => inbox },
     '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ push: route => pushed.push(route), setParams: value => setParams.push(value) }), useFocusEffect: () => {}, useLocalSearchParams: () => params },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) },
@@ -249,26 +242,14 @@ function bellHome({ inbox, params = {}, state = null }) {
   }, state);
   return { home, pushed, setParams };
 }
-test('P44: signed-in bell shows the unread dot and opens the Account Inbox', () => {
-  for (const unread of [0, 3]) {
-    const { home, pushed } = bellHome({ inbox: { signedIn: true, unread } });
-    const all = nodes(home.default());
-    const bell = all.find(n => n.props?.testID === 'home-notifications');
-    assert.equal(bell.props.accessibilityLabel, 'Notifications, ' + unread + ' unread');
-    assert.equal(nodes(bell).some(n => n.props?.testID === 'home-notifications-dot'), unread > 0);
-    assert.ok(nodes(bell).some(n => n.type === 'Feather' && n.props.name === 'bell'));
-    bell.props.onPress();
-    assert.deepEqual(pushed, [{ pathname: '/account', params: { collection: 'inbox' } }]);
-  }
-});
 test('P44: Account Guide me (guide=1) opens the starting-point chooser once and consumes the param', () => {
   const opened = [];
   // useState stub: record every setter call so the render-phase request is visible.
   const state = initial => [initial, value => opened.push(value)];
-  const { home, setParams } = bellHome({ inbox: { signedIn: false, unread: 0 }, params: { guide: '1' }, state });
+  const { home, setParams } = guideHome({ params: { guide: '1' }, state });
   home.default();
   assert.ok(opened.includes(true), 'choosingOutcome set to true for the guide request');
-  const quiet = bellHome({ inbox: { signedIn: false, unread: 0 }, params: {}, state: initial => [initial, value => assert.fail('no state change without a request: ' + value)] });
+  const quiet = guideHome({ params: {}, state: initial => [initial, value => assert.fail('no state change without a request: ' + value)] });
   quiet.home.default();
   assert.deepEqual(quiet.setParams, []);
   assert.deepEqual(setParams, [], 'useEffect is a no-op in this harness; consumption is exercised on device');
@@ -493,7 +474,7 @@ test('sheet overlay clearance keeps peek/compact controls above pill and expande
   }
 });
 test('shared navigation selects each destination and frame includes only standard browsing routes', () => {
-  for (const active of ['explore', 'search', 'create', 'messages', 'account', null]) {
+  for (const active of ['explore', 'search', 'create', 'messages', 'notifications', 'account', null]) {
     const routes = [];
     const nav = load('src/components/floating-navigation.tsx', {
       'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ navigate: route => routes.push(route) }) },
@@ -501,23 +482,23 @@ test('shared navigation selects each destination and frame includes only standar
     });
     const tree = nav.FloatingNavigation({ active });
     const buttons = nodes(tree).filter(n => n.type === 'Pressable');
-    assert.equal(buttons.length, 5);
-    for (const [i, key] of ['explore', 'search', 'create', 'messages', 'account'].entries()) {
+    assert.equal(buttons.length, 6);
+    for (const [i, key] of ['explore', 'search', 'create', 'messages', 'notifications', 'account'].entries()) {
       assert.equal(buttons[i].props.accessibilityState.selected, active === key);
       const count = routes.length;
       buttons[i].props.onPress();
       if (active === key) assert.equal(routes.length, count);
-      else assert.equal(routes.at(-1), ['/discover', '/search?view=search', '/create', '/messages', '/account'][i]);
+      else assert.equal(routes.at(-1), ['/discover', '/search?view=search', '/create', '/messages', '/notifications', '/account'][i]);
     }
     const ring = nodes(buttons[0]).map(n => Object.assign({}, ...[n.props?.style].flat(Infinity).filter(v => v && typeof v === 'object'))).find(v => v.borderRadius === 11);
     assert.equal(ring.borderColor, active === 'explore' ? '#91BEFF' : '#F1F5FC', 'Explore is blue only while selected');
     assert.equal(tree.props.style[1].bottom, 32);
     assert.equal(tree.props.children.props.style[0].backgroundColor, 'rgba(21, 34, 56, 0.98)');
   }
-  for (const path of ['/search', '/create', '/account', '/journey/a', '/customized/a', '/profile/traveler', '/', '/discover', '/auth', '/draft/a', '/travel/a', '/customize/a']) {
+  for (const path of ['/search', '/create', '/account', '/notifications', '/journey/a', '/customized/a', '/profile/traveler', '/', '/discover', '/auth', '/draft/a', '/travel/a', '/customize/a']) {
     const nav = load('src/components/floating-navigation.tsx', { 'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path }, 'react-native-safe-area-context': {} });
     const tree = nav.MainNavigationFrame({ children: 'screen' }).props.children.props.children;
-    const expected = ['/search', '/create', '/account', '/journey/a', '/customized/a', '/profile/traveler'].includes(path);
+    const expected = ['/search', '/create', '/account', '/notifications', '/journey/a', '/customized/a', '/profile/traveler'].includes(path);
     assert.equal(Boolean(tree.props.children[1]), expected, path);
     assert.equal(Boolean(tree.props.children[0].props.style[1]), expected);
     if (expected) assert.equal(tree.props.children[0].props.style[1].paddingBottom, 72);
@@ -678,7 +659,7 @@ test('R2: Home shows "Unfinished trip" with Resume for the signed-in user copy a
 });
 
 
-test('compact navigation retains five accessible 44dp targets in the stable full-height slot',()=>{
+test('compact navigation retains accessible 44dp targets in the stable full-height slot',()=>{
   let compact=false;
   const nav=load('src/components/floating-navigation.tsx',{
     '@/hooks/use-navigation-scroll':{useNavigationAnimation:()=>({compact,progress:{interpolate:({outputRange})=>outputRange[compact?1:0]}})},
@@ -690,7 +671,7 @@ test('compact navigation retains five accessible 44dp targets in the stable full
   assert.equal(small.props.style[0].height,full.props.style[0].height);
   assert.equal(small.props.style[1].bottom,full.props.style[1].bottom);
   const bar=all.find(n=>n.props?.testID==='navigation-compact');assert.ok(bar.props.style[1].left>0);
-  assert.equal(all.filter(n=>n.type==='Pressable').length,5);
+  assert.equal(all.filter(n=>n.type==='Pressable').length,6);
   for(const button of all.filter(n=>n.type==='Pressable')){assert.ok(button.props.accessibilityLabel);assert.ok(button.props.style({pressed:false})[0].minHeight>=44);}
   assert.equal(all.find(n=>n.props?.children?.type==='Text' && n.props.style?.overflow==='hidden').props.style.height,0);
 });

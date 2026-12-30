@@ -6,8 +6,8 @@ import { blockedStore, setUserBlocked } from '@/lib/safety/blocked-list';
 import { blockedName } from '@/lib/safety/model';
 import type { BlockedUser } from '@/lib/safety/types';
 import { theme } from '@/theme/mobile-theme';
+import { SettingsRow } from '@/components/profile/settings-list';
 import { Option, safetyStyles } from './parts';
-import { PolicyLinks } from './policy-links';
 
 export function BlockedPeople({ userId, onClose }: { userId: string; onClose: () => void }) {
   const s = safetyStyles;
@@ -34,12 +34,11 @@ export function BlockedPeople({ userId, onClose }: { userId: string; onClose: ()
   </StorySheet>;
 }
 
-// Account settings rows. The policy links also show when signed out.
-export function SafetySettings({ userId }: { userId: string | null }) {
+// Account settings row; the list opens in its own sheet.
+export function BlockedPeopleRow({ userId, first }: { userId: string; first?: boolean }) {
   const [openFor, setOpenFor] = useState<string | null>(null);
-  return <View style={{ gap: 8, marginTop: 12 }}>
-    {userId && <Option label="Blocked people" onPress={() => { setOpenFor(userId); void blockedStore.refresh(userId); }} />}
-    <PolicyLinks />
-    {userId && openFor === userId && <BlockedPeople key={userId} userId={userId} onClose={() => setOpenFor(null)} />}
-  </View>;
+  return <>
+    <SettingsRow first={first} icon="slash" label="Blocked people" onPress={() => { setOpenFor(userId); void blockedStore.refresh(userId); }} />
+    {openFor === userId && <BlockedPeople key={userId} userId={userId} onClose={() => setOpenFor(null)} />}
+  </>;
 }

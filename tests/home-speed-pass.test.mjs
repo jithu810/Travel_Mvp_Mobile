@@ -303,6 +303,7 @@ function navAvatar({ mountedFocused = true } = {}) {
   const own = ownProfileApi();
   const useLoad = load('src/hooks/use-load.ts', { react: h.api }).useLoad;
   const nav = load('src/components/floating-navigation.tsx', {
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
     react: h.api, 'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': { StyleSheet: { create: x => x }, Animated: { View: 'AnimatedView' }, Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View', useWindowDimensions: () => ({ width: 360, height: 780 }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0 }) },

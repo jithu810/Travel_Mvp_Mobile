@@ -78,32 +78,20 @@ export function ProfileIdentity({ name, username, bio, avatar, count = null, con
   </View>;
 }
 
-export type ProfileCollection = 'published' | 'saved' | 'drafts' | 'map';
-export const travelMapTabLabel = 'Travel map of published journey stops';
+export type ProfileCollection = 'published' | 'saved' | 'drafts';
 // Visitors see only public collections; omit `items` for the full owner set.
 export function ProfileCollections({ publishedCount, draftCount, savedCount = null, selected, onSelect, items }: {
   publishedCount: number | null; draftCount: number | null; savedCount?: number | null; selected: ProfileCollection; onSelect: (tab: ProfileCollection) => void; items?: readonly ProfileCollection[];
 }) {
   const protection = useBuddyProtectedBounds();
+  if (items && items.length < 2) return null; // Nothing to choose between.
   return <View {...protection} accessibilityRole="tablist" style={s.collections}>
     {([{ key: 'published', count: publishedCount, icon: 'grid', label: 'Published journeys' },
       { key: 'saved', count: savedCount, icon: 'bookmark', label: 'Private saved journeys' },
-      { key: 'drafts', count: draftCount, icon: 'edit', label: 'Private drafts' },
-      { key: 'map', count: null, icon: 'map', label: travelMapTabLabel }] as const).filter(item => !items || items.includes(item.key)).map(item => <Pressable key={item.key}
-      accessibilityRole="tab" accessibilityLabel={item.key === 'map' || (items && item.count === null) ? item.label : item.label + ', ' + (item.count === null ? 'count unavailable' : item.count)} accessibilityState={{ selected: selected === item.key }}
+      { key: 'drafts', count: draftCount, icon: 'edit', label: 'Private drafts' }] as const).filter(item => !items || items.includes(item.key)).map(item => <Pressable key={item.key}
+      accessibilityRole="tab" accessibilityLabel={items && item.count === null ? item.label : item.label + ', ' + (item.count === null ? 'count unavailable' : item.count)} accessibilityState={{ selected: selected === item.key }}
       onPress={() => onSelect(item.key)} style={({ pressed }) => [s.collection, selected === item.key && s.selectedCollection, pressed && s.pressed]}>
       <Feather name={item.icon} size={22} accessible={false} style={[s.collectionIcon, selected === item.key && s.selectedCollectionText]} />
-    </Pressable>)}
-  </View>;
-}
-
-export type ProfileTab = 'published' | 'drafts' | 'map';
-export function ProfileTabs({ selected, onSelect, drafts = false }: { selected: ProfileTab; onSelect: (tab: ProfileTab) => void; drafts?: boolean }) {
-  const protection = useBuddyProtectedBounds();
-  return <View {...protection} accessibilityRole="tablist" style={s.tabs}>
-    {(['published', ...(drafts ? ['drafts'] : []), 'map'] as ProfileTab[]).map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: selected === tab }}
-      accessibilityLabel={tab === 'published' ? 'Published journeys' : tab === 'drafts' ? 'Private drafts' : travelMapTabLabel} onPress={() => onSelect(tab)} style={({ pressed }) => [s.tab, selected === tab && s.activeTab, pressed && s.pressed]}>
-      <Text style={[s.tabText, selected === tab && s.activeTabText]}>{tab === 'published' ? 'Journeys' : tab === 'drafts' ? 'Drafts' : 'Map'}</Text>
     </Pressable>)}
   </View>;
 }

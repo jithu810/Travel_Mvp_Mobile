@@ -80,6 +80,7 @@ test('Delete account explains what to do when the page is unavailable or the bro
 
 test('Account settings show the deletion entry for signed-in users only', () => {
   const source = readFileSync('src/app/account.tsx', 'utf8');
-  const signedIn = source.slice(source.indexOf('{auth.session ? <View style={{ gap: 12 }}>'), source.indexOf(': <Action label="Sign in or register"'));
-  assert.ok(signedIn.includes('<DeleteAccountRequest />'));
+  const start = source.indexOf('{auth.session && <View style={{ gap: 12 }}>');
+  assert.ok(start > 0);
+  assert.ok(source.slice(start, source.indexOf('</View>}', start)).includes('<DeleteAccountRequest />'));
 });
