@@ -1,6 +1,12 @@
+## Stop photos grow on the journey map - 2026-12-31
+
+Local on feature/journey-stop-photos from origin/develop (P93, owner request). On the journey page, while Buddy runs to the next stop, that stop's photo grows from its pin, holds, and is back at pin size when he arrives, as on Home. Stops without a photo do not grow, and nothing grows with reduced motion. The full-screen map and the editor map use the same effect. No layout, backend, data or dependency change.
+
+Checks: full suite, typecheck and lint pass. Seen on one Android phone in the development app: the journey page map with one journey. Not checked on a phone: the full-screen map, the editor map, large text, TalkBack.
+
 ## Create a journey without choosing a destination first - 2026-12-31
 
-Local on feature/create-without-destination from origin/develop (owner request). The + screen asks only who is travelling and for how many days. The private draft is called "Journey N"; at the first save with a located stop, that stop gives the destination and the title "<stop> journey". Typed titles are kept. The first publish opens "Ready to publish?" with an editable title and place; republishing keeps its old confirmation. A failed publish keeps the edited words. Buddy re-checks his place when the + page layout changes, so he no longer stands on the Family button. Needs the save_journey change from web PR #78, live since 2026-12-31.
+Merged to develop in PR #75 (owner request). The + screen asks only who is travelling and for how many days. The private draft is called "Journey N"; at the first save with a located stop, that stop gives the destination and the title "<stop> journey". Typed titles are kept. The first publish opens "Ready to publish?" with an editable title and place; republishing keeps its old confirmation. A failed publish keeps the edited words. Buddy re-checks his place when the + page layout changes, so he no longer stands on the Family button. Needs the save_journey change from web PR #78, live since 2026-12-31.
 
 Privacy: published coordinates are publicly readable, so when the stop behind the destination is deleted or its pin moves, the destination drops that point and takes the first located stop instead. A place name the user typed is kept. A home that is still a stop when publishing stays public, like any stop.
 

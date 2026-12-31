@@ -8,9 +8,8 @@ import type { TravelLeg } from '@/lib/discovery/travel';
 
 export const POP_SIZE = 76;
 export const POP_SCALE_DURATION = 450;
-const pinScale = 42 / POP_SIZE;
 
-export function legPhotoPoint(points: DiscoveryPoints, leg: TravelLeg) {
+export function legPhotoPoint(points: DiscoveryPoints, leg: Pick<TravelLeg, 'target'>) {
   // Leg targets can be unwrapped past the date line, so compare positions rather than exact values.
   const point = points.features.find(({ geometry: { coordinates: [longitude, latitude] } }) =>
     Math.abs(latitude - leg.target[1]) < 1e-6 && Math.abs(((longitude - leg.target[0] + 540) % 360 + 360) % 360 - 180) < 1e-6);
@@ -19,7 +18,8 @@ export function legPhotoPoint(points: DiscoveryPoints, leg: TravelLeg) {
 
 // PointAnnotation pins are still images on Android, so the growing photo is a live
 // view above the pin. Mount one per leg: it grows, holds, and is back at pin size on arrival.
-export function StopPhotoPop({ point, duration }: { point: DiscoveryPoints['features'][number]; duration: number }) {
+export function StopPhotoPop({ point, duration, pinSize = 42 }: { point: DiscoveryPoints['features'][number]; duration: number; pinSize?: number }) {
+  const pinScale = pinSize / POP_SIZE;
   const { uri, onError } = useThumbnailSource(point.properties.photo, point.properties.photoThumbnail);
   const [scale] = useState(() => new Animated.Value(pinScale));
   const [startedAt] = useState(() => Date.now());
@@ -35,7 +35,7 @@ export function StopPhotoPop({ point, duration }: { point: DiscoveryPoints['feat
     ]);
     animation.start();
     return () => animation.stop();
-  }, [hold, scale]);
+  }, [hold, scale, pinScale]);
   if (!uri) return null;
   return <Mapbox.MarkerView coordinate={point.geometry.coordinates} anchor={{ x: 0.5, y: 0.5 }} allowOverlap pointerEvents="none">
     <View collapsable={false} accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ width: POP_SIZE, height: POP_SIZE }}>
