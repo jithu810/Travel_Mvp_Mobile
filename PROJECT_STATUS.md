@@ -1,6 +1,12 @@
+## Buddy on an empty journey - 2026-12-31
+
+Local on feature/empty-journey-buddy, on top of PR #76 (P94, owner request). While a journey has no stops, Buddy walks, lifts a camera, takes a picture, runs and waves in a looping scene above "Your next adventure starts here". New artwork: assets/journey-buddy/camera.png, drawn over his existing frames. He is 72 dp, smaller on windows under 720 dp high, and can be tapped for help. With reduced motion or Buddy off, the still illustration stays. The top area takes the spare height and the first-stop card sits 14 dp below the back button. No backend, data or dependency change.
+
+Checks: full suite, typecheck and lint pass. Seen on one Android phone in the development app. Not checked on a phone: a short screen, large text, TalkBack, tapping Buddy for help in the scene. No independent review.
+
 ## Stop photos grow on the journey map - 2026-12-31
 
-Local on feature/journey-stop-photos from origin/develop (P93, owner request). On the journey page, while Buddy runs to the next stop, that stop's photo grows from its pin, holds, and is back at pin size when he arrives, as on Home. Stops without a photo do not grow, and nothing grows with reduced motion. The full-screen map and the editor map use the same effect. No layout, backend, data or dependency change.
+Merged to develop in PR #76 (P93, owner request). On the journey page, while Buddy runs to the next stop, that stop's photo grows from its pin, holds, and is back at pin size when he arrives, as on Home. Stops without a photo do not grow, and nothing grows with reduced motion. The full-screen map and the editor map use the same effect. No layout, backend, data or dependency change.
 
 Checks: full suite, typecheck and lint pass. Seen on one Android phone in the development app: the journey page map with one journey. Not checked on a phone: the full-screen map, the editor map, large text, TalkBack.
 

@@ -40,7 +40,7 @@ function load(file, modules, hooks=harness().hooks, timers=globalThis) {
     if(name==='@/lib/buddy/map-controls')return load('src/lib/buddy/map-controls.ts',{'../discovery/globe-style':load('src/lib/discovery/globe-style.ts',{})});
     if(name==='@/lib/buddy/model')return load('src/lib/buddy/model.ts',{});
     if(name==='@/components/buddy/buddy-space')return {BuddySpace:'BuddySpace'};
-    if(name==='@/components/create/draft-route-illustration')return {DraftRouteIllustration:'DraftRouteIllustration'};
+    if(name==='@/components/create/empty-journey-scene')return {EmptyJourneyScene:'EmptyJourneyScene'};
     if(name==='@/components/journey/swipe-journey-start')return {SwipeAction:'SwipeAction'};
     if(name==='@/components/create/memory-deck')return {MemoryDeck:'MemoryDeck'};
     if(name==='@/components/remix/source-attribution')return {SourceAttribution:'SourceAttribution'};
