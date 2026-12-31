@@ -29,7 +29,7 @@ export function NotificationList({ connections, act }: { connections: Connection
     const request = item.kind === 'friend_request' && item.status === 'pending' && requestId && revision !== null ? { requestId, expectedRevision: revision } : null;
     const meta = <View style={stacked ? s.metaStacked : s.meta}>
       <Text style={s.time}>{timeAgo(item.createdAt)}</Text>
-      {unread && <View style={s.unread}><View style={s.dot} /><Text style={s.unreadText}>Unread</Text></View>}
+      {unread && <View accessible accessibilityLabel="Unread" style={s.dot} />}
     </View>;
     return <View style={request ? s.card : s.row}>
       <View style={s.heading}>
@@ -38,12 +38,11 @@ export function NotificationList({ connections, act }: { connections: Connection
           {accepted && <View style={s.tick}><Feather name="check" size={11} color="#FFFFFF" /></View>}
         </View>
         <View style={s.copy}>
-          <Text style={s.name} numberOfLines={2}>{name}</Text>
+          <View style={s.top}><Text style={s.name} numberOfLines={2}>{name}</Text>{!stacked && meta}</View>
           {person.username && <Text style={s.username} numberOfLines={1}>@{person.username}</Text>}
           <Text style={[s.body, !unread && s.read]}>{accepted ? 'Accepted your buddy request.' : item.status === 'pending' ? 'Sent you a buddy request.' : 'This buddy request is no longer pending.'}</Text>
           {stacked && meta}
         </View>
-        {!stacked && meta}
       </View>
       {request && <View style={s.answers}>
         <Button label="Accept" accessibilityLabel={'Accept request from ' + name} primary disabled={blocked} onPress={() => act(person.id, { action: 'accept', ...request })} />
@@ -77,11 +76,11 @@ export function NotificationList({ connections, act }: { connections: Connection
 
 type PressProps = { label: string; accessibilityLabel?: string; disabled?: boolean; onPress: () => void };
 function Button({ label, accessibilityLabel = label, disabled = false, primary = false, onPress }: PressProps & { primary?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} hitSlop={4} onPress={onPress}
     style={({ pressed }) => [s.button, primary && s.primary, disabled && s.disabled, pressed && s.pressed]}><Text style={[s.buttonText, primary && s.primaryText]}>{label}</Text></Pressable>;
 }
 function Link({ label, accessibilityLabel, disabled = false, onPress }: PressProps) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} hitSlop={6} onPress={onPress}
     style={({ pressed }) => [s.link, disabled && s.disabled, pressed && s.pressed]}><Text style={s.linkText}>{label}</Text></Pressable>;
 }
 
@@ -89,26 +88,25 @@ const s = darkPilotStyles(StyleSheet.create({
   list: { paddingTop: 10, paddingBottom: 20 },
   status: { color: theme.muted, fontSize: 13, lineHeight: 19, paddingBottom: 8 },
   failure: { gap: 10, alignItems: 'flex-start', paddingBottom: 12 },
-  card: { padding: 16, paddingBottom: 4, marginBottom: 12, borderRadius: 22, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
-  row: { paddingHorizontal: 16, paddingTop: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
-  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  initial: { color: '#FFFFFF', fontSize: 19, fontWeight: '600' },
-  tick: { position: 'absolute', right: -4, bottom: -3, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: theme.background, backgroundColor: '#2F7D5E', alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1, minWidth: 0 },
-  name: { color: theme.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  username: { color: theme.muted, fontSize: 13, lineHeight: 19 },
-  body: { color: theme.text, fontSize: 14, lineHeight: 20, marginTop: 3 }, read: { color: theme.muted },
-  meta: { alignItems: 'flex-end' }, metaStacked: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, marginTop: 4 },
+  card: { padding: 12, paddingBottom: 4, marginVertical: 6, borderRadius: 18, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
+  row: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initial: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  tick: { position: 'absolute', right: -4, bottom: -3, width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: theme.background, backgroundColor: '#2F7D5E', alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0 }, top: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  name: { flex: 1, color: theme.text, fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  username: { color: theme.muted, fontSize: 12, lineHeight: 16 },
+  body: { color: theme.text, fontSize: 13, lineHeight: 18, marginTop: 2 }, read: { color: theme.muted },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 6 }, metaStacked: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   time: { color: theme.muted, fontSize: 12, lineHeight: 20 },
-  unread: { flexDirection: 'row', alignItems: 'center', gap: 5 }, dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: theme.accent },
-  unreadText: { color: theme.accent, fontSize: 12, lineHeight: 20, fontWeight: '600' },
-  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  button: { flexGrow: 1, flexBasis: 120, minHeight: 48, paddingHorizontal: 20, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: theme.border },
-  buttonText: { color: theme.text, fontSize: 14, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent },
+  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  button: { flexGrow: 1, flexBasis: 120, minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: theme.border },
+  buttonText: { color: theme.text, fontSize: 13, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   primary: primaryControl, primaryText: { color: '#FFFFFF' },
-  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 22, paddingLeft: 60 },
-  link: { minWidth: 48, minHeight: 48, justifyContent: 'center' }, linkText: { color: theme.accent, fontSize: 14, lineHeight: 20, fontWeight: '500' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, paddingLeft: 50 },
+  link: { minWidth: 48, minHeight: 36, justifyContent: 'center' }, linkText: { color: theme.accent, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   disabled: { opacity: 0.55 }, pressed: { opacity: 0.7 },
   placeholder: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   placeholderAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.inset }, placeholderCopy: { flex: 1, gap: 12, paddingTop: 6 },
