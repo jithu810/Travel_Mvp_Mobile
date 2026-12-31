@@ -60,6 +60,25 @@ test('date-line path and pause/resume remain finite on the shortest arc', () => 
   assert.ok(Math.abs(model.get().coordinate[0]) > 179); model.pause(); const point = [...model.get().coordinate]; model.configure(true, false); assert.deepEqual(model.get().coordinate, point);
   time.advance(1824); assert.deepEqual(model.get().coordinate, [-179, 10]); model.dispose();
 });
+test('each run reports the stop Buddy heads to, once per stop, and nothing while he rests, is paused or motion is reduced', () => {
+  const { model, time } = playback(), seen = [], stop = model.subscribe(() => { const { run } = model.get(); if (run && seen.at(-1) !== run) seen.push(run); });
+  assert.equal(model.get().run, null); model.select('c'); const first = model.get().run; assert.deepEqual([first.target, first.duration], [[1, 0], 1800]);
+  time.advance(640); assert.equal(model.get().run, first, 'Steps keep the same run'); time.advance(1184); assert.equal(model.get().run, null);
+  time.advance(250); assert.deepEqual(model.get().run.target, [2, 0]); time.advance(640); model.pause(); assert.equal(model.get().run, null);
+  model.configure(true, false); assert.deepEqual(model.get().run.target, [2, 0]); time.advance(1824); assert.equal(model.get().run, null);
+  assert.equal(seen.length, 3); assert.equal(new Set(seen.map(run => run.id)).size, 3);
+  model.restart(); assert.equal(model.get().run, null, 'The jump shows no photo'); time.advance(800); assert.deepEqual([model.get().run.target, model.get().run.duration], [[0, 0], 1600]);
+  time.advance(1700); model.configure(true, true); model.select('b'); assert.equal(model.get().run, null); stop(); model.dispose();
+});
+test('the journey map grows only the photo of the stop Buddy heads to, from this map\'s pin size', () => {
+  const { model, time } = playback(), jsx = (type, props, instance) => ({ type, props, instance }), h = hooks();
+  const { StoryStopPhoto } = load('src/components/journey/map/story-stop-photo.tsx', { react: h.react, 'react/jsx-runtime': { jsx, jsxs: jsx },
+    '@/components/discovery/globe/stop-photo-pop': { StopPhotoPop: 'StopPhotoPop', legPhotoPoint: (points, leg) => points.features.find(point => point.at === leg.target[0]) ?? null } });
+  const points = { features: [{ at: 1 }] }, render = () => h.render(StoryStopPhoto, { playback: model, points, pinSize: 28 });
+  assert.equal(render(), null); model.select('c'); const pop = render();
+  assert.equal(pop.type, 'StopPhotoPop'); assert.deepEqual(pop.props, { point: points.features[0], duration: 1800, pinSize: 28 }); assert.equal(pop.instance, model.get().run.id);
+  time.advance(1824); assert.equal(render(), null); time.advance(250); assert.ok(model.get().run); assert.equal(render(), null, 'A stop without a photo does not grow'); model.dispose();
+});
 test('Story wires one shared controller into36dp compact and64dp expanded maps without playback/plane controls', () => {
   const screen = readFileSync('src/app/journey/[id].tsx', 'utf8');
   assert.ok(screen.includes('storyBuddySize={36}')); assert.ok(screen.includes('storyBuddySize={64}'));

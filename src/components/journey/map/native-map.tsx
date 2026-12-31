@@ -23,6 +23,7 @@ import { useMapBuddy } from '@/hooks/use-map-buddy';
 import { useLiveBuddySafety } from '@/hooks/use-live-buddy-safety';
 import { buddyMapImageSource } from '@/lib/buddy/map-image';
 import { LIVE_BUDDY_OFFSET } from '@/lib/buddy/map-presentation';
+import { StoryStopPhoto } from './story-stop-photo';
 import { StoryWalkingBuddy } from './story-walking-buddy';
 import { useBuddyMapImage } from '@/hooks/use-buddy-map-image';
 
@@ -47,6 +48,7 @@ export const NativeJourneyMap = memo(function NativeJourneyMap({ data, stops, re
   const fitProtection = useBuddyProtectedBounds(), locationProtection = useBuddyProtectedBounds();
   const memoryPreview = memoryPhotos !== undefined && !navigationMode;
   const compactMemoryMarkers = memoryPreview && !!storyBuddy && !preserveEditorMarkers;
+  const photoPinSize = compactMemoryMarkers ? 28 : 42;
   const [focused, setFocused] = useState(true);
   const [memoryIdle, setMemoryIdle] = useState(false);
   const [nearby, setNearby] = useState<NearbyPoint[]>([]);
@@ -280,8 +282,9 @@ export const NativeJourneyMap = memo(function NativeJourneyMap({ data, stops, re
         {liveBuddy && navigationMode && currentPosition && validCurrentPosition && mapBuddy.visible && <Mapbox.ShapeSource id="travel-buddy-companion" shape={{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [currentPosition.longitude, currentPosition.latitude] } }}>
           <Mapbox.SymbolLayer id="travel-buddy-companion-icon" style={{ iconImage: 'journey-map-buddy', iconSize: 0.25, iconAnchor: 'bottom', iconRotationAlignment: 'viewport', iconPitchAlignment: 'viewport', iconTranslate: [...LIVE_BUDDY_OFFSET], iconTranslateAnchor: 'viewport', iconAllowOverlap: true, iconIgnorePlacement: true }} />
         </Mapbox.ShapeSource>}
+        {ready && storyBuddy && memoryPreview && <StoryStopPhoto playback={storyBuddy} points={memoryPoints} pinSize={photoPinSize} />}
         {ready && storyBuddy && <StoryWalkingBuddy playback={storyBuddy} active={!failed && focused && appActive && nearby.length === 0} motionKnown={motionKnown} reducedMotion={reduceMotion} size={storyBuddySize} motion={storyBuddyMotion} />}
-        {ready && memoryPreview && <JourneyOverlays photoPinSize={compactMemoryMarkers ? 28 : 42} points={memoryPoints} route={data.line.geometry.coordinates} onOpen={selectMemory}
+        {ready && memoryPreview && <JourneyOverlays photoPinSize={photoPinSize} points={memoryPoints} route={data.line.geometry.coordinates} onOpen={selectMemory}
           drawRoute={false} durationScale={3} selectedId={selectedId} playbackKey={JSON.stringify(data.line.geometry.coordinates)}
           playing={!storyBuddy && nearby.length === 0 && animateMemoryRoute && focused && appActive && !reduceMotion && memoryIdle && (!selectedId || playRouteWithSelection)} />}
       </Mapbox.MapView>}
