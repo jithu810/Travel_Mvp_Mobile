@@ -34,3 +34,7 @@ wave.png and curious.png each contain eight128px cells in a512x256 four-column s
 ## Camera
 
 camera.png contains eight 128px cells in a 512x256 four-column sheet: ready, lift, aim, flash, hold. It plays once at 4fps in the empty journey scene only. Drawn by script over cells of idle-curious.png, replacing the map Buddy holds with a camera; his face, backpack and bottom-center anchor are unchanged.
+
+## Party
+
+party.png is the + screen's group artwork: nine rows of four 348x166px frames (1392x1494). Rows: Buddy waving; solo, couple, friends, family standing; the same four walking right. Drawn by script from recoloured idle, wave and walk cells, with feet on a curve of 189px radius so the groups stand on the globe. Geometry lives in `src/lib/create/guide.ts`.

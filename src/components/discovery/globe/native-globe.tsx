@@ -9,7 +9,7 @@ import { AccessibilityInfo, AppState, Keyboard, Pressable, StyleSheet, Text, Vie
 import { selectedJourneyId, worldCamera, type DiscoveryPoints } from '@/lib/discovery/map';
 import { discoveryPadding, locateCamera, locateDuration, maxDiscoveryZoom, type Viewport } from '@/lib/discovery/camera';
 import { createLocateTransition, cinematicLocateDuration, needsWorldView } from '@/lib/discovery/locate-transition';
-import { createIdleMotion } from '@/lib/discovery/idle-motion';
+import { createIdleMotion, rotationStep, walkStep } from '@/lib/discovery/idle-motion';
 import { nextGlobeStyle, globeLogoPosition, globeAttributionPosition, worldCountryLabels, type GlobeStyle } from '@/lib/discovery/globe-style';
 import { colors } from '../ui';
 import { HomeControlIcon } from '../home-control-icon';
@@ -25,7 +25,8 @@ let configured: string | null = null;
 export async function configureGlobe(token: string) {
   if (configured !== token) { await Mapbox.setAccessToken(token); configured = token; }
 }
-export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, retry, bottomInset, headerInset = 0, viewport, selectionId, locateVersion, sheetInteracting, preview = false, homeSearch = false, onCenterChange, destinationMode = false, destination = null, destinationVersion = 0 }: {
+export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, retry, bottomInset, headerInset = 0, viewport, selectionId, locateVersion, sheetInteracting, preview = false, homeSearch = false, onCenterChange, destinationMode = false, destination = null, destinationVersion = 0, walkTop, walkRequest, onTurning }: {
+  /** + screen: the globe sits lower and keeps turning under a walking group. */ walkTop?: number; walkRequest?: string; onTurning?: (turning: boolean | null) => void;
   points: DiscoveryPoints; route: [number, number][][]; onOpen: (id: string) => void; retry: () => void; bottomInset: number; headerInset?: number;
   viewport: Viewport; selectionId: string | null; locateVersion: number; sheetInteracting: boolean; preview?: boolean; homeSearch?: boolean; onCenterChange?: (center: [number, number]) => void; destinationMode?: boolean; destination?: DestinationFocus | null; destinationVersion?: number;
 }) {
@@ -61,7 +62,8 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
     (value, duration) => camera.current?.setCamera({ ...value, animationMode: 'linearTo', animationDuration: duration }),
     // A zero-duration ease replaces the auto animator at the latest observed pose.
     value => { if (value) camera.current?.setCamera({ ...value, animationMode: 'easeTo', animationDuration: 0 }); },
-  ), []);
+    undefined, onTurning,
+  ), [onTurning]);
   useFocusEffect(useCallback(() => {
     setFocused(true);
     motion.configure({ focused: true });
@@ -77,6 +79,8 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
     const accessibility = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { motion.configure({ reduceMotion: value }); setReduceMotion(value); });
     return () => { active = false; app.remove(); accessibility.remove(); transition.cancel(); motion.dispose(); };
   }, [motion, transition]);
+  useEffect(() => { onTurning?.(ready && !failed ? false : null); }, [onTurning, ready, failed]);
+  useEffect(() => { motion.configure({ step: walkRequest === undefined ? rotationStep : walkStep, request: walkRequest }); }, [motion, walkRequest]);
   useEffect(() => { motion.configure({ ready: ready && !failed && viewport.width > 0 && viewport.height > 0, selected: destinationMode || selectionId !== null, interacting: sheetInteracting }); }, [motion, ready, failed, selectionId, destinationMode, sheetInteracting, viewport.width, viewport.height]);
   const mapError = useCallback(() => {
     destinationFramed.current = null;
@@ -91,10 +95,10 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
   }, [ready, failed, style, mapError]);
   useEffect(() => { transition.select(requestKey); }, [transition, requestKey]);
   const padding = useMemo(() => {
-    if (preview) return { paddingTop: headerInset + 4, paddingBottom: 4, paddingLeft: 4, paddingRight: 4 };
+    if (preview) return { paddingTop: walkTop ?? headerInset + 4, paddingBottom: 4, paddingLeft: 4, paddingRight: 4 };
     const base = discoveryPadding(viewport, bottomInset);
     return { ...base, paddingTop: headerInset > 0 ? Math.min(Math.max(base.paddingTop, headerInset + 24), Math.max(0, viewport.height - base.paddingBottom - 1)) : base.paddingTop };
-  }, [viewport, bottomInset, preview, headerInset]);
+  }, [viewport, bottomInset, preview, headerInset, walkTop]);
   const target = useMemo(() => {
     const frame = locateCamera(points, headerInset > 0 ? { ...viewport, height: Math.max(1, viewport.height - headerInset - 24) } : viewport, bottomInset);
     return frame && headerInset > 0 ? { ...frame, padding } : frame;
@@ -182,7 +186,8 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
       scrollEnabled={!preview || destinationMode} zoomEnabled={!preview || destinationMode} rotateEnabled={!preview || destinationMode} pitchEnabled={false} surfaceView={false}
       requestDisallowInterceptTouchEvent compassEnabled={!preview || destinationMode} compassFadeWhenNorth scaleBarEnabled={false} logoEnabled attributionEnabled
       compassPosition={{ top: headerInset + 12, right: 12 }}
-      logoPosition={{ ...globeLogoPosition, top: globeLogoPosition.top + headerInset }} attributionPosition={{ ...globeAttributionPosition, top: globeAttributionPosition.top + headerInset }}
+      logoPosition={walkTop !== undefined ? { bottom: 8, left: 12 } : { ...globeLogoPosition, top: globeLogoPosition.top + headerInset }}
+      attributionPosition={walkTop !== undefined ? { bottom: 8, right: 12 } : { ...globeAttributionPosition, top: globeAttributionPosition.top + headerInset }}
       onTouchStart={() => { if (destinationMode) Keyboard.dismiss(); mapTouch.current = true; setTravel(null); transition.cancel(); motion.touch(true); }}
       onTouchEnd={event => { mapTouch.current = event.nativeEvent.touches.length > 0; motion.touch(mapTouch.current); }}
       onTouchCancel={() => { mapTouch.current = false; motion.touch(false); }} onCameraChanged={state => { pins.cameraChanged(state.properties); observe(state); }}

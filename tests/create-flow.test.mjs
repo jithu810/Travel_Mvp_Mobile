@@ -40,6 +40,7 @@ function load(file, modules, hooks=harness().hooks, timers=globalThis) {
     if(name==='@/lib/buddy/map-controls')return load('src/lib/buddy/map-controls.ts',{'../discovery/globe-style':load('src/lib/discovery/globe-style.ts',{})});
     if(name==='@/lib/buddy/model')return load('src/lib/buddy/model.ts',{});
     if(name==='@/components/buddy/buddy-space')return {BuddySpace:'BuddySpace'};
+    if(name==='./create-guide-scene')return {CreateGuideScene:'CreateGuideScene'};if(name==='@/lib/create/guide')return load('src/lib/create/guide.ts',{});
     if(name==='@/components/create/empty-journey-scene')return {EmptyJourneyScene:'EmptyJourneyScene'};
     if(name==='@/components/journey/swipe-journey-start')return {SwipeAction:'SwipeAction'};
     if(name==='@/components/create/memory-deck')return {MemoryDeck:'MemoryDeck'};
@@ -600,6 +601,20 @@ test('Create globe header fills behind status inset and reserves legal/camera sp
   const shade=all(tree,'View').find(n=>n.props.testID==='create-status-shade');assert.equal(shade.props.pointerEvents,'none');assert.equal(shade.props.style[1].height,42);
   assert.equal(h.render(CreateJourneyHeader,{keyboardOpen:true}).props.style[1].height,102);
   assert.equal(h.render(CreateJourneyHeader,{keyboardOpen:true}).props.style[1].flexGrow,0,'Keyboard hero never consumes leftover form space');
+});
+
+test('Create header puts the chosen group on a turning globe, only when it is ready and has room', () => {
+  let height=851;const h=harness();const {CreateJourneyHeader}=load('src/components/create/create-journey-header.tsx',{
+    'react-native':{useWindowDimensions:()=>({height,width:360})},'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:30})},
+    '../discovery/globe/discovery-globe':{DiscoveryGlobe:'DiscoveryGlobe'},'@/lib/discovery/map':{discoveryPoints:()=>({type:'FeatureCollection',features:[]})},
+  },h.hooks);
+  const guide={traveler:'family',days:'3',saving:false};let props={guide},tree=h.render(CreateJourneyHeader,props);
+  const size=height=>{tree.props.onLayout({nativeEvent:{layout:{width:360,height}}});tree=h.render(CreateJourneyHeader,props);return all(tree,'DiscoveryGlobe')[0].props;};
+  let globe=size(320);assert.equal(globe.destinationMode,false);assert.equal(globe.sheetInteracting,false);assert.ok(globe.walkTop>34);assert.equal(all(tree,'CreateGuideScene').length,0,'Waits for the globe');
+  globe.onTurning(true);tree=h.render(CreateJourneyHeader,props);const scene=all(tree,'CreateGuideScene')[0];assert.equal(scene.props.turning,true);assert.equal(scene.props.guide,guide);assert.ok(scene.props.top>=30);
+  const request=globe.walkRequest;props={guide:{...guide,days:'4'}};tree=h.render(CreateJourneyHeader,props);assert.notEqual(all(tree,'DiscoveryGlobe')[0].props.walkRequest,request);
+  globe=size(150);assert.equal(all(tree,'CreateGuideScene').length,0);assert.equal(globe.destinationMode,true);assert.equal(globe.walkTop,undefined,'A short header keeps the plain globe');
+  size(320);props={...props,keyboardOpen:true};tree=h.render(CreateJourneyHeader,props);assert.equal(all(tree,'CreateGuideScene').length,0);
 });
 
 test('globe preview keeps native attribution while Home retains its original controls and world camera', () => {
