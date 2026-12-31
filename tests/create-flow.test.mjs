@@ -612,9 +612,37 @@ test('Create header puts the chosen group on a turning globe, only when it is re
   const size=height=>{tree.props.onLayout({nativeEvent:{layout:{width:360,height}}});tree=h.render(CreateJourneyHeader,props);return all(tree,'DiscoveryGlobe')[0].props;};
   let globe=size(320);assert.equal(globe.destinationMode,false);assert.equal(globe.sheetInteracting,false);assert.ok(globe.walkTop>34);assert.equal(all(tree,'CreateGuideScene').length,0,'Waits for the globe');
   globe.onTurning(true);tree=h.render(CreateJourneyHeader,props);const scene=all(tree,'CreateGuideScene')[0];assert.equal(scene.props.turning,true);assert.equal(scene.props.guide,guide);assert.ok(scene.props.top>=30);
+  scene.props.onHelping(true);tree=h.render(CreateJourneyHeader,props);assert.equal(all(tree,'DiscoveryGlobe')[0].props.sheetInteracting,true,'The globe waits while help is open');scene.props.onHelping(false);tree=h.render(CreateJourneyHeader,props);
   const request=globe.walkRequest;props={guide:{...guide,days:'4'}};tree=h.render(CreateJourneyHeader,props);assert.notEqual(all(tree,'DiscoveryGlobe')[0].props.walkRequest,request);
   globe=size(150);assert.equal(all(tree,'CreateGuideScene').length,0);assert.equal(globe.destinationMode,true);assert.equal(globe.walkTop,undefined,'A short header keeps the plain globe');
   size(320);props={...props,keyboardOpen:true};tree=h.render(CreateJourneyHeader,props);assert.equal(all(tree,'CreateGuideScene').length,0);
+});
+
+test('Buddy stays on the globe while a new journey is created, but still hides while a draft saves', async () => {
+  const run=async initial=>{const events=[],h=screenHarness(initial,{},events);let release;h.setPending(new Promise(resolve=>{release=resolve;}));let tree=h.render(),guides=[];
+    if(!initial){all(tree,'QuickJourneySetup')[0].props.onChange({traveler:'solo'});tree=h.render({onGuide:value=>guides.push(value)});all(tree,'QuickJourneySetup')[0].props.onStart();}
+    else all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();
+    await tick();h.render(initial?{}:{onGuide:value=>guides.push(value)});const state=events.at(-1).state;release();await tick();return {state,guides};};
+  const created=await run();assert.equal(created.state.suppressed,false);assert.equal(created.guides.at(-1).saving,true);
+  assert.equal((await run(privateForm())).state.suppressed,true);
+});
+
+test('the walking globe is framed again after the keyboard layout, without jumping back round the world', async () => {
+  const h=harness(),commands=[],turning=[];const motion={configure(){},pause(){},touch(){},observe(){},idle(){},dispose(){}};
+  const mapbox=Object.fromEntries(['MapView','Camera','Atmosphere','SymbolLayer','CircleLayer','ShapeSource'].map(n=>[n,n]));mapbox.StyleURL={SatelliteStreet:'satellite',Outdoors:'outdoors'};
+  const {NativeGlobe}=load('src/components/discovery/globe/native-globe.tsx',{
+    '@rnmapbox/maps':{__esModule:true,default:mapbox},'expo-router':{useFocusEffect:fn=>h.hooks.useEffect(fn,[fn])},
+    'react-native':{AppState:{currentState:'active',addEventListener:()=>({remove(){}})},AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove(){}})}},
+    '@/lib/discovery/map':{worldCamera:{centerCoordinate:[35,18],zoomLevel:0.8},selectedJourneyId:()=>null},'@/lib/discovery/camera':{discoveryPadding:()=>({}),locateCamera:()=>null,maxDiscoveryZoom:16,locateDuration:900},
+    '@/lib/discovery/locate-transition':{createLocateTransition:()=>({select(){},cancel(){}})},'@/lib/discovery/idle-motion':{createIdleMotion:()=>motion},'@/lib/discovery/globe-style':load('src/lib/discovery/globe-style.ts',{}),'../home-control-icon':{HomeControlIcon:'HomeControlIcon'},'../ui':ui,'@/lib/discovery/presentation':{},'./fallback':{GlobeLoading:'GlobeLoading'},'./journey-overlays':{JourneyOverlays:'JourneyOverlays'},
+  },h.hooks);
+  const walk={preview:true,destinationMode:false,walkTop:150,walkRequest:'solo:1',headerInset:30,points:{features:[]},route:[],onOpen(){},retry(){},bottomInset:0,viewport:{width:360,height:320},selectionId:null,locateVersion:0,sheetInteracting:false,onTurning:value=>turning.push(value)};
+  let tree=h.render(NativeGlobe,walk);all(tree,'Camera')[0].props.ref.current={setCamera:command=>commands.push(command)};await tick();all(tree,'MapView')[0].props.onDidFinishLoadingMap();h.render(NativeGlobe,walk);tree=h.render(NativeGlobe,walk);
+  assert.equal(commands.at(-1).padding.paddingTop,150);assert.equal(turning.at(-1),false);
+  const typing={...walk,destinationMode:true,walkTop:undefined,walkRequest:undefined,sheetInteracting:true,viewport:{width:360,height:102}};h.render(NativeGlobe,typing);h.render(NativeGlobe,typing);assert.equal(commands.at(-1).padding.paddingTop,4);
+  all(tree,'MapView')[0].props.onCameraChanged({properties:{center:[-70,18],zoom:0,heading:0,pitch:0},gestures:{isGestureActive:false}});
+  h.render(NativeGlobe,walk);h.render(NativeGlobe,walk);assert.equal(commands.at(-1).padding.paddingTop,150,'Walk padding is sent again');assert.deepEqual(commands.at(-1).centerCoordinate,[-70,18]);assert.equal(commands.at(-1).zoomLevel,0);
+  h.reset();assert.equal(turning.at(-1),null,'A globe that goes away takes the group with it');
 });
 
 test('globe preview keeps native attribution while Home retains its original controls and world camera', () => {

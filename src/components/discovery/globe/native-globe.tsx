@@ -80,6 +80,7 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
     return () => { active = false; app.remove(); accessibility.remove(); transition.cancel(); motion.dispose(); };
   }, [motion, transition]);
   useEffect(() => { onTurning?.(ready && !failed ? false : null); }, [onTurning, ready, failed]);
+  useEffect(() => () => onTurning?.(null), [onTurning]);
   useEffect(() => { motion.configure({ step: walkRequest === undefined ? rotationStep : walkStep, request: walkRequest }); }, [motion, walkRequest]);
   useEffect(() => { motion.configure({ ready: ready && !failed && viewport.width > 0 && viewport.height > 0, selected: destinationMode || selectionId !== null, interacting: sheetInteracting }); }, [motion, ready, failed, selectionId, destinationMode, sheetInteracting, viewport.width, viewport.height]);
   const mapError = useCallback(() => {
@@ -120,7 +121,9 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
       destination = { ...overview, padding };
     } else {
       if (framed.current.layout === layoutKey) return;
-      destination = { padding }; // Panel-only changes preserve the user's center, zoom and orientation.
+      // The + screen's globe comes back from its keyboard layout here: restore its size, keep its place.
+      destination = walkTop !== undefined ? { ...overview, centerCoordinate: [center.current?.[0] ?? overview.centerCoordinate[0], overview.centerCoordinate[1]], padding }
+        : { padding }; // Panel-only changes preserve the user's center, zoom and orientation.
     }
     if (selectionId && target && requestKey) {
       const newJourney = located.current?.id !== selectionId;
@@ -136,7 +139,7 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
       camera.current?.setCamera({ ...destination, animationMode: 'easeTo', animationDuration: locateDuration });
     }
     framed.current = { selection: selectionKey, layout: layoutKey };
-  }, [ready, failed, focused, viewport, destinationMode, selectionId, selectionKey, layoutKey, target, padding, points, motion, transition, locateVersion, requestKey, appActive, overview]);
+  }, [ready, failed, focused, viewport, destinationMode, selectionId, selectionKey, layoutKey, target, padding, points, motion, transition, locateVersion, requestKey, appActive, overview, walkTop]);
   const destinationKey = JSON.stringify([destinationVersion, destination]);
   const marker = useMemo(() => destinationMarker(destination), [destination]);
   useEffect(() => {
@@ -151,7 +154,9 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
       animationMode: reduceMotion ? 'easeTo' : 'flyTo', animationDuration: reduceMotion || !target ? 0 : 1000 });
     else camera.current?.setCamera({ padding: destinationPadding, animationMode: 'easeTo', animationDuration: 0 });
     destinationFramed.current = { key: destinationKey, layout };
-  }, [destinationMode, destination, destinationKey, ready, failed, focused, appActive, viewport, reduceMotion, overview, motion, transition, homeSearch, padding]);
+    // This took the preview camera, so the walking layout must be framed again afterwards.
+    if (preview && framed.current) framed.current = { ...framed.current, layout: '' };
+  }, [destinationMode, destination, destinationKey, ready, failed, focused, appActive, viewport, reduceMotion, overview, motion, transition, homeSearch, padding, preview]);
   const openPoint = useCallback((id: string) => {
     const point = points.features.find(p => String(p.id) === id);
     if (!point || !ready || !focused || !appActive) return;

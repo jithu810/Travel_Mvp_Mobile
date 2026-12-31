@@ -1,6 +1,12 @@
+## Review fixes for the + screen's globe - 2026-12-31
+
+On bug/guided-create-fixes from origin/develop. One independent review of PRs #76, #77 and #78 found seven problems, all on the + screen and all fixed here: the globe is framed again under the group after the keyboard closes; Buddy stays visible for "Let's go!" while a new journey is created; short headers keep the plain globe; the globe waits while Buddy's help is open; a standing group rests after 10 seconds; the speech bubble fits larger text; and the group leaves with a globe that crashes.
+
+Checks: full suite (1,544), typecheck and lint pass. Seen on one Android phone in the development app: the keyboard case, and leaving and returning to the app. Not checked on a phone: "Let's go!", a short screen, large text, Buddy's help on the globe. The fixes themselves were not reviewed again.
+
 ## Buddy and the group walk on the + screen's globe - 2026-12-31
 
-On feature/guided-create from origin/develop (P95, owner request). Buddy stands on top of the globe and asks "Who's coming with you?", then "How many days?". The chosen group (solo, couple, friends, family) walks there while the globe turns under them, and hurries with "Let's go!" while the journey is created. The globe and the group rest after 60 seconds without a new choice. The globe sits lower and cannot be dragged on this screen, the World button is gone there, and the Mapbox logo and info button are at the bottom corners. New artwork: assets/journey-buddy/party.png. Home's globe keeps its own speed and controls. The setup card is unchanged. No backend, data or dependency change.
+Merged to develop in PR #78 (P95, owner request). Buddy stands on top of the globe and asks "Who's coming with you?", then "How many days?". The chosen group (solo, couple, friends, family) walks there while the globe turns under them, and hurries with "Let's go!" while the journey is created. The globe and the group rest after 60 seconds without a new choice. The globe sits lower and cannot be dragged on this screen, the World button is gone there, and the Mapbox logo and info button are at the bottom corners. New artwork: assets/journey-buddy/party.png. Home's globe keeps its own speed and controls. The setup card is unchanged. No backend, data or dependency change.
 
 Checks: full suite, typecheck and lint pass. Seen on one Android phone in the development app: all four groups and the day buttons, before the walking speed was halved at the owner's request. Not checked on a phone: the "Let's go!" moment, reduced motion, a short screen, large text, TalkBack. No independent review.
 

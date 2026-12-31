@@ -7,7 +7,7 @@ export const partySheet = { width: 1392, height: 1494, cellWidth: 348, cellHeigh
 // The preview globe's radius on screen in dp, measured on a phone; the groups are scaled to match it.
 const globeRadius = 94;
 export const partyScale = globeRadius / partySheet.radius;
-export const speechHeight = 28, speechGap = 4;
+export const speechHeight = 32, speechGap = 4;
 const partyIndex = (traveler: CreateGuide['traveler']) => parties.findIndex(name => name === traveler);
 function dayCount(days: string) { const count = Number(days); return Number.isInteger(count) && count >= 1 && count <= 365 ? count : null; }
 // Rows: Buddy waving, the four groups standing, then the four groups walking.
@@ -29,5 +29,7 @@ export function guideLayout(height: number, topInset: number) {
   const above = speechHeight + speechGap + partySheet.feet * partyScale, top = topInset + 8 + above;
   if (height - top < 60) return null;
   const center = Math.max(top + globeRadius, height - 4 - globeRadius);
-  return { sceneTop: center - globeRadius - above, paddingTop: Math.max(topInset + 4, 2 * center - height + 4) };
+  const paddingTop = Math.max(topInset + 4, 2 * center - height + 4);
+  // The map needs real room below its padding to place the globe under the group.
+  return height - paddingTop < 40 ? null : { sceneTop: center - globeRadius - above, paddingTop };
 }

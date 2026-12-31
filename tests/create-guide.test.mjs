@@ -28,7 +28,10 @@ test('the group fits above the globe below the status bar, or is left out', () =
   for (const [height, top] of [[260, 30], [320, 40], [420, 53]]) {
     const layout = guide.guideLayout(height, top); assert.ok(layout.sceneTop >= top + 8); assert.ok(layout.paddingTop > top && layout.paddingTop < height);
   }
-  assert.equal(guide.guideLayout(150, 30), null);
+  for (const top of [24, 30, 53]) for (let height = 120; height < 420; height += 5) {
+    const layout = guide.guideLayout(height, top); assert.ok(!layout || height - layout.paddingTop >= 40, 'The map keeps room below its padding');
+  }
+  assert.equal(guide.guideLayout(150, 30), null); assert.equal(guide.guideLayout(215, 30), null);
 });
 test('the globe reports turning truthfully, stops after its limit, and a new choice starts it again', () => {
   let now = 0, id = 0; const jobs = new Map(), turns = [], moves = [];
@@ -43,7 +46,7 @@ test('the globe reports turning truthfully, stops after its limit, and a new cho
   motion.configure({ reduceMotion: true }); assert.equal(turns.at(-1), false); motion.dispose(); assert.equal(jobs.size, 0);
 });
 function harness({ enabled = true, reduce = false } = {}) {
-  const slots = [], jobs = new Map(), help = []; let cursor = 0, effects = [], id = 0;
+  const slots = [], jobs = new Map(), help = [], helped = [], state = { helping: false }; let cursor = 0, effects = [], id = 0;
   const react = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], next => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }]; },
     useEffect(fn, deps) { const i = cursor++; if (!slots[i] || deps.some((value, j) => value !== slots[i].deps[j])) { slots[i]?.cleanup?.(); const entry = slots[i] = { deps }; effects.push(() => { entry.cleanup = fn(); }); } },
@@ -51,12 +54,12 @@ function harness({ enabled = true, reduce = false } = {}) {
   const jsx = (type, props) => ({ type, props });
   const { CreateGuideScene } = load('src/components/create/create-guide-scene.tsx', { react, 'react/jsx-runtime': { jsx, jsxs: jsx }, '../../../assets/journey-buddy/party.png': 1,
     'react-native': { Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: value => value }, AccessibilityInfo: { isReduceMotionEnabled: async () => reduce, addEventListener: () => ({ remove() {} }) } },
-    '@/hooks/use-map-buddy': { useMapBuddy: available => ({ enabled, visible: available && enabled, helping: false, canHelp: true, openHelp: anchor => help.push(anchor) }) }, '@/lib/create/guide': guide },
+    '@/hooks/use-map-buddy': { useMapBuddy: available => ({ enabled, visible: available && enabled, helping: state.helping, canHelp: true, openHelp: anchor => help.push(anchor) }) }, '@/lib/create/guide': guide },
   { set: (fn, ms) => { jobs.set(++id, { fn, ms }); return id; }, clear: key => jobs.delete(key) });
   const all = (node, type) => !node || typeof node !== 'object' ? [] : [...(node.type === type ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, type))];
-  const props = { guide: choice('friends'), turning: true, top: 40 };
+  const props = { guide: choice('friends'), turning: true, top: 40, onHelping: value => helped.push(value) };
   const render = () => { let tree; for (let i = 0; i < 2; i++) { cursor = 0; effects = []; tree = CreateGuideScene(props); effects.forEach(fn => fn()); } return tree; };
-  return { props, jobs, help, all, render, async ready() { all(render(), 'Image')[0].props.onLoad(); await new Promise(resolve => setImmediate(resolve)); return render(); } };
+  return { props, jobs, help, helped, state, all, render, async ready() { all(render(), 'Image')[0].props.onLoad(); await new Promise(resolve => setImmediate(resolve)); return render(); } };
 }
 test('the group walks while the globe turns, stands when it stops, and Buddy stays tappable', async () => {
   const h = harness(); assert.equal(h.render().props.style[1].opacity, 0); let tree = await h.ready(); assert.equal(tree.props.style[1].opacity, 1);
@@ -69,4 +72,11 @@ test('reduced motion keeps one still picture without timers; Buddy off shows not
   const still = harness({ reduce: true }); still.props.turning = false; const tree = await still.ready(); assert.equal(still.jobs.size, 0); assert.equal(tree.props.style[1].opacity, 1);
   assert.equal(harness({ enabled: false }).render(), null);
   const broken = harness(); broken.all(await broken.ready(), 'Image')[0].props.onError(); assert.equal(broken.render(), null); assert.equal(broken.jobs.size, 0);
+});
+test('a resting group stops its timer, and help pauses the group and tells the globe', async () => {
+  const h = harness(); h.props.turning = false; await h.ready(); const [timer] = h.jobs.values(); for (let i = 0; i < 25; i++) timer.fn();
+  assert.equal(h.jobs.size, 0); const tree = h.render(); assert.equal(h.jobs.size, 0); assert.equal(Math.abs(h.all(tree, 'Image')[0].props.style.left), 0);
+  h.props.turning = true; h.render(); assert.equal(h.jobs.size, 1); for (let i = 0; i < 60; i++) [...h.jobs.values()][0].fn(); assert.equal(h.jobs.size, 1, 'Walking lasts as long as the globe turns');
+  h.state.helping = true; h.render(); assert.equal(h.jobs.size, 0); assert.equal(h.helped.at(-1), true); h.state.helping = false; h.render(); assert.equal(h.helped.at(-1), false);
+  h.props.guide = choice('friends', '1', true); assert.equal(h.all(h.render(), 'Pressable')[0].props.disabled, true, 'No help sheet while the journey is being created');
 });
