@@ -1,5 +1,5 @@
 export type MotionCamera = { centerCoordinate: number[]; zoomLevel: number; heading: number; pitch: number };
-type Flags = { focused: boolean; active: boolean; ready: boolean; selected: boolean; reduceMotion: boolean; interacting: boolean };
+type Flags = { focused: boolean; active: boolean; ready: boolean; selected: boolean; reduceMotion: boolean; interacting: boolean; step: number; request?: string };
 type Clock = { set: (callback: () => void, milliseconds: number) => unknown; clear: (handle: unknown) => void; now?: () => number };
 export const idleDelay = 10000;
 export const rotationDuration = 4000;
@@ -7,11 +7,14 @@ export const rotationDuration = 4000;
 // foreground or selection clear re-arms it (saves the render loop on an untouched Home).
 export const idleRotationLimit = 60000;
 export const rotationStep = 5; // 1.25 degrees/second (about 1.23 including the 50 ms bridge margin).
+export const walkStep = 24; // 6 degrees/second: the ground under the group walking on the + screen's globe.
 export function createIdleMotion(animate: (camera: MotionCamera, duration: number) => void, stop: (camera: MotionCamera | null) => void, clock: Clock = {
   set: (callback, delay) => setTimeout(callback, delay),
   clear: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
-}) {
-  let flags: Flags = { focused: false, active: false, ready: false, selected: false, reduceMotion: true, interacting: false };
+}, onTurning?: (turning: boolean) => void) {
+  let flags: Flags = { focused: false, active: false, ready: false, selected: false, reduceMotion: true, interacting: false, step: rotationStep };
+  let turning = false;
+  function turn(next: boolean) { if (turning !== next) { turning = next; onTurning?.(next); } }
   let camera: MotionCamera | null = null;
   let touching = false, gesture = false, animating = false;
   let resumeAfter = 0, cameraTransition = false;
@@ -24,7 +27,7 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
     && !touching && !gesture && camera !== null && camera.zoomLevel <= 3;
   function clear() { epoch++; if (timer !== null) clock.clear(timer); timer = null; }
   function rearm() { rotationStart = null; exhausted = false; }
-  function halt() { clear(); cameraTransition = false; rotationStart = null; if (animating) { animating = false; target = null; stop(camera); } }
+  function halt() { clear(); turn(false); cameraTransition = false; rotationStart = null; if (animating) { animating = false; target = null; stop(camera); } }
   function schedule(delay = Math.max(0, resumeAfter - now())) {
     clear();
     if (!eligible() || cameraTransition || exhausted) return;
@@ -35,9 +38,9 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
       if (!eligible() || !camera) return;
       const started = now();
       if (rotationStart === null) rotationStart = started;
-      else if (started - rotationStart >= idleRotationLimit) { exhausted = true; rotationStart = null; return; }
-      animating = true;
-      const longitude = ((camera.centerCoordinate[0] + rotationStep + 180) % 360 + 360) % 360 - 180;
+      else if (started - rotationStart >= idleRotationLimit) { exhausted = true; rotationStart = null; turn(false); return; }
+      animating = true; turn(true);
+      const longitude = ((camera.centerCoordinate[0] + flags.step + 180) % 360 + 360) % 360 - 180;
       target = { ...camera, centerCoordinate: [longitude, camera.centerCoordinate[1]] };
       animate(target, rotationDuration);
       // Native idle events may be rounded, delayed, or carry an old gesture flag.
@@ -56,7 +59,7 @@ export function createIdleMotion(animate: (camera: MotionCamera, duration: numbe
     configure(patch: Partial<Flags>) {
       const previous = flags;
       flags = { ...flags, ...patch };
-      if ((flags.focused && !previous.focused) || (flags.active && !previous.active) || (!flags.selected && previous.selected)) rearm();
+      if ((flags.focused && !previous.focused) || (flags.active && !previous.active) || (!flags.selected && previous.selected) || flags.request !== previous.request) rearm();
       if (!flags.focused || !flags.active || !flags.ready) { touching = false; gesture = false; }
       if (!eligible()) {
         // Keep an initial camera hold even before the first valid pose arrives.

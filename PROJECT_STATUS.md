@@ -1,6 +1,12 @@
+## Buddy and the group walk on the + screen's globe - 2026-12-31
+
+On feature/guided-create from origin/develop (P95, owner request). Buddy stands on top of the globe and asks "Who's coming with you?", then "How many days?". The chosen group (solo, couple, friends, family) walks there while the globe turns under them, and hurries with "Let's go!" while the journey is created. The globe and the group rest after 60 seconds without a new choice. The globe sits lower and cannot be dragged on this screen, the World button is gone there, and the Mapbox logo and info button are at the bottom corners. New artwork: assets/journey-buddy/party.png. Home's globe keeps its own speed and controls. The setup card is unchanged. No backend, data or dependency change.
+
+Checks: full suite, typecheck and lint pass. Seen on one Android phone in the development app: all four groups and the day buttons, before the walking speed was halved at the owner's request. Not checked on a phone: the "Let's go!" moment, reduced motion, a short screen, large text, TalkBack. No independent review.
+
 ## Buddy on an empty journey - 2026-12-31
 
-Local on feature/empty-journey-buddy, on top of PR #76 (P94, owner request). While a journey has no stops, Buddy walks, lifts a camera, takes a picture, runs and waves in a looping scene above "Your next adventure starts here". New artwork: assets/journey-buddy/camera.png, drawn over his existing frames. He is 72 dp, smaller on windows under 720 dp high, and can be tapped for help. With reduced motion or Buddy off, the still illustration stays. The top area takes the spare height and the first-stop card sits 14 dp below the back button. No backend, data or dependency change.
+Merged to develop in PR #77 (P94, owner request). While a journey has no stops, Buddy walks, lifts a camera, takes a picture, runs and waves in a looping scene above "Your next adventure starts here". New artwork: assets/journey-buddy/camera.png, drawn over his existing frames. He is 72 dp, smaller on windows under 720 dp high, and can be tapped for help. With reduced motion or Buddy off, the still illustration stays. The top area takes the spare height and the first-stop card sits 14 dp below the back button. No backend, data or dependency change.
 
 Checks: full suite, typecheck and lint pass. Seen on one Android phone in the development app. Not checked on a phone: a short screen, large text, TalkBack, tapping Buddy for help in the scene. No independent review.
 

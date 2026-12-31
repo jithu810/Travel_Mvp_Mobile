@@ -29,6 +29,7 @@ import { emptyMemory, memoryChanged, memorySnapshot, NearMemoryError, publicatio
 import { safePhoto } from '@/lib/discovery/model';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { CreateJourneyHeader } from '@/components/create/create-journey-header';
+import type { CreateGuide } from '@/lib/create/guide';
 import { QuickJourneySetup } from '@/components/create/quick-journey-setup';
 import { fillDestination, nextAutomaticTitle, releaseDestination, selectDestination } from '@/lib/create/editor-model';
 import { PublishReviewSheet } from '@/components/create/publish-review-sheet';
@@ -86,7 +87,7 @@ export const DraftMap = memo(function DraftMap({ geometry, photos, thumbnails, s
     ? <RemixDraftMap geometry={geometry} selectedId={selectedId} onSelect={onSelect} active={active} topInset={topInset} />
     : <JourneyMap stops={stops} presentation="expanded" memoryPhotos={memoryPhotos} animateMemoryRoute={false} preserveEditorMarkers storyBuddy={active && playback ? playback : undefined} storyBuddySize={36} storyBuddyMotion="run" controlTopInset={topInset} selectedId={selectedId} onSelect={onSelect} />}</View>;
 });
-export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = false, termsRef }: { termsRef?: TermsControlRef; ownerId: string; initial?: CreateForm; onReload?: () => void; keyboardOpen?: boolean }) {
+export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = false, termsRef, onGuide }: { onGuide?: (guide: CreateGuide | null) => void; termsRef?: TermsControlRef; ownerId: string; initial?: CreateForm; onReload?: () => void; keyboardOpen?: boolean }) {
   const router = useRouter(), navigation = useNavigation();
   const guidedMemory = useLocalSearchParams<{ guide?: string }>().guide === 'memory';
   const celebrate = useBuddyCelebration();
@@ -147,6 +148,10 @@ export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = fa
   const photoBusy = localPhotos.busyKey !== null;
   const hasLocalPhotos = Object.keys(localPhotos.candidates).length > 0;
   const disabled = busy || uncertain || photoBusy;
+  // Buddy in the header follows the first screen's choices; he steps aside when this editor goes.
+  const settingUp = !form.updatedAt;
+  useEffect(() => { if (settingUp) onGuide?.({ traveler: form.traveler || null, days: form.days, saving: busy }); }, [settingUp, form.traveler, form.days, busy, onGuide]);
+  useEffect(() => () => onGuide?.(null), [onGuide]);
   const memoryHasPhoto = !!(memoryEdit && localPhotos.candidates[memoryEdit.value.id]);
   const selectedId = form.stops.some(stop => stop.id === selectedMemoryId) ? selectedMemoryId : form.stops[0]?.id || null;
   const geometry = JSON.stringify(form.stops.map(stop => ({ id: stop.id, name: stop.name, latitude: stop.latitude, longitude: stop.longitude })));
@@ -461,6 +466,7 @@ export default function CreateScreen() {
   const router = useRouter(), auth = useSessionState(), prompted = useRef(false);
   const terms = useRef({});
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [guide, setGuide] = useState<CreateGuide | null>(null);
   useBuddyScreen({ floating: true, suppressed: auth.loading || !auth.session || keyboardOpen });
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true)), hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
@@ -473,11 +479,11 @@ export default function CreateScreen() {
   useFocusEffect(useCallback(() => {
     if (!auth.loading && !auth.session && !prompted.current) { prompted.current = true; router.push({ pathname: '/auth', params: { context: 'create' } }); }
   }, [auth.loading, auth.session, router]));
-  return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><Stack.Screen options={{ statusBarStyle: 'light' }} /><View style={ui.page}>{draftId ? (!auth.session || auth.loading) && <SafeAreaView edges={['top']}><ScreenHeader title="Your journey" back compact /></SafeAreaView> : <CreateJourneyHeader keyboardOpen={keyboardOpen} />}
+  return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><Stack.Screen options={{ statusBarStyle: 'light' }} /><View style={ui.page}>{draftId ? (!auth.session || auth.loading) && <SafeAreaView edges={['top']}><ScreenHeader title="Your journey" back compact /></SafeAreaView> : <CreateJourneyHeader keyboardOpen={keyboardOpen} guide={guide} />}
     {params.guide === 'memory' && !auth.loading && auth.session && <FirstOutcomeHint key={draftId ?? 'new'} title={draftId ? 'Add your first memory' : 'Start with the journey behind your memory'}>{draftId ? 'Add a stop to your journey. Give the moment a name or note, then save your changes when ready. A photo and location are optional.' : 'Say who is travelling and for how many days, then create a private journey. You can add your first memory next. Photos are optional; nothing is saved until you choose to save.'}</FirstOutcomeHint>}
     {auth.loading ? <ActivityIndicator color={appTheme.accent} /> : !auth.session ? <View style={ui.list}><Message title="Make your next chapter" body="Sign in to create a journey. Nothing is created until you save or publish." retry={() => router.push({ pathname: '/auth', params: { context: 'create' } })} action="Sign in to create" /></View>
       : draftId ? <DraftEditorEntry termsRef={terms} key={auth.session.user.id + ':' + draftId + ':' + editingPublished} id={draftId} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} editingPublished={editingPublished} />
-        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} />}
+        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} onGuide={setGuide} />}
     {!auth.loading && auth.session && <ScreenTermsGate key={'terms-' + auth.session.user.id} userId={auth.session.user.id} controlRef={terms} />}
   </View></SafeAreaView>;
 }
