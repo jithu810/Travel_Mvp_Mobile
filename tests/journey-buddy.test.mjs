@@ -869,8 +869,8 @@ test('interaction cancels a contextual bubble immediately and reduced motion lea
   h.actorHooks.dispose(); h.hostHooks.dispose(); assert.equal(h.timers.jobs.size, 0);
 });
 
-test('Wave and Curious assets use eight exact non-looping cells and stop at their last frame', () => {
-  for (const name of ['wave', 'curious']) {
+test('Wave, Curious and Camera assets use eight exact non-looping cells and stop at their last frame', () => {
+  for (const name of ['wave', 'curious', 'camera']) {
     const clip = animations.resolveBuddyAnimation(name), png = readFileSync('assets/journey-buddy/' + name + '.png');
     assert.equal(png.readUInt32BE(16), 512); assert.equal(png.readUInt32BE(20), 256); assert.equal(clip.columns, 4); assert.equal(clip.frames, 8); assert.equal(clip.fps, 4); assert.equal(clip.loop, false);
     assert.deepEqual(animations.spriteFrame(clip, 7), { width: 256, height: 128, left: -192, top: -64 });

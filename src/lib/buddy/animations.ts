@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
-export type BuddyAnimationName = 'idle' | 'walk' | 'wave' | 'jump' | 'run' | 'sleep' | 'curious';
+export type BuddyAnimationName = 'idle' | 'walk' | 'wave' | 'jump' | 'run' | 'sleep' | 'curious' | 'camera';
 export type BuddyAnimation = Readonly<{
   source: ImageSourcePropType; sheetWidth: number; sheetHeight: number;
   frameWidth: number; frameHeight: number; frames: number; columns: number; fps: number;
@@ -15,6 +15,7 @@ export const buddyAnimations: Partial<Record<BuddyAnimationName, BuddyAnimation>
   run: { ...base, source: require('../../../assets/journey-buddy/run.png'), fps: 12 },
   wave: { ...base, source: require('../../../assets/journey-buddy/wave.png'), sheetWidth: 512, sheetHeight: 256, columns: 4, fps: 4, loop: false },
   curious: { ...base, source: require('../../../assets/journey-buddy/curious.png'), sheetWidth: 512, sheetHeight: 256, columns: 4, fps: 4, loop: false },
+  camera: { ...base, source: require('../../../assets/journey-buddy/camera.png'), sheetWidth: 512, sheetHeight: 256, columns: 4, fps: 4, loop: false },
   sleep: { ...base, source: require('../../../assets/journey-buddy/sleep.png'), fps: 4 },
 };
 export function resolveBuddyAnimation(name: BuddyAnimationName): BuddyAnimation | undefined { return buddyAnimations[name] ?? buddyAnimations.idle; }

@@ -70,7 +70,7 @@ export function MemoryDeck({ stops, selectedId, onSelect, renderMemory, actions,
   const card = memory ? renderMemory(memory, selected, width, { handlers: swipe.panHandlers, canInteract }) : null;
   return <View {...protection} style={fitted && s.fit} testID="draft-memory-deck" onLayout={event => { protection.onLayout(); setWidth(event.nativeEvent.layout.width); }}>
     {/* Fixed card 328dp plus the 12dp stack edge; credit/retry height is measured. */}
-    <View style={s.header} onLayout={event => onMinimumHeight?.(event.nativeEvent.layout.height + 340)}>{leading}<View style={s.heading}>{title && <Text accessibilityRole="header" numberOfLines={1} style={s.headingTitle}>{title}</Text>}{credit}<Text numberOfLines={1} style={s.progress} accessibilityLiveRegion="polite">{stops.length ? 'Memory ' + (selected + 1) + ' of ' + stops.length : 'Memories · 0/50'}{status ? ' · ' + status : ''}</Text></View>
+    <View style={s.header} onLayout={event => onMinimumHeight?.(event.nativeEvent.layout.height + 340)}>{leading}<View style={[s.heading, !memory && s.emptyHeading]}>{title && <Text accessibilityRole="header" numberOfLines={1} style={s.headingTitle}>{title}</Text>}{credit}<Text numberOfLines={1} style={s.progress} accessibilityLiveRegion="polite">{stops.length ? 'Memory ' + (selected + 1) + ' of ' + stops.length : 'Memories · 0/50'}{status ? ' · ' + status : ''}</Text></View>
       {stops.length > 0 && <View style={s.controls}><Pressable accessibilityRole="button" accessibilityLabel="Previous memory card" disabled={!active || selected === 0} accessibilityState={{ disabled: !active || selected === 0 }} onPress={() => browse(-1)} style={s.arrow}><Text style={s.arrowText}>←</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Next memory card" disabled={!active || selected >= stops.length - 1} accessibilityState={{ disabled: !active || selected >= stops.length - 1 }} onPress={() => browse(1)} style={s.arrow}><Text style={s.arrowText}>→</Text></Pressable></View>}
     </View>
     {memory ? <View style={[s.stack, fitted && s.fit]}>
@@ -81,11 +81,12 @@ export function MemoryDeck({ stops, selectedId, onSelect, renderMemory, actions,
         {card}
       </Animated.View>
       <View pointerEvents="box-none" style={s.actions}>{actions}</View>
-    </View> : emptyContent || <View style={s.empty}><View style={s.emptyCopy}><Text style={s.title}>Your journey starts here</Text><Text style={s.note}>Add a place or name a moment. It stays private until you publish.</Text></View>{actions}</View>}
+    </View> : emptyContent ? <View style={s.emptyContent}>{emptyContent}</View> : <View style={s.empty}><View style={s.emptyCopy}><Text style={s.title}>Your journey starts here</Text><Text style={s.note}>Add a place or name a moment. It stays private until you publish.</Text></View>{actions}</View>}
   </View>;
 }
 const s = darkPilotStyles(StyleSheet.create({
   fit: { flex: 1, minHeight: 0 },
+  emptyHeading: { marginLeft: 12 }, emptyContent: { marginTop: 14 },
   heading: { flex: 1, minWidth: 0 }, headingTitle: { color: theme.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, progress: { color: theme.muted, fontSize: 12, lineHeight: 18 }, controls: { flexDirection: 'row' },
   arrow: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }, arrowText: { color: theme.accent, fontSize: 18 },

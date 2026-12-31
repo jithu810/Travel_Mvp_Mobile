@@ -30,3 +30,7 @@ The active idle uses idle-curious.png with the existing frame renderer, touch ar
 ## Contextual gestures
 
 wave.png and curious.png each contain eight128px cells in a512x256 four-column sheet. Both play once at4fps, return to idle, and use the existing bottom-center touch anchor. Generated together from reference.png and split into two clips with equal cell crops and nearest-neighbor scaling. Wave raises/lowers a hand; Curious glances and tilts its head. Contextual text is preset locally; no audio, AI service or backend call is involved.
+
+## Camera
+
+camera.png contains eight 128px cells in a 512x256 four-column sheet: ready, lift, aim, flash, hold. It plays once at 4fps in the empty journey scene only. Drawn by script over cells of idle-curious.png, replacing the map Buddy holds with a camera; his face, backpack and bottom-center anchor are unchanged.

@@ -126,6 +126,6 @@ test('empty memories retain side actions and bounded controls; one card invents 
 
 
 test('zero-only onboarding slot replaces generic rail without changing nonempty stack',()=>{
- const t=setup();t.props.emptyContent={type:'Onboarding',props:{}};t.props.stops=[];let tree=t.render();assert.equal(all(tree,'Onboarding').length,1);assert.equal(all(tree,'Actions').length,0);
+ const t=setup();t.props.emptyContent={type:'Onboarding',props:{}};t.props.stops=[];let tree=t.render();assert.equal(all(tree,'Onboarding').length,1);assert.ok(all(tree,'View').some(n=>n.props.style?.marginTop===14&&n.props.children?.type==='Onboarding'),'The first-stop card keeps a gap below the back button');assert.equal(all(tree,'Actions').length,0);
  t.props.stops=[{id:'a',name:'First'}];tree=t.render();assert.equal(all(tree,'Onboarding').length,0);assert.equal(all(tree,'Actions').length,1);assert.equal(all(tree,'AnimatedView').length,1);t.h.dispose();
 });
