@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
-import { FlatList, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, FlatList, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { useProfileConnections } from '@/hooks/use-profile-connections';
 import { dayGroup, timeAgo } from '@/lib/connections/time-ago';
 import type { AppNotification, ConnectionCommand, ConnectionItem, InboxItem } from '@/lib/connections/types';
@@ -28,7 +28,11 @@ export function NotificationList({ connections, act }: { connections: Connection
     <Text style={s.time}>{timeAgo(item.createdAt)}</Text>
     {item.readAt === null && <View accessible accessibilityLabel="Unread" style={s.dot} />}
   </View>;
-  const markRead = (item: InboxItem) => act(viewerId, { action: 'read', notificationIds: [item.id] });
+  const markRead = (item: InboxItem) => {
+    act(viewerId, { action: 'read', notificationIds: [item.id] });
+    // The dot and this link disappear at once, which a screen reader does not announce by itself.
+    AccessibilityInfo.announceForAccessibility('Marked as read');
+  };
 
   function renderAppItem(item: AppNotification) {
     const unread = item.readAt === null, welcome = item.kind === 'welcome';

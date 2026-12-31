@@ -34,13 +34,16 @@ function matchesResult(summary: ConnectionSummary, command: ConnectionCommand) {
 }
 
 // Every operation belongs to one focused session/target. No optimistic relationship
-// state is published, and a timed-out mutation can only be reconciled by a read.
+// state is published (only "mark as read" shows at once), and a timed-out mutation can only be reconciled by a read.
 export function createConnectionsController(port: ConnectionPort | null, targetId: string, viewerId: string | null, uuid: () => string, timeoutMs = 15000) {
   let snapshot: ConnectionSnapshot = { summary: null, loading: false, busy: null, error: null, message: null, uncertain: false,
     collection: null, items: [], nextCursor: null, listLoading: false, listError: null };
   const listeners = new Set<() => void>(), pending = new Set<AbortController>();
   let active = false, disposed = false, generation = 0, listVersion = 0;
   let listCancel: AbortController | null = null;
+  // Notifications marked read here: shown as read at once, also when the list reloads before the server has answered.
+  const marked = new Map<string, string>(), unsent = new Set<string>();
+  let readQueue: Promise<unknown> = Promise.resolve();
   const publish = (update: Partial<ConnectionSnapshot>) => {
     if (disposed) return;
     snapshot = { ...snapshot, ...update };
@@ -81,7 +84,7 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       if (!current(version) || list !== listVersion || snapshot.collection !== collection) return;
       if (!Array.isArray(page.items) || (page.nextCursor !== null && typeof page.nextCursor !== 'string')) throw new Error('Invalid collection.');
       const items = new Map(previous.map(item => [item.id, item]));
-      page.items.forEach(item => items.set(item.id, item));
+      page.items.forEach(item => { const readAt = item.readAt ?? marked.get(item.id); items.set(item.id, readAt ? { ...item, readAt } : item); });
       publish({ items: [...items.values()], nextCursor: page.nextCursor, listLoading: false });
     } catch (reason) {
       if (current(version) && list === listVersion && snapshot.collection === collection)
@@ -123,8 +126,34 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
     return item.status === 'pending' && item.revision === command.expectedRevision
       && (command.action === 'cancel' ? snapshot.collection === 'outgoing' : snapshot.collection === 'incoming' || (snapshot.collection === 'inbox' && item.kind === 'friend_request'));
   }
+  // Harmless to repeat and easy to undo, so the list and count change first and the save follows.
+  // Saves run one after another and are not cancelled when the screen closes; the port keeps its own deadline and account check.
+  function markRead(command: Extract<ConnectionCommand, { action: 'read' }>) {
+    const ids = [...new Set(command.notificationIds)], now = new Date().toISOString();
+    const show = (readAt: string | null, change: number) => publish({
+      items: snapshot.items.map(item => ids.includes(item.id) ? { ...item, readAt } : item),
+      summary: snapshot.summary && { ...snapshot.summary, unreadCount: Math.max(0, snapshot.summary.unreadCount + change) } });
+    ids.forEach(id => { marked.set(id, now); unsent.add(id); });
+    publish({ message: null }); show(now, -ids.length);
+    const save = readQueue.then(async () => {
+      try {
+        const result = await port!.write(viewerId!, { action: 'read', notificationIds: ids }, new AbortController().signal);
+        if (!validSummary(result, viewerId!)) throw new Error('Invalid update.');
+        ids.forEach(id => unsent.delete(id));
+        // The server's count still includes the ones waiting behind this save.
+        if (active && snapshot.summary) publish({ summary: { ...snapshot.summary, unreadCount: Math.max(0, result.unreadCount - unsent.size), unreadPartial: undefined } });
+        return true;
+      } catch {
+        ids.forEach(id => { unsent.delete(id); marked.delete(id); });
+        if (active) { show(null, ids.length); publish({ message: 'Couldn’t mark as read. Please try again.' }); }
+      }
+    });
+    readQueue = save;
+    return save;
+  }
   async function act(peerId: string, command: ConnectionCommand) {
     if (!active || !port || snapshot.busy || snapshot.loading || snapshot.uncertain || !allowed(peerId, command)) return;
+    if (command.action === 'read') return markRead(command);
     invalidate(); const version = generation;
     publish({ busy: command.action, error: null, message: null, listLoading: false });
     try {
@@ -138,7 +167,7 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       const root = peerId === targetId ? peer : await request(signal => port.read(signal));
       if (!current(version)) return;
       if (!validSummary(root, targetId)) throw new Error('Invalid connection state.');
-      publish({ summary: root, busy: null, uncertain: false, message: !applied ? null : command.action === 'read' ? 'Notifications marked as read.' : 'Connection updated.' });
+      publish({ summary: root, busy: null, uncertain: false, message: applied ? 'Connection updated.' : null });
       if (snapshot.collection) void loadCollection(snapshot.collection);
       return true;
     } catch (reason) {

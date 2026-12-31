@@ -1,11 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { connectionPort } from '@/lib/connections/queries';
 import { useSessionState } from './session-context';
 
 // Unread notifications for the bottom bar. Read-only and fail-soft: any error or
 // signed-out state shows no count. One shared value, because Home and the other screens each mount their own bar.
 let current: { userId: string; count: number } | null = null, version = 0;
+// How often the count is read again while the app is open and untouched.
+const EVERY_MS = 30000;
 const listeners = new Set<() => void>(), reading = new Set<string>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => current;
@@ -32,7 +35,10 @@ function refresh(userId: string, token: string) {
     .finally(() => { clearTimeout(timer); reading.delete(key); });
 }
 
-/** `refreshKey`: the bottom bar outlives screens, so it passes the path to read again on navigation. */
+/**
+ * Read on focus, on return to the app and every 30 seconds while the app is in front; never in the background.
+ * `refreshKey`: the bottom bar outlives screens, so it passes the path to read again on navigation.
+ */
 export function useInboxUnread(refreshKey = '') {
   const auth = useSessionState();
   const userId = auth.session?.user.id ?? null;
@@ -41,7 +47,12 @@ export function useInboxUnread(refreshKey = '') {
   const result = useSyncExternalStore(subscribe, snapshot, snapshot);
   useFocusEffect(useCallback(() => {
     void refreshKey; // A new key means a new read.
-    if (ready && userId && token) refresh(userId, token);
+    if (!ready || !userId || !token) return;
+    const read = () => { if (AppState.currentState === 'active') refresh(userId, token); };
+    read();
+    const timer = setInterval(read, EVERY_MS);
+    const listener = AppState.addEventListener('change', read);
+    return () => { clearInterval(timer); listener.remove(); };
   }, [ready, userId, token, refreshKey]));
   // A result from a previous account is never shown.
   return { signedIn: ready, unread: ready && result?.userId === userId ? result.count : 0 };

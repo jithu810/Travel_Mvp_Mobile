@@ -27,6 +27,7 @@ function harness(patch = {}, fontScale = 1, openURL = async () => {}) {
   const controller = { load: () => calls.push(['load']), retryList: () => calls.push(['retry-list']), more: () => calls.push(['more']) };
   const connections = { controller, summary: { unreadCount: 1 }, auth: { session: { user: { id: viewer } } }, loading: false, busy: null, uncertain: false, error: null, message: null, collection: 'inbox', items: [item()], nextCursor: null, listLoading: false, listError: null, ...patch };
   const native = Object.fromEntries(['View', 'Text', 'Pressable', 'FlatList'].map(name => [name, name]));
+  native.AccessibilityInfo = { announceForAccessibility() {} };
   native.Linking = { openURL: url => { opened.push(url);return openURL(url); } };
   native.StyleSheet = { create: value => value, hairlineWidth: 1 }; native.useWindowDimensions = () => ({ fontScale });
   const { NotificationList } = load('src/components/notifications/notification-list.tsx', {

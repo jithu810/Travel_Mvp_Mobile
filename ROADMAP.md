@@ -1,3 +1,7 @@
+## Mark as read shows at once - 2026-12-31
+
+Local on bug/instant-mark-as-read (P83 follow-up). Next: phone check with an unread notification.
+
 ## Welcome and announcement notifications in the app - 2026-12-31
 
 Local on feature/app-notifications (P83). Notifications shows welcome and announcement messages, the badge counts them, and rows fill the width under day headings. Next: a live welcome and test announcement (separate approvals). Push notifications are a later item.
