@@ -33,6 +33,8 @@ test('normalizers accept only the contract shapes', () => {
   for (const bad of [null, {}, { reported: 'true' }, { reported: false }, []]) assert.equal(model.normalizeReportResult(bad), false);
   const row = { id: other.toUpperCase(), username: null, displayName: '  ', blockedAt: '2026-12-25T00:00:00Z' };
   assert.deepEqual(model.normalizeBlockedUser(row), { id: other, username: null, displayName: null, blockedAt: row.blockedAt });
+  assert.equal(model.normalizeBlockedUser(person(other, { displayName: '😀'.repeat(80) }))?.displayName, '😀'.repeat(80), 'names are limited by characters, not UTF-16 length');
+  for (const displayName of ['😀'.repeat(101), 'a'.repeat(101)]) assert.equal(model.normalizeBlockedUser(person(other, { displayName })), null);
   assert.deepEqual(model.normalizeBlockedList([person(other)]), [person(other)]);
   for (const bad of [null, {}, [person('nope')], [person(other), person(other)], [person(other, { username: 'a b' })], [person(other, { blockedAt: 'soon' })],
     Array.from({ length: 501 }, (_, i) => person(id(i + 10)))]) assert.equal(model.normalizeBlockedList(bad), null);

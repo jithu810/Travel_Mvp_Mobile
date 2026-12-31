@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandedLoading } from '@/components/branded-loading';
 import { Action, colors, ScreenHeader, ui } from '@/components/discovery/ui';
-import { ConnectionList } from '@/components/profile/connection-list';
+import { NotificationList } from '@/components/notifications/notification-list';
 import { useSessionState } from '@/hooks/session-context';
 import { setInboxUnread } from '@/hooks/use-inbox-unread';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
@@ -33,7 +33,7 @@ function Notifications({ userId }: { userId: string }) {
   const { controller, summary } = connections;
   useEffect(() => { controller.select('inbox'); }, [controller]);
   useEffect(() => { if (summary) setInboxUnread(userId, summary.unreadCount); }, [summary, userId]);
-  return <View style={styles.list}><ConnectionList connections={connections} act={(peerId, command) => { void controller.act(peerId, command); }} /></View>;
+  return <View style={styles.list}><NotificationList connections={connections} act={(peerId, command) => { void controller.act(peerId, command); }} /></View>;
 }
 
 const styles = darkPilotStyles(StyleSheet.create({

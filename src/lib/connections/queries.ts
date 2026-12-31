@@ -28,7 +28,8 @@ function normalizeItem(value: unknown, collection: ConnectionCollection): Connec
   const row = object(value), person = object(row?.person);
   if (!row || !person || !uuid(row.id) || !uuid(person.id)
     || !(person.username === null || (typeof person.username === 'string' && /^[a-zA-Z0-9_]{3,30}$/.test(person.username)))
-    || typeof person.displayName !== 'string' || person.displayName.length > 100
+    // Counted in characters, as the database does: most emoji have a length of 2.
+    || typeof person.displayName !== 'string' || Array.from(person.displayName).length > 100
     || !(person.avatar === null || (typeof person.avatar === 'string' && person.avatar.length <= 2048))
     || !nullableId(row.requestId) || !(row.revision === null || integer(row.revision))
     || ![null, 'pending', 'accepted', 'declined', 'cancelled', 'removed'].includes(row.status as null)

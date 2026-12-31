@@ -68,7 +68,7 @@ function screenHarness(session) {
     react: { useEffect: fn => { fn(); } }, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) },
     'react-native': { StyleSheet: { create: value => value }, Text: 'Text', View: 'View' }, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' }, '@/components/discovery/ui': { Action: 'Action', colors: {}, ScreenHeader: 'ScreenHeader', ui: {} },
-    '@/components/profile/connection-list': { ConnectionList: 'ConnectionList' }, '@/hooks/session-context': { useSessionState: () => session },
+    '@/components/notifications/notification-list': { NotificationList: 'NotificationList' }, '@/hooks/session-context': { useSessionState: () => session },
     '@/hooks/use-inbox-unread': { setInboxUnread: (...args) => counts.push(args) }, '@/hooks/use-journey-buddy': { useBuddyScreen() {} },
     '@/hooks/use-profile-connections': { useProfileConnections: () => ({ controller, summary: { unreadCount: 2 } }) }, '@/theme/dark-pilot': { darkPilotStyles: value => value },
   });
@@ -79,7 +79,7 @@ function screenHarness(session) {
 test('Notifications opens the list and shares its unread count; signed out it offers sign in and reads nothing', () => {
   const signedIn = screenHarness({ loading: false, error: null, session: { user: { id: 'a' } } });
   assert.deepEqual(signedIn.calls, [['select', 'inbox']], 'opening marks nothing as read'); assert.deepEqual(signedIn.counts, [['a', 2]]);
-  signedIn.all.find(n => n.type === 'ConnectionList').props.act('b', { action: 'accept' }); assert.deepEqual(signedIn.calls.at(-1), ['b', { action: 'accept' }]);
+  signedIn.all.find(n => n.type === 'NotificationList').props.act('b', { action: 'accept' }); assert.deepEqual(signedIn.calls.at(-1), ['b', { action: 'accept' }]);
   const signedOut = screenHarness({ loading: false, error: null, session: null });
   assert.deepEqual(signedOut.calls, []); signedOut.all.find(n => n.type === 'Action').props.onPress(); assert.deepEqual(signedOut.routes, ['/auth']);
 });

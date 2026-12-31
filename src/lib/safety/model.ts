@@ -15,7 +15,8 @@ export function normalizeBlockedUser(value: unknown): BlockedUser | null {
   const row = object(value);
   if (!row || typeof row.id !== 'string' || !isJourneyId(row.id)
     || !(row.username === null || (typeof row.username === 'string' && /^[a-zA-Z0-9_]{3,30}$/.test(row.username)))
-    || !(row.displayName === null || (typeof row.displayName === 'string' && row.displayName.length <= 100))
+    // Counted in characters, as the database does: most emoji have a length of 2.
+    || !(row.displayName === null || (typeof row.displayName === 'string' && Array.from(row.displayName).length <= 100))
     || !(row.blockedAt === null || (typeof row.blockedAt === 'string' && row.blockedAt.length <= 64 && Number.isFinite(Date.parse(row.blockedAt))))) return null;
   return { id: row.id.toLowerCase(), username: row.username as string | null, displayName: (row.displayName as string | null)?.trim() || null, blockedAt: row.blockedAt as string | null };
 }

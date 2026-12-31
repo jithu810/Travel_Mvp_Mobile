@@ -1,3 +1,9 @@
+## Notifications design like the website - 2026-12-31
+
+Local on feature/notifications-design from origin/develop (owner-approved layout 2026-12-31). Notifications has its own list (src/components/notifications/notification-list.tsx): requests waiting for an answer are raised cards with Accept as the main button; the rest stay flat. View profile and Mark as read are text links, each row shows its time, initials have one colour per person, and loading, empty and error look different. With large text the time moves below the message. The header, bottom bar, signed-out screen and the Buddies and Following sheets keep their layout. Names of 51-80 emoji no longer stop these lists or Blocked people from loading: the limit counts characters, as the database does. No backend, data or dependency change.
+
+Checks: typecheck, lint and tests pass. Seen on one Android phone (CPH2813) at normal text size with one accepted request. Not checked on a phone: a waiting request, large text, small screens, TalkBack, and Accept, Decline or Mark as read (live writes).
+
 ## Profile without the travel map, grouped settings - 2026-12-30
 
 Local on feature/profile-settings-cleanup from origin/develop (P78, P79, owner request). The travel map tab is removed from the own Account and from public profiles, with the code only it used; this replaces the 2026-11-06 map entry below. Other people's profiles have one list, so they show no tab strip. The profile Inbox is replaced by a Notifications screen with its own bottom tab and unread count (it takes the place Messages leaves in v1); the Home bell is removed and the search box uses the full width. Buddy no longer appears on profiles (it only showed on the map tab). Account settings are now Account, Buddy and About groups with one row per item; Travel preferences opens its own sheet; Sign out and Delete account sit apart at the end; Create Journey and Refresh drafts are gone from settings. No backend, data or dependency change.

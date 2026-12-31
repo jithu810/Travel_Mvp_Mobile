@@ -166,18 +166,17 @@ test('anonymous sign-in explicitly requires a later tap; missing schema, loading
   h.set({ uncertain: false, loading: true });assert.equal(button(h.render(), 'Add buddy Traveler').props.disabled, true);
 });
 
-test('own counts use verified numbers, inbox stays unread until explicit acknowledgement and raw avatar paths are never displayed', () => {
+test('own counts use verified numbers, requests can be answered from the sheet and raw avatar paths are never displayed', () => {
   const h = uiHarness({ owner: true, summary: summary({ targetId: viewer }) });let tree = h.render();
   button(h.render(true, undefined, { journeys: 1, friends: 2, followers: 0 }), '2 buddies').props.onPress();assert.deepEqual(h.calls.at(-1), ['select', 'friends']);tree = h.render();
   button(tree, 'Requests').props.onPress();assert.deepEqual(h.calls.at(-1), ['select', 'incoming']);
-  h.set({ collection: 'inbox', items: [inboxItem()] });tree = h.render();
+  h.set({ collection: 'incoming', items: [inboxItem({ kind: null, person: { ...inboxItem().person, displayName: '😀 Traveler' } })] });tree = h.render();
   const list = nodes(tree).find(node => node.type === 'FlatList');const row = list.props.renderItem({ item: h.state().items[0] });
   assert.equal(nodes(row).some(node => node.type === 'Image'), false, 'Initials do not interpret raw avatar paths');
-  assert.equal(h.calls.some(call => call[1]?.action === 'read'), false);
+  assert.ok(nodes(row).some(node => node.type === 'Text' && node.props.children === '😀'), 'An emoji initial is not cut in half');
   button(row, 'Accept').props.onPress();assert.deepEqual(h.calls.at(-1), [peer, { action: 'accept', requestId, expectedRevision: 3 }]);
-  button(row, 'Mark as read').props.onPress();assert.deepEqual(h.calls.at(-1), [viewer, { action: 'read', notificationIds: [requestId] }]);
   button(row, 'View profile').props.onPress();assert.deepEqual(h.routes.at(-1), { pathname: '/profile/[username]', params: { username: 'traveler' } });
-  h.set({ collection: 'inbox', items: [inboxItem({ status: 'cancelled' })] });const stale = nodes(h.render()).find(node => node.type === 'FlatList').props.renderItem({ item: h.state().items[0] });
+  h.set({ collection: 'incoming', items: [inboxItem({ kind: null, status: 'cancelled' })] });const stale = nodes(h.render()).find(node => node.type === 'FlatList').props.renderItem({ item: h.state().items[0] });
   assert.equal(button(stale, 'Accept'), undefined);assert.equal(button(stale, 'Decline'), undefined);
 });
 

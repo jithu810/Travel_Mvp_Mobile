@@ -17,17 +17,17 @@ export function ConnectionFeedback({ connections }: { connections: Connections }
   </View>;
 }
 
-/** The open collection: people with their actions. Used by the profile sheets and the Notifications screen. */
+/** The open collection: people with their actions. Used by the profile sheets; Notifications has its own list. */
 export function ConnectionList({ connections, act, onLeave }: { connections: Connections; act: (peerId: string, command: ConnectionCommand) => void; onLeave?: () => void }) {
   const router = useRouter();
-  const { controller, summary, collection } = connections, viewerId = connections.auth.session?.user.id ?? '';
+  const { controller, summary, collection } = connections;
   const blocked = !summary || connections.loading || !!connections.busy || connections.uncertain;
   const listBlocked = blocked || connections.listLoading || !!connections.listError;
   function pendingActions(item: ConnectionItem) {
     if (item.status !== 'pending' || !item.requestId || item.revision === null) return null;
     const requestId = item.requestId, expectedRevision = item.revision;
     if (collection === 'outgoing') return <Control label="Cancel request" disabled={listBlocked} onPress={() => act(item.person.id, { action: 'cancel', requestId, expectedRevision })} />;
-    if (collection !== 'incoming' && !(collection === 'inbox' && item.kind === 'friend_request')) return null;
+    if (collection !== 'incoming') return null;
     return <><Control label="Accept" disabled={listBlocked} onPress={() => act(item.person.id, { action: 'accept', requestId, expectedRevision })} />
       <Control label="Decline" disabled={listBlocked} onPress={() => act(item.person.id, { action: 'decline', requestId, expectedRevision })} /></>;
   }
@@ -35,11 +35,9 @@ export function ConnectionList({ connections, act, onLeave }: { connections: Con
     const person = item.person;
     return <View style={s.personRow}>
       <View style={s.personHeading}>
-        <View accessible={false} style={s.initial}><Text style={s.initialText}>{person.displayName.slice(0, 1).toUpperCase()}</Text></View>
+        <View accessible={false} style={s.initial}><Text style={s.initialText}>{Array.from(person.displayName)[0]?.toUpperCase()}</Text></View>
         <View style={s.personCopy}><Text style={s.personName} numberOfLines={2}>{person.displayName}</Text>
           {person.username && <Text style={s.note} numberOfLines={1}>@{person.username}</Text>}
-          {collection === 'inbox' && <Text style={s.note}>{item.kind === 'friend_accepted' ? 'Accepted your buddy request.' : item.status === 'pending' ? 'Sent you a buddy request.' : 'This buddy request is no longer pending.'}</Text>}
-          {collection === 'inbox' && item.readAt === null && <Text style={s.unread}>Unread</Text>}
         </View>
       </View>
       <View style={s.rowActions}>
@@ -47,7 +45,6 @@ export function ConnectionList({ connections, act, onLeave }: { connections: Con
         {pendingActions(item)}
         {collection === 'friends' && item.status === 'accepted' && item.requestId && <Control label="Remove buddy" disabled={listBlocked} onPress={() => act(person.id, { action: 'remove', requestId: item.requestId! })} />}
         {collection === 'following' && item.revision !== null && <Control label="Unfollow" disabled={listBlocked} onPress={() => act(person.id, { action: 'follow', enabled: false, expectedRevision: item.revision! })} />}
-        {collection === 'inbox' && item.readAt === null && <Control label="Mark as read" disabled={listBlocked} onPress={() => act(viewerId, { action: 'read', notificationIds: [item.id] })} />}
       </View>
     </View>;
   }
@@ -57,7 +54,7 @@ export function ConnectionList({ connections, act, onLeave }: { connections: Con
         contentContainerStyle={s.list} refreshing={connections.listLoading} onRefresh={() => controller.retryList()}
         ListEmptyComponent={connections.listLoading || connections.loading ? <ActivityIndicator color={theme.accent} accessibilityLabel="Loading connections" />
           : connections.listError ? <Text accessibilityRole="alert" style={s.note}>{connections.listError}</Text>
-            : connections.error ? null : <Text style={s.note}>{collection === 'inbox' ? 'No notifications yet. Buddy requests appear here.' : 'Nothing here yet.'}</Text>}
+            : connections.error ? null : <Text style={s.note}>Nothing here yet.</Text>}
         ListFooterComponent={<View style={s.feedback}>
           {connections.listError && <Control label="Retry collection" disabled={connections.listLoading || blocked} onPress={() => controller.retryList()} />}
           {connections.nextCursor && !connections.listError && <Control label="Load more" disabled={connections.listLoading || blocked} onPress={() => controller.more()} />}
@@ -76,7 +73,7 @@ const s = darkPilotStyles(StyleSheet.create({
   controlText: { color: theme.text, fontSize: 12, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
   selected: { backgroundColor: theme.lavender, borderColor: theme.accent }, disabled: { opacity: 0.55 }, pressed: { opacity: 0.7 },
   feedback: { gap: 5 }, progress: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  note: { color: theme.muted, fontSize: 12, lineHeight: 18 }, unread: { color: theme.accent, fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  note: { color: theme.muted, fontSize: 12, lineHeight: 18 },
   list: { paddingTop: 10, paddingBottom: 20 }, personRow: { gap: 8, paddingVertical: 12, borderBottomWidth: 1, borderColor: theme.border },
   personHeading: { flexDirection: 'row', gap: 10, alignItems: 'center' }, personCopy: { flex: 1, minWidth: 0, gap: 2 },
   personName: { color: theme.text, fontSize: 14, lineHeight: 20, fontWeight: '600' },
