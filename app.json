@@ -56,6 +56,14 @@
           "cameraPermission": "Take an optional photo for your journey or memory.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#06275B",
+          "defaultChannel": "news-updates"
+        }
       ]
     ],
     "experiments": {

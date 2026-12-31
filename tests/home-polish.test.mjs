@@ -28,7 +28,7 @@ function load(file, dependencies, state = null, hookOverrides = {}) {
   const rn = { StyleSheet: { create: value => value }, Platform: { OS: 'web' }, StatusBar: {}, useWindowDimensions: () => ({width:360,height:780}), Animated: {View:'View'}, Keyboard: { dismiss() {} } };
   for (const name of ['View', 'Text', 'Pressable', 'Image', 'TextInput']) rn[name] = name;
   const source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function('require', 'exports', source)(name => {if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false }; if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;  if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
+  new Function('require', 'exports', source)(name => {if (name === '@/components/notifications/push-prompt') return { PushPrompt: 'PushPrompt' }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false }; if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;  if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
     if(name==='@/lib/first-outcome')return load('src/lib/first-outcome.ts',{});
     if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
     if(name==='@/lib/first-outcome')return load('src/lib/first-outcome.ts',{});
@@ -518,7 +518,7 @@ test('Home retains navigation and its live globe through loading, refreshing and
     '@/lib/discovery/presentation':{spaceColor:'#080F1E'},'@/lib/discovery/queries':{loadPublicJourney:()=>{},loadDiscoveryEntries:()=>{}},
   });
   const tree = home.default(), all = nodes(tree), page = [tree.props.children].flat()[0], children = page.props.children;
-  assert.equal([tree.props.children].flat().filter(Boolean).map(n => n.type).join(), "View,BuddyIntro", "Only the modal first-use intro sits beside the page");
+  assert.equal([tree.props.children].flat().filter(Boolean).map(n => n.type).join(), "View,BuddyIntro,PushPrompt", "Only modals sit beside the page");
   assert.equal(children.filter(Boolean).length, 6, 'Buddy floating overlay adds no Home layout node');
   assert.equal(children[2].type, 'View');
   assert.equal(children[5].type, 'Navigation');

@@ -42,6 +42,8 @@ export function BuddyIntro({ ready, choosing = false, onGuide, onChoose, onClose
     </SafeAreaView>
   </Modal>;
 }
+// Shared with the notifications screen shown after sign-in, so both look the same.
+export { lightStyles_s as introStyles };
 const lightStyles_s = darkPilotStyles(StyleSheet.create({
   scrim: { flex: 1, padding: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: '#10231F66' },
   card: { width: '100%', maxWidth: 360, maxHeight: '100%', flexGrow: 0, borderRadius: 24, backgroundColor: '#FFFCF3', borderWidth: 1, borderColor: '#A9C9BB' },

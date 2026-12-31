@@ -10,6 +10,8 @@ let current: { userId: string; count: number } | null = null, version = 0;
 // How often the count is read again while the app is open and untouched.
 const EVERY_MS = 30000;
 const listeners = new Set<() => void>(), reading = new Set<string>();
+// The mounted bars' reads, and reads asked for while one was already running.
+const readers = new Set<(now: boolean) => void>(), again = new Set<string>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => current;
 
@@ -21,9 +23,13 @@ export function setInboxUnread(userId: string, count: number) {
   listeners.forEach(listener => listener());
 }
 
-function refresh(userId: string, token: string) {
+/** A push arrived: read the count at once. */
+export function refreshInboxUnread() { readers.forEach(read => read(true)); }
+
+function refresh(userId: string, token: string, now = false) {
   const key = userId + ':' + token;
-  if (reading.has(key)) return;
+  // A read already running may have started before the new notification: read once more after it.
+  if (reading.has(key)) { if (now) again.add(key); return; }
   let port: ReturnType<typeof connectionPort>;
   try { port = connectionPort(userId, userId, token); } catch { return; }
   const controller = new AbortController(), started = version, timer = setTimeout(() => { controller.abort(); reading.delete(key); }, 15000);
@@ -32,7 +38,7 @@ function refresh(userId: string, token: string) {
     // A newer count (an action, or another account) wins over this read.
     .then(count => { if (!controller.signal.aborted && started === version) setInboxUnread(userId, count); })
     .catch(() => { /* No count when it is unavailable. */ })
-    .finally(() => { clearTimeout(timer); reading.delete(key); });
+    .finally(() => { clearTimeout(timer); reading.delete(key); if (again.delete(key)) refresh(userId, token); });
 }
 
 /**
@@ -48,11 +54,13 @@ export function useInboxUnread(refreshKey = '') {
   useFocusEffect(useCallback(() => {
     void refreshKey; // A new key means a new read.
     if (!ready || !userId || !token) return;
-    const read = () => { if (AppState.currentState === 'active') refresh(userId, token); };
-    read();
-    const timer = setInterval(read, EVERY_MS);
-    const listener = AppState.addEventListener('change', read);
-    return () => { clearInterval(timer); listener.remove(); };
+    const read = (now = false) => { if (AppState.currentState === 'active') refresh(userId, token, now); };
+    const tick = () => read();
+    tick();
+    readers.add(read);
+    const timer = setInterval(tick, EVERY_MS);
+    const listener = AppState.addEventListener('change', tick);
+    return () => { readers.delete(read); clearInterval(timer); listener.remove(); };
   }, [ready, userId, token, refreshKey]));
   // A result from a previous account is never shown.
   return { signedIn: ready, unread: ready && result?.userId === userId ? result.count : 0 };

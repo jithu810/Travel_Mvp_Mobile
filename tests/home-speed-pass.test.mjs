@@ -205,7 +205,7 @@ test('signOutAccount clears the own-profile cache after a successful sign-out on
   const authModel = load('src/lib/auth/model.ts');
   for (const failing of [false, true]) {
     const h = ownProfileApi();
-    const auth = load('src/lib/auth/queries.ts', { '../supabase/client': { supabase: h.client }, '../profile/edit-queries': h.api, '../social/sharing': { emailConfirmedUrl: () => null }, './model': authModel });
+    const auth = load('src/lib/auth/queries.ts', { '../supabase/client': { supabase: h.client }, '../profile/edit-queries': h.api, '../social/sharing': { emailConfirmedUrl: () => null }, './model': authModel, '../notifications/sign-out': { beforeSignOut: async () => {}, signOutFailed() {} } });
     await h.api.loadOwnProfileCached(uid(1), signal());
     assert.equal(h.profileReads(), 1);
     if (failing) { h.setSignOutError({ message: 'offline' }); await assert.rejects(auth.signOutAccount()); } else await auth.signOutAccount();
@@ -264,7 +264,7 @@ function homeScreen({ mountedFocused = true } = {}) {
     '@/lib/discovery/map': { worldCamera: { centerCoordinate: [35, 18] }, discoveryPoints: () => ({ features: [] }) }, '@/lib/discovery/model': { hideViewerJourneys: rows => rows.map(r => r.journey), onlyViewerJourneysCopy: 'x' },
     '@/lib/discovery/travel': { discoveryRoute: () => null }, '@/lib/discovery/presentation': { spaceColor: '#080F1E' },
     '@/lib/discovery/queries': { invalidatePublicJourneys() {}, loadDiscoveryEntries, loadPublicJourney: async () => null },
-    '@/lib/first-outcome': { firstOutcomeRoute: () => '/create' }, '@/components/buddy/buddy-intro': { BuddyIntro: 'BuddyIntro' }, '@/hooks/use-trip-recovery': { useUnfinishedTrip: () => null },
+    '@/lib/first-outcome': { firstOutcomeRoute: () => '/create' }, '@/components/buddy/buddy-intro': { BuddyIntro: 'BuddyIntro' }, '@/components/notifications/push-prompt': { PushPrompt: 'PushPrompt' }, '@/hooks/use-trip-recovery': { useUnfinishedTrip: () => null },
   }).default;
   return {
     loads: () => loads, render() { index = 0; return h.render(Home); },

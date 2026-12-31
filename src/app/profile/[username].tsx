@@ -2,7 +2,7 @@ import { BrandedLoading } from '@/components/branded-loading';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyScroll } from '@/hooks/use-buddy-geometry';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, Message, ui } from '@/components/discovery/ui';
@@ -13,6 +13,7 @@ import { useLoad } from '@/hooks/use-load';
 import { loadProfileStats, loadPublicProfile } from '@/lib/profile/queries';
 import { travellerLevel } from '@/lib/profile/badge';
 import { ProfileConnections } from '@/components/profile/profile-connections';
+import { PushReminderBar } from '@/components/notifications/push-cards';
 import { journeyFeedSessions } from '@/lib/discovery/journey-feed-session';
 
 // Visitors see the public collections only; the owner also gets links to their private Saved/Drafts on Account.
@@ -35,9 +36,12 @@ export default function CreatorProfileScreen() {
   }, [profileId, safety.blocked]);
   const stats = useLoad(statsLoader), refreshStats = stats.refresh;
   const scroll = useBuddyScroll(true, 'published');
+  // The push reminder floats over this screen; leaving the profile removes it.
+  const [reminderFor, setReminderFor] = useState<string | null>(null);
+  const closeReminder = useCallback(() => setReminderFor(null), []);
   // Buddy stays off profiles.
   useBuddyScreen({ floating: true, suppressed: true });
-  useFocusEffect(useCallback(() => { refresh(); refreshStats(); }, [refresh, refreshStats]));
+  useFocusEffect(useCallback(() => { refresh(); refreshStats(); return closeReminder; }, [refresh, refreshStats, closeReminder]));
   const refreshAll = () => { state.refresh(); refreshStats(); };
   const viewerId = auth.session?.user.id;
   const owner = Boolean(value && viewerId === value.profile.id);
@@ -64,12 +68,13 @@ export default function CreatorProfileScreen() {
         ListHeaderComponent={<View style={[s.accountInset, !owner && { paddingBottom: 12 }]}>
           {state.error && <Message title="Couldn’t refresh this profile" body={state.error} retry={state.refresh} />}
           <ProfileIdentity name={name} username={value.profile.username} bio={value.profile.bio} avatar={value.profile.avatar} badge={travellerLevel(value.journeys)}
-            connections={safety.blocked ? undefined : <ProfileConnections key={value.profile.id} targetId={value.profile.id} name={name} compact onChanged={refreshStats}
+            connections={safety.blocked ? undefined : <ProfileConnections key={value.profile.id} targetId={value.profile.id} name={name} compact onChanged={refreshStats} onReminder={() => setReminderFor(value.profile.id)}
               stats={{ journeys: value.journeys.length, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} />} />
           {!safety.blocked && <ProfileCollections items={owner ? ownerCollections : visitorCollections} publishedCount={value.journeys.length} draftCount={null} selected="published" onSelect={selectCollection} />}
         </View>}
         ListEmptyComponent={safety.blocked ? <View style={s.accountInset}>{safety.notice}</View>
           : <View style={s.accountInset}><Message title="No public journeys yet" body="This creator hasn’t shared a public journey here yet." /></View>} />}
+    {profileId && reminderFor === profileId ? <PushReminderBar onClose={closeReminder} /> : null}
     </View>
     {safety.sheet}
   </View></SafeAreaView>;

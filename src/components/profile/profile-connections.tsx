@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StorySheet } from '@/components/journey/story-sheet';
+import { PushReminder } from '@/components/notifications/push-cards';
 import { ConnectionFeedback, ConnectionList, Control } from '@/components/profile/connection-list';
 import { useProfileConnections } from '@/hooks/use-profile-connections';
 import { useBlockedCreators } from '@/hooks/use-blocked-creators';
@@ -19,7 +20,7 @@ const collectionNames: Record<ConnectionCollection, string> = { friends: 'Buddie
 // Renders the counts row (Journeys · Buddies · Followers) and the stamp actions. The controller lives here, so the owner's
 // tappable Buddies count can open the Buddies sheet without lifting the controller up to the screens.
 // Owner stamps: Edit / Following. Visitor stamps: Follow / Add buddy / Message. "Buddies" = `friends` in code and backend.
-export function ProfileConnections({ targetId, name = 'this traveler', compact = false, onChanged, stats }: { targetId: string; name?: string; compact?: boolean; onChanged?: () => void; stats?: ProfileIdentityStats }) {
+export function ProfileConnections({ targetId, name = 'this traveler', compact = false, onChanged, stats, onReminder }: { targetId: string; name?: string; compact?: boolean; onChanged?: () => void; stats?: ProfileIdentityStats; onReminder?: () => void }) {
   const connections = useProfileConnections(targetId), router = useRouter();
   const { controller, summary, collection } = connections;
   // A block or unblock changes follows, buddies and the inbox on the server: read them again.
@@ -34,6 +35,12 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
   const [dialogState, setDialogState] = useState<{ controller: typeof controller; value: Dialog }>({ controller, value: null });
   const dialog = dialogState.controller === controller ? dialogState.value : null;
   const setDialog = (value: Dialog) => setDialogState({ controller, value });
+  // Set once this account's buddy request to this person was confirmed as sent.
+  const viewerId = connections.auth.session?.user.id;
+  const [requested, setRequested] = useState<{ by?: string; to: string } | null>(null);
+  async function sendRequest() {
+    if (await controller.requestFriend() === true && controller.getSnapshot().summary?.friendStatus === 'outgoing') setRequested({ by: viewerId, to: targetId });
+  }
   const blocked = !summary || connections.loading || !!connections.busy || connections.uncertain;
   const friendList = collection === 'friends' || collection === 'incoming' || collection === 'outgoing';
   // On the profile card the stamps show the result (filled / "Request sent"); only errors are written out.
@@ -79,6 +86,8 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
         onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', target: targetId, name } })} />}
     </View>}
     {!collection && !dialog && cardFeedback}
+    {/* By target, not controller: a renewed sign-in rebuilds the controller. */}
+    {requested?.to === targetId && requested.by === viewerId && summary?.friendStatus !== 'none' && <PushReminder userId={connections.auth.session.user.id} onShow={onReminder} />}
     <StorySheet visible={collection !== null} title={collection ? friendList ? 'Buddies' : collectionNames[collection] : 'Connections'} onClose={() => controller.close()} scrollable={false}>
       {friendList && <View accessibilityRole="tablist" style={s.row}>
         {(['friends', 'incoming', 'outgoing'] as const).map(value => <Control key={value} label={collectionNames[value]} selected={collection === value} disabled={!!connections.busy} tab onPress={() => controller.select(value)} />)}
@@ -88,7 +97,7 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
     <StorySheet visible={dialog === 'buddy'} title={'Add ' + name + ' as a travel buddy?'} onClose={() => setDialog(null)}>
       <Text style={s.note}>Buddies can be invited to collaborate on your journeys. Followers just see your public journeys.</Text>
       <View style={s.row}>
-        <Control label="Send buddy request" disabled={blocked || summary?.friendStatus !== 'none'} onPress={() => { setDialog(null); void controller.requestFriend(); }} />
+        <Control label="Send buddy request" disabled={blocked || summary?.friendStatus !== 'none'} onPress={() => { setDialog(null); void sendRequest(); }} />
         <Control label="Not now" onPress={() => setDialog(null)} />
       </View>
     </StorySheet>

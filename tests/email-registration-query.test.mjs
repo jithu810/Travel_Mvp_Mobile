@@ -13,6 +13,7 @@ function load(client) {
     if (name === './model') return model.exports;
     if (name === '../social/sharing') return { emailConfirmedUrl: () => null };
     if (name === '../profile/edit-queries') return { clearOwnProfileCache() {} };
+    if (name === '../notifications/sign-out') return { beforeSignOut: async () => {}, signOutFailed() {} };
     throw new Error(`Unexpected dependency ${name}`);
   }, module, module.exports);
   return module.exports.checkRegistrationEmail;

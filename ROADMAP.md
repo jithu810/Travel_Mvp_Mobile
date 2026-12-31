@@ -1,3 +1,7 @@
+## Phone push in the app - 2026-12-31
+
+Local on feature/push-notifications (P85). Next: Firebase file as an EAS file variable, a new development build, then a phone check of the permission box, delivery, taps and sign-out.
+
 ## Mark as read shows at once - 2026-12-31
 
 Local on bug/instant-mark-as-read (P83 follow-up). Next: phone check with an unread notification.
