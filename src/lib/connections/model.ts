@@ -1,4 +1,4 @@
-import type { ConnectionCollection, ConnectionCommand, ConnectionItem, ConnectionPage, ConnectionPort, ConnectionSummary } from './types';
+import type { ConnectionCollection, ConnectionCommand, ConnectionItem, ConnectionPage, ConnectionPort, ConnectionSummary, InboxItem } from './types';
 
 export type ConnectionSnapshot = {
   summary: ConnectionSummary | null;
@@ -8,7 +8,7 @@ export type ConnectionSnapshot = {
   message: string | null;
   uncertain: boolean;
   collection: ConnectionCollection | null;
-  items: ConnectionItem[];
+  items: InboxItem[];
   nextCursor: string | null;
   listLoading: boolean;
   listError: string | null;
@@ -115,7 +115,7 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
         && (command.action === 'cancel' ? summary.friendStatus === 'outgoing' : summary.friendStatus === 'incoming');
     }
     if (targetId !== viewerId || snapshot.listLoading || snapshot.listError) return false;
-    const item = snapshot.items.find(row => row.person.id === peerId && (command.action === 'follow' || row.requestId === command.requestId));
+    const item = snapshot.items.find((row): row is ConnectionItem => row.person !== null && row.person.id === peerId && (command.action === 'follow' || row.requestId === command.requestId));
     if (!item) return false;
     if (command.action === 'follow') return snapshot.collection === 'following' && !command.enabled && command.expectedRevision === item.revision;
     if (command.action === 'remove') return snapshot.collection === 'friends' && item.status === 'accepted';
@@ -123,42 +123,19 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
     return item.status === 'pending' && item.revision === command.expectedRevision
       && (command.action === 'cancel' ? snapshot.collection === 'outgoing' : snapshot.collection === 'incoming' || (snapshot.collection === 'inbox' && item.kind === 'friend_request'));
   }
-  // The given notifications that are still unread on the server, reading no further than the pages already shown.
-  async function stillUnread(ids: readonly string[], shown: number) {
-    const wanted = new Set(ids), found: string[] = [];
-    let cursor: string | null = null, pages = Math.max(1, Math.ceil(shown / 20));
-    do {
-      const page: ConnectionPage = await request(signal => port!.list('inbox', cursor, signal));
-      page.items.forEach(item => { if (wanted.delete(item.id) && item.readAt === null) found.push(item.id); });
-      cursor = page.nextCursor;
-    } while (cursor && wanted.size && --pages > 0);
-    return found;
-  }
-  // A block or a removed account deletes notifications, and one missing id fails the whole batch:
-  // refresh the inbox once and retry what is left. Null means nothing is left to mark.
-  async function write(peerId: string, command: ConnectionCommand, version: number) {
-    const shown = snapshot.items.length;
-    try { return await request(signal => port!.write(peerId, command, signal)); }
-    catch (reason) {
-      if (command.action !== 'read' || !current(version) || !(reason instanceof Error) || reason.message !== 'Notification unavailable') throw reason;
-      const notificationIds = await stillUnread(command.notificationIds, shown);
-      if (!current(version) || !notificationIds.length) return null;
-      return request(signal => port!.write(peerId, { action: 'read', notificationIds }, signal));
-    }
-  }
   async function act(peerId: string, command: ConnectionCommand) {
     if (!active || !port || snapshot.busy || snapshot.loading || snapshot.uncertain || !allowed(peerId, command)) return;
     invalidate(); const version = generation;
     publish({ busy: command.action, error: null, message: null, listLoading: false });
     try {
-      const peer = await write(peerId, command, version);
+      const peer = await request(signal => port.write(peerId, command, signal));
       if (!current(version)) return;
-      if (peer && !validSummary(peer, peerId)) throw new Error('Invalid update.');
+      if (!validSummary(peer, peerId)) throw new Error('Invalid update.');
       // The server may answer a request, accept or follow successfully without changing anything:
       // show the state it returned, with no message either way.
-      const applied = !!peer && matchesResult(peer, command);
-      if (peer && !applied && !(command.action === 'request' || command.action === 'accept' || (command.action === 'follow' && command.enabled))) throw new Error('Invalid update.');
-      const root = peer && peerId === targetId ? peer : await request(signal => port.read(signal));
+      const applied = matchesResult(peer, command);
+      if (!applied && !(command.action === 'request' || command.action === 'accept' || (command.action === 'follow' && command.enabled))) throw new Error('Invalid update.');
+      const root = peerId === targetId ? peer : await request(signal => port.read(signal));
       if (!current(version)) return;
       if (!validSummary(root, targetId)) throw new Error('Invalid connection state.');
       publish({ summary: root, busy: null, uncertain: false, message: !applied ? null : command.action === 'read' ? 'Notifications marked as read.' : 'Connection updated.' });

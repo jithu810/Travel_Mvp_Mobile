@@ -25,9 +25,9 @@ function refresh(userId: string, token: string) {
   try { port = connectionPort(userId, userId, token); } catch { return; }
   const controller = new AbortController(), started = version, timer = setTimeout(() => { controller.abort(); reading.delete(key); }, 15000);
   reading.add(key);
-  port.read(controller.signal)
+  port.unread(controller.signal)
     // A newer count (an action, or another account) wins over this read.
-    .then(summary => { if (!controller.signal.aborted && started === version) setInboxUnread(userId, summary.unreadCount); })
+    .then(count => { if (!controller.signal.aborted && started === version) setInboxUnread(userId, count); })
     .catch(() => { /* No count when it is unavailable. */ })
     .finally(() => { clearTimeout(timer); reading.delete(key); });
 }

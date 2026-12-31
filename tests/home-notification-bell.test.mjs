@@ -32,7 +32,7 @@ function unreadHarness() {
   const hook = loadModule('src/hooks/use-inbox-unread.ts', {
     'expo-router': { useFocusEffect: fn => { focus = fn; } },
     react: { useCallback: fn => fn, useSyncExternalStore: (_subscribe, get) => get() },
-    '@/lib/connections/queries': { connectionPort: (target, viewer) => ({ read: () => new Promise((resolve, reject) => { reads.push({ target, viewer, resolve, reject }); }) }) },
+    '@/lib/connections/queries': { connectionPort: (target, viewer) => ({ unread: () => new Promise((resolve, reject) => { reads.push({ target, viewer, resolve, reject }); }) }) },
     './session-context': { useSessionState: () => auth },
   });
   return { hook, reads, use: () => hook.useInboxUnread('/x'), focus: () => { hook.useInboxUnread('/x'); focus(); }, setAuth: value => { auth = value; } };
@@ -42,26 +42,26 @@ test('unread count: two bars share one read, later screens read again, failures 
   const h = unreadHarness();
   h.focus(); h.focus(); assert.equal(h.reads.length, 1, 'one read while one is running');
   assert.deepEqual([h.reads[0].target, h.reads[0].viewer], ['a', 'a']);
-  h.reads[0].resolve({ unreadCount: 2 }); await settle(); assert.deepEqual(h.use(), { signedIn: true, unread: 2 });
+  h.reads[0].resolve(2); await settle(); assert.deepEqual(h.use(), { signedIn: true, unread: 2 });
   h.focus(); assert.equal(h.reads.length, 2); h.reads[1].reject(Error('offline')); await settle(); assert.equal(h.use().unread, 2, 'keeps the last known count');
 });
 
 test('unread count: a newer count from the screen beats an older read, and another account never sees it', async () => {
   const h = unreadHarness();
-  h.focus(); h.hook.setInboxUnread('a', 0); h.reads[0].resolve({ unreadCount: 3 }); await settle(); assert.equal(h.use().unread, 0);
+  h.focus(); h.hook.setInboxUnread('a', 0); h.reads[0].resolve(3); await settle(); assert.equal(h.use().unread, 0);
   h.hook.setInboxUnread('a', 4); assert.equal(h.use().unread, 4);
   h.setAuth({ loading: false, error: null, session: { user: { id: 'b' }, access_token: 'u' } }); assert.equal(h.use().unread, 0);
   h.setAuth({ loading: false, error: null, session: null }); assert.deepEqual(h.use(), { signedIn: false, unread: 0 });
   const before = h.reads.length; h.focus(); assert.equal(h.reads.length, before, 'signed out reads nothing');
 });
 
-test('the unread hook is read-only: it only reads the connection summary', () => {
+test('the unread hook is read-only: it only reads the combined unread count', () => {
   const source = readFileSync('src/hooks/use-inbox-unread.ts', 'utf8');
-  assert.ok(source.includes('.read(controller.signal)'));
-  assert.ok(!/\.write\(|\.list\(|mutate_|\.rpc\(/.test(source), 'no writes, lists or direct RPCs');
+  assert.ok(source.includes('.unread(controller.signal)'));
+  assert.ok(!/\.write\(|\.read\(|\.list\(|mutate_|\.rpc\(/.test(source), 'no writes, lists or direct RPCs');
 });
 
-function screenHarness(session) {
+function screenHarness(session, summary = { unreadCount: 2 }) {
   const calls = [], routes = [], counts = [], jsx = (type, props) => ({ type, props });
   const controller = { select: value => calls.push(['select', value]), act: (...args) => calls.push(args) };
   const { default: Screen } = loadModule('src/app/notifications.tsx', {
@@ -70,7 +70,7 @@ function screenHarness(session) {
     '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' }, '@/components/discovery/ui': { Action: 'Action', colors: {}, ScreenHeader: 'ScreenHeader', ui: {} },
     '@/components/notifications/notification-list': { NotificationList: 'NotificationList' }, '@/hooks/session-context': { useSessionState: () => session },
     '@/hooks/use-inbox-unread': { setInboxUnread: (...args) => counts.push(args) }, '@/hooks/use-journey-buddy': { useBuddyScreen() {} },
-    '@/hooks/use-profile-connections': { useProfileConnections: () => ({ controller, summary: { unreadCount: 2 } }) }, '@/theme/dark-pilot': { darkPilotStyles: value => value },
+    '@/hooks/use-profile-connections': { useProfileConnections: () => ({ controller, summary }) }, '@/theme/dark-pilot': { darkPilotStyles: value => value },
   });
   const nodes = tree => !tree || typeof tree !== 'object' ? [] : typeof tree.type === 'function' ? nodes(tree.type(tree.props)) : [tree, ...[tree.props?.children].flat(Infinity).flatMap(nodes)];
   return { all: nodes(jsx(Screen, {})), calls, routes, counts };
@@ -80,6 +80,7 @@ test('Notifications opens the list and shares its unread count; signed out it of
   const signedIn = screenHarness({ loading: false, error: null, session: { user: { id: 'a' } } });
   assert.deepEqual(signedIn.calls, [['select', 'inbox']], 'opening marks nothing as read'); assert.deepEqual(signedIn.counts, [['a', 2]]);
   signedIn.all.find(n => n.type === 'NotificationList').props.act('b', { action: 'accept' }); assert.deepEqual(signedIn.calls.at(-1), ['b', { action: 'accept' }]);
+  assert.deepEqual(screenHarness({ loading: false, error: null, session: { user: { id: 'a' } } }, { unreadCount: 0, unreadPartial: true }).counts, [], 'a partial count leaves the badge alone');
   const signedOut = screenHarness({ loading: false, error: null, session: null });
   assert.deepEqual(signedOut.calls, []); signedOut.all.find(n => n.type === 'Action').props.onPress(); assert.deepEqual(signedOut.routes, ['/auth']);
 });

@@ -10,6 +10,8 @@ export type ConnectionSummary = {
   friendsCount: number;
   followingCount: number;
   unreadCount: number;
+  /** Set when app notifications could not be counted: unreadCount then holds buddy notifications only. */
+  unreadPartial?: true;
 };
 export type ConnectionPerson = {
   id: string;
@@ -28,7 +30,20 @@ export type ConnectionItem = {
   readAt: string | null;
   createdAt: string;
 };
-export type ConnectionPage = { items: ConnectionItem[]; nextCursor: string | null };
+// Welcome and announcement notifications come from the app itself: no person and nothing to answer.
+export type AppNotification = {
+  id: string;
+  person: null;
+  kind: 'welcome' | 'announcement';
+  title: string;
+  body: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
+/** Only the inbox collection holds app notifications; the other collections hold people. */
+export type InboxItem = ConnectionItem | AppNotification;
+export type ConnectionPage = { items: InboxItem[]; nextCursor: string | null };
 export type ConnectionCommand =
   | { action: 'request'; requestId: string }
   | { action: 'accept' | 'decline' | 'cancel'; requestId: string; expectedRevision: number }

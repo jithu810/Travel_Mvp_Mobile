@@ -1,9 +1,10 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { useProfileConnections } from '@/hooks/use-profile-connections';
-import { timeAgo } from '@/lib/connections/time-ago';
-import type { ConnectionCommand, ConnectionItem } from '@/lib/connections/types';
+import { dayGroup, timeAgo } from '@/lib/connections/time-ago';
+import type { AppNotification, ConnectionCommand, ConnectionItem, InboxItem } from '@/lib/connections/types';
+import { notificationLink } from '@/lib/notifications/links';
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { primaryControl, theme } from '@/theme/mobile-theme';
 
@@ -11,7 +12,7 @@ type Connections = ReturnType<typeof useProfileConnections>;
 // Initials keep one colour per person. Same colours and rule as the website.
 const tints = ['#4A35A0', '#1F4F94', '#6B4A12', '#24614C', '#7A2F5C'];
 
-/** Buddy requests and accepted requests. Requests waiting for an answer are raised; the rest stay flat. */
+/** Buddy and app notifications under day headings. Waiting requests and unread rows have a lighter background. */
 export function NotificationList({ connections, act }: { connections: Connections; act: (peerId: string, command: ConnectionCommand) => void }) {
   const router = useRouter();
   // With large text the time moves below the message, so names keep their width.
@@ -23,15 +24,51 @@ export function NotificationList({ connections, act }: { connections: Connection
   const waiting = !error && !listError && !items.length && (!summary || working || connections.collection !== 'inbox');
   const retry = () => { if (summary) controller.retryList(); else void controller.load(); };
 
-  function renderItem({ item }: { item: ConnectionItem }) {
+  const metaOf = (item: InboxItem) => <View style={stacked ? s.metaStacked : s.meta}>
+    <Text style={s.time}>{timeAgo(item.createdAt)}</Text>
+    {item.readAt === null && <View accessible accessibilityLabel="Unread" style={s.dot} />}
+  </View>;
+  const markRead = (item: InboxItem) => act(viewerId, { action: 'read', notificationIds: [item.id] });
+
+  function renderAppItem(item: AppNotification) {
+    const unread = item.readAt === null, welcome = item.kind === 'welcome';
+    const link = notificationLink(item.link), meta = metaOf(item);
+    return <View style={[s.row, unread && s.fresh, !link && !unread && s.bare]}>
+      <View style={s.heading}>
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.avatar, s.appIcon]}>
+          <Feather name={welcome ? 'compass' : 'bell'} size={20} color="#FFFFFF" />
+        </View>
+        <View style={s.copy}>
+          <View style={s.top}><Text style={s.name} numberOfLines={stacked ? undefined : 3}>{item.title}</Text>{!stacked && meta}</View>
+          <Text style={[s.body, !unread && s.read]}>{item.body}</Text>
+          {stacked && meta}
+        </View>
+      </View>
+      {(link || unread) && <View style={s.links}>
+        {link && <Link label={link.label} accessibilityLabel={link.label} onPress={() => {
+          if (link.route) router.navigate(link.route);
+          // No store app or browser to open it: stay here.
+          else void Linking.openURL(link.url).catch(() => {});
+        }} />}
+        {unread && <Link label="Mark as read" accessibilityLabel={'Mark as read, ' + (welcome ? 'welcome notification' : 'announcement ' + item.title)} disabled={blocked} onPress={() => markRead(item)} />}
+      </View>}
+    </View>;
+  }
+
+  // A heading starts each day group; the list arrives newest first.
+  function renderItem({ item, index }: { item: InboxItem; index: number }) {
+    const row = item.person === null ? renderAppItem(item) : renderBuddyItem(item);
+    const group = dayGroup(item.createdAt), previous = items[index - 1];
+    if (previous && dayGroup(previous.createdAt) === group) return row;
+    return <View><Text accessibilityRole="header" style={s.day}>{group}</Text>{row}</View>;
+  }
+
+  function renderBuddyItem(item: ConnectionItem) {
     const { person, requestId, revision } = item, name = person.displayName;
     const accepted = item.kind === 'friend_accepted', unread = item.readAt === null;
     const request = item.kind === 'friend_request' && item.status === 'pending' && requestId && revision !== null ? { requestId, expectedRevision: revision } : null;
-    const meta = <View style={stacked ? s.metaStacked : s.meta}>
-      <Text style={s.time}>{timeAgo(item.createdAt)}</Text>
-      {unread && <View accessible accessibilityLabel="Unread" style={s.dot} />}
-    </View>;
-    return <View style={request ? s.card : s.row}>
+    const meta = metaOf(item);
+    return <View style={[s.row, (request || unread) && s.fresh]}>
       <View style={s.heading}>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.avatar, { backgroundColor: tints[parseInt(person.id.slice(-2), 16) % tints.length] }]}>
           <Text maxFontSizeMultiplier={1.3} style={s.initial}>{Array.from(name)[0]?.toUpperCase()}</Text>
@@ -50,7 +87,7 @@ export function NotificationList({ connections, act }: { connections: Connection
       </View>}
       <View style={s.links}>
         {person.username && <Link label="View profile" accessibilityLabel={'View profile of ' + name} onPress={() => router.push({ pathname: '/profile/[username]', params: { username: person.username! } })} />}
-        {unread && <Link label="Mark as read" accessibilityLabel={'Mark as read, notification from ' + name} disabled={blocked} onPress={() => act(viewerId, { action: 'read', notificationIds: [item.id] })} />}
+        {unread && <Link label="Mark as read" accessibilityLabel={'Mark as read, notification from ' + name} disabled={blocked} onPress={() => markRead(item)} />}
       </View>
     </View>;
   }
@@ -67,9 +104,9 @@ export function NotificationList({ connections, act }: { connections: Connection
     </View>}
     ListEmptyComponent={waiting ? <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{[0, 1, 2].map(value => <View key={value} style={s.placeholder}>
       <View style={s.placeholderAvatar} /><View style={s.placeholderCopy}><View style={s.placeholderName} /><View style={s.placeholderText} /></View>
-    </View>)}</View> : failure ? null : <View style={[s.card, s.empty]}>
+    </View>)}</View> : failure || nextCursor ? null : <View style={[s.card, s.empty]}>
       <View style={s.bell}><Feather name="bell" size={22} color={theme.accent} /></View>
-      <Text style={[s.body, s.read, s.emptyText]}>No notifications yet. Buddy requests appear here.</Text>
+      <Text style={[s.body, s.read, s.emptyText]}>No notifications yet. Buddy requests and news appear here.</Text>
     </View>}
     ListFooterComponent={nextCursor && !failure ? <View style={s.more}><Button label={listLoading ? 'Loading…' : 'Load more'} disabled={blocked} onPress={() => controller.more()} /></View> : null} />;
 }
@@ -86,12 +123,16 @@ function Link({ label, accessibilityLabel, disabled = false, onPress }: PressPro
 
 const s = darkPilotStyles(StyleSheet.create({
   list: { paddingTop: 10, paddingBottom: 20 },
-  status: { color: theme.muted, fontSize: 13, lineHeight: 19, paddingBottom: 8 },
-  failure: { gap: 10, alignItems: 'flex-start', paddingBottom: 12 },
-  card: { padding: 12, paddingBottom: 4, marginVertical: 6, borderRadius: 18, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
-  row: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
+  status: { color: theme.muted, fontSize: 13, lineHeight: 19, paddingBottom: 8, paddingHorizontal: 20 },
+  failure: { gap: 10, alignItems: 'flex-start', paddingBottom: 12, paddingHorizontal: 20 },
+  card: { padding: 12, paddingBottom: 4, marginVertical: 6, marginHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface },
+  // Rows fill the screen edge to edge; new ones and waiting requests have a lighter background.
+  row: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
+  fresh: { backgroundColor: theme.surface },
+  day: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8, color: theme.muted, fontSize: 13, lineHeight: 18, fontWeight: '600' },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  appIcon: { ...primaryControl, borderRadius: 20 }, bare: { paddingBottom: 10 },
   initial: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   tick: { position: 'absolute', right: -4, bottom: -3, width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: theme.background, backgroundColor: '#2F7D5E', alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, minWidth: 0 }, top: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
@@ -108,10 +149,10 @@ const s = darkPilotStyles(StyleSheet.create({
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, paddingLeft: 50 },
   link: { minWidth: 48, minHeight: 36, justifyContent: 'center' }, linkText: { color: theme.accent, fontSize: 13, lineHeight: 18, fontWeight: '500' },
   disabled: { opacity: 0.55 }, pressed: { opacity: 0.7 },
-  placeholder: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  placeholder: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingVertical: 14 },
   placeholderAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.inset }, placeholderCopy: { flex: 1, gap: 12, paddingTop: 6 },
   placeholderName: { width: '45%', height: 16, borderRadius: 8, backgroundColor: theme.inset }, placeholderText: { width: '70%', height: 12, borderRadius: 6, backgroundColor: theme.inset },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 16 }, emptyText: { flex: 1, marginTop: 0 },
   bell: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.inset },
-  more: { flexDirection: 'row', marginTop: 12 },
+  more: { flexDirection: 'row', marginTop: 12, paddingHorizontal: 20 },
 }));

@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { useProfileConnections } from '@/hooks/use-profile-connections';
-import type { ConnectionCommand, ConnectionItem } from '@/lib/connections/types';
+import type { ConnectionCommand, ConnectionItem, InboxItem } from '@/lib/connections/types';
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { theme } from '@/theme/mobile-theme';
 
@@ -31,7 +31,9 @@ export function ConnectionList({ connections, act, onLeave }: { connections: Con
     return <><Control label="Accept" disabled={listBlocked} onPress={() => act(item.person.id, { action: 'accept', requestId, expectedRevision })} />
       <Control label="Decline" disabled={listBlocked} onPress={() => act(item.person.id, { action: 'decline', requestId, expectedRevision })} /></>;
   }
-  function renderItem({ item }: { item: ConnectionItem }) {
+  function renderItem({ item }: { item: InboxItem }) {
+    // App notifications are only in the inbox, which has its own list.
+    if (item.person === null) return null;
     const person = item.person;
     return <View style={s.personRow}>
       <View style={s.personHeading}>

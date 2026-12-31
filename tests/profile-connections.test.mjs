@@ -98,31 +98,30 @@ test('inbox is never marked read automatically and pending notification actions 
   await controller.act(viewer, { action: 'read', notificationIds: [requestId] });assert.equal(writes.length, 2);assert.equal(controller.getSnapshot().summary.unreadCount, 1);controller.dispose();
 });
 
-test('a mark-as-read batch with a deleted notification refreshes the inbox once and retries only what is left', async () => {
-  const gone = '55555555-5555-4555-8555-555555555555';
-  const run = async (left, secondFails = false) => {
-    let rows = [item({ kind: 'friend_request' }), item({ id: gone, requestId: gone, kind: 'friend_request' })];
-    const writes = [];let lists = 0;
-    const controller = createConnectionsController({ read: async () => summary(viewer), list: async () => { lists++;return { items: rows, nextCursor: null }; },
-      write: async (_id, command) => {
-        writes.push(command.notificationIds);
-        if (writes.length === 1) { rows = rows.filter(row => left.includes(row.id));throw Error('Notification unavailable'); }
-        if (secondFails) throw Error('Notification unavailable');
-        return summary(viewer);
-      } }, viewer, viewer, () => requestId);
-    controller.resume();await tick();controller.select('inbox');await tick();
-    await controller.act(viewer, { action: 'read', notificationIds: [requestId, gone] });await tick();
+const appItem = (patch = {}) => ({ id: otherRequest, person: null, kind: 'welcome', title: 'Welcome', body: 'Hello', link: null, readAt: null, createdAt: '2026-11-02T00:00:00Z', ...patch });
+
+test('mark as read works for buddy, app and mixed notifications and publishes the returned combined count', async () => {
+  for (const ids of [[requestId], [otherRequest], [requestId, otherRequest]]) {
+    const writes = [];
+    const controller = createConnectionsController({ read: async () => summary(viewer, { unreadCount: 2 }), list: async () => ({ items: [item({ kind: 'friend_request' }), appItem()], nextCursor: null }),
+      write: async (targetId, command) => { writes.push([targetId, command]);return summary(viewer, { unreadCount: 2 - ids.length }); } }, viewer, viewer, () => requestId);
+    controller.resume();await tick();controller.select('inbox');await tick();assert.equal(writes.length, 0);
+    await controller.act(viewer, { action: 'read', notificationIds: ids });await tick();
+    assert.deepEqual(writes, [[viewer, { action: 'read', notificationIds: ids }]]);
     const state = controller.getSnapshot();controller.dispose();
-    return { writes, lists, state };
-  };
-  const partial = await run([requestId]);
-  assert.deepEqual(partial.writes, [[requestId, gone], [requestId]]);
-  assert.equal(partial.state.error, null);assert.equal(partial.state.uncertain, false);assert.equal(partial.state.items.length, 1);
-  assert.equal(partial.lists, 3, 'open, one refresh for the retry, reload after it');
-  const none = await run([]);
-  assert.equal(none.writes.length, 1);assert.equal(none.state.error, null);assert.equal(none.state.message, null);assert.deepEqual(none.state.items, []);
-  const again = await run([requestId], true);
-  assert.equal(again.writes.length, 2, 'never loops');assert.equal(again.state.uncertain, true);assert.ok(again.state.error);
+    assert.equal(state.summary.unreadCount, 2 - ids.length);assert.equal(state.error, null);assert.equal(state.message, 'Notifications marked as read.');
+  }
+});
+
+test('a mixed inbox keeps server order across pages, and a page with nothing to show can still load more', async () => {
+  const pages = { first: { items: [], nextCursor: 'c1' }, c1: { items: [appItem(), item({ kind: 'friend_request' })], nextCursor: 'c2' }, c2: { items: [appItem({ id: peer, kind: 'announcement' })], nextCursor: null } };
+  const controller = createConnectionsController({ read: async () => summary(viewer), list: async (_collection, cursor) => pages[cursor ?? 'first'] }, viewer, viewer, () => requestId);
+  controller.resume();await tick();controller.select('inbox');await tick();
+  assert.deepEqual(controller.getSnapshot().items, []);assert.equal(controller.getSnapshot().nextCursor, 'c1');
+  controller.more();await tick();controller.more();await tick();
+  assert.deepEqual(controller.getSnapshot().items.map(row => row.id), [otherRequest, requestId, peer]);
+  await controller.act(peer, { action: 'accept', requestId: otherRequest, expectedRevision: 1 });
+  assert.equal(controller.getSnapshot().busy, null, 'an app notification is never answered like a request');controller.dispose();
 });
 
 test('a successful request, accept or follow that changes nothing shows the returned state without error, message or retry', async () => {

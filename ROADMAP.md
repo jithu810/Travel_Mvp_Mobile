@@ -1,3 +1,7 @@
+## Welcome and announcement notifications in the app - 2026-12-31
+
+Local on feature/app-notifications (P83). Notifications shows welcome and announcement messages, the badge counts them, and rows fill the width under day headings. Next: a live welcome and test announcement (separate approvals). Push notifications are a later item.
+
 ## Notifications design like the website - 2026-12-31
 
 Local on feature/notifications-design from origin/develop (owner-approved layout 2026-12-31). Notifications has its own list (src/components/notifications/notification-list.tsx): requests waiting for an answer are raised cards with Accept as the main button; the rest stay flat. View profile and Mark as read are text links, each row shows its time, initials have one colour per person, and loading, empty and error look different. Rows are compact (owner request, same day): 40 dp initials, the time beside the name and a dot for unread. Buttons and links keep a 48 dp touch area. With large text the time moves below the message. The header, bottom bar, signed-out screen and the Buddies and Following sheets keep their layout. Names of 51-80 emoji no longer stop these lists or Blocked people from loading: the limit counts characters, as the database does. No backend, data or dependency change.

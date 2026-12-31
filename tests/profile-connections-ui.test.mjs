@@ -178,6 +178,7 @@ test('own counts use verified numbers, requests can be answered from the sheet a
   button(row, 'View profile').props.onPress();assert.deepEqual(h.routes.at(-1), { pathname: '/profile/[username]', params: { username: 'traveler' } });
   h.set({ collection: 'incoming', items: [inboxItem({ kind: null, status: 'cancelled' })] });const stale = nodes(h.render()).find(node => node.type === 'FlatList').props.renderItem({ item: h.state().items[0] });
   assert.equal(button(stale, 'Accept'), undefined);assert.equal(button(stale, 'Decline'), undefined);
+  assert.equal(nodes(h.render()).find(node => node.type === 'FlatList').props.renderItem({ item: { id: requestId, person: null, kind: 'welcome' } }), null, 'app notifications are not people');
 });
 
 function hookHarness() {
