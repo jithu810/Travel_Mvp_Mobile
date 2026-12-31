@@ -115,7 +115,7 @@ test('Buddy reports each run so the photo follows it, and reports none at stops 
   const dwell = [...h.timeouts.values()][0]; h.timeouts.clear(); dwell(); assert.equal(h.reported.at(-1), two);
   h.suppress(); assert.equal(h.reported.at(-1), null); h.dispose();
 });
-function popHarness({ uri = 'https://test/thumb', duration = 2800 } = {}) {
+function popHarness({ uri = 'https://test/thumb', duration = 2800, pinSize } = {}) {
   const h = hooks(), animations = [];
   const part = (type, value) => ({ type, value });
   const pop = load('src/components/discovery/globe/stop-photo-pop.tsx', {
@@ -127,7 +127,7 @@ function popHarness({ uri = 'https://test/thumb', duration = 2800 } = {}) {
       sequence(parts) { const animation = { parts, start() { this.started = true; }, stop() { this.stopped = true; } }; animations.push(animation); return animation; } } },
   });
   const point = { geometry: { coordinates: [76, 8] }, properties: { photo: 'https://test/full', photoThumbnail: uri } };
-  const render = () => h.render(pop.StopPhotoPop, { point, duration });
+  const render = () => h.render(pop.StopPhotoPop, { point, duration, pinSize });
   const circle = tree => tree.props.children.props.children;
   return { ...h, pop, render, circle, animations, load: () => { circle(render()).props.children.props.onLoad(); render(); return render(); } };
 }
@@ -140,6 +140,10 @@ test('the next stop photo stays hidden until loaded, then grows, holds and retur
   assert.equal(grow.value.toValue, 1); assert.ok(Math.abs(shrink.value.toValue * h.pop.POP_SIZE - 42) < 1e-9);
   assert.ok(grow.value.duration + hold.value + shrink.value.duration <= 2800);
   h.dispose(); assert.equal(h.animations[0].stopped, true);
+});
+test('a map with smaller pins grows the photo from that size and back', () => {
+  const h = popHarness({ pinSize: 28, duration: 1800 }), start = h.circle(h.render()).props.style.transform[0].scale.initial; h.load();
+  assert.ok(Math.abs(start * h.pop.POP_SIZE - 28) < 1e-9); assert.ok(Math.abs(h.animations[0].parts[2].value.toValue * h.pop.POP_SIZE - 28) < 1e-9);
 });
 test('a photo that is missing or too late for the run never pops', () => {
   assert.equal(popHarness({ uri: null }).render(), null);

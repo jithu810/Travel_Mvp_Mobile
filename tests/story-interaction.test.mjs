@@ -54,6 +54,7 @@ function load(path, modules, hooks = harness(false).hooks, timers = globalThis) 
     if(name==='@/lib/buddy/map-image')return modules[name] || {buddyMapImageSource:{uri:'data:image/png;base64,buddy'}};
     if(name==='@/lib/buddy/map-presentation')return load('src/lib/buddy/map-presentation.ts',{});
     if(name==='./story-walking-buddy')return {StoryWalkingBuddy:'StoryWalkingBuddy'};
+    if(name==='./story-stop-photo')return {StoryStopPhoto:'StoryStopPhoto'};
     if(name==='@/lib/journey/story-buddy-playback')return load('src/lib/journey/story-buddy-playback.ts',{'./map-data':mapData,'../discovery/travel':travel});
     if(name==='@/hooks/use-buddy-map-pins')return buddyMapPinsStub;
     if(name==='@/lib/buddy/map-controls')return load('src/lib/buddy/map-controls.ts',{'../discovery/globe-style':load('src/lib/discovery/globe-style.ts',{})});

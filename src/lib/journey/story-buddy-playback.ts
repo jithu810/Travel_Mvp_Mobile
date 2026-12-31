@@ -3,7 +3,9 @@ import { hasCoordinates, type Coordinate } from './map-data';
 import { travelLegs, travelPosition, type TravelLeg } from '../discovery/travel';
 
 type Clock = { now: () => number; set: (fn: () => void, delay: number) => unknown; clear: (handle: unknown) => void };
-type Snapshot = { coordinate: Coordinate | null; moving: boolean; facing: 'left' | 'right'; revision: number; loopPhase: 'jump' | 'return' | null; loopCameraRevision: number; loopTarget: Coordinate | null; loopSelectionId: string | null; loopCameraDuration: 0 | 1600 };
+// The stop Buddy is heading to now; a new object per run, null while he rests.
+export type StoryBuddyRun = { id: number; target: Coordinate; duration: number };
+type Snapshot = { run: StoryBuddyRun | null; coordinate: Coordinate | null; moving: boolean; facing: 'left' | 'right'; revision: number; loopPhase: 'jump' | 'return' | null; loopCameraRevision: number; loopTarget: Coordinate | null; loopSelectionId: string | null; loopCameraDuration: 0 | 1600 };
 const defaultClock: Clock = { now: Date.now, set: setTimeout, clear: handle => clearTimeout(handle as ReturnType<typeof setTimeout>) };
 const normalized = ([longitude, latitude]: Coordinate): Coordinate => [((longitude + 180) % 360 + 360) % 360 - 180, latitude];
 
@@ -11,23 +13,27 @@ const normalized = ([longitude, latitude]: Coordinate): Coordinate => [((longitu
 // retargets the current position; expansion never restarts a journey preview.
 export function createStoryBuddyPlayback(stops: JourneyStop[], clock: Clock = defaultClock) {
   const ordered = [...stops].sort((a, b) => a.sequence - b.sequence), listeners = new Set<() => void>();
-  let snapshot: Snapshot = { coordinate: null, moving: false, facing: 'left', revision: 0, loopPhase: null, loopCameraRevision: 0, loopTarget: null, loopSelectionId: null, loopCameraDuration: 0 };
+  let snapshot: Snapshot = { run: null, coordinate: null, moving: false, facing: 'left', revision: 0, loopPhase: null, loopCameraRevision: 0, loopTarget: null, loopSelectionId: null, loopCameraDuration: 0 };
   let selected: string | null = null, cursor = -1, direction = 0, ready = false, reduced = true;
-  let timer: unknown = null, generation = 0, started = 0;
+  let timer: unknown = null, generation = 0, started = 0, runs = 0;
   let route: { leg: TravelLeg; index: number }[] = [];
   const coordinate = (index: number): Coordinate | null => {
     const stop = ordered[index]; return stop && hasCoordinates(stop) ? [stop.longitude, stop.latitude] : null;
   };
   const publish = (patch: Partial<Snapshot>) => { snapshot = { ...snapshot, ...patch, revision: snapshot.revision + 1 }; listeners.forEach(fn => fn()); };
-  const cancel = () => { generation++; if (timer !== null) clock.clear(timer); timer = null; };
+  const cancel = () => { snapshot = { ...snapshot, run: null }; generation++; if (timer !== null) clock.clear(timer); timer = null; };
+  function begin(version: number) {
+    const { leg } = route[0];
+    started = clock.now(); snapshot = { ...snapshot, run: { id: ++runs, target: leg.target, duration: leg.duration } }; tick(version);
+  }
   function tick(version: number) {
     if (version !== generation || !ready || reduced || !route.length) return;
     const step = route[0], progress = Math.min(1, Math.max(0, (clock.now() - started) / step.leg.duration));
-    publish({ coordinate: normalized(travelPosition(step.leg, progress)), moving: progress < 1, facing: step.leg.bearing >= 0 ? 'right' : 'left' });
+    publish({ coordinate: normalized(travelPosition(step.leg, progress)), moving: progress < 1, run: progress < 1 ? snapshot.run : null, facing: step.leg.bearing >= 0 ? 'right' : 'left' });
     if (progress >= 1) {
       cursor = step.index; route.shift();
       if (!route.length && snapshot.loopPhase) publish({ loopPhase: null, loopTarget: null });
-      if (route.length) timer = clock.set(() => { if (version === generation) { started = clock.now(); tick(version); } }, 250);
+      if (route.length) timer = clock.set(() => { if (version === generation) begin(version); }, 250);
       return;
     }
     timer = clock.set(() => tick(version), 32);
@@ -37,7 +43,7 @@ export function createStoryBuddyPlayback(stops: JourneyStop[], clock: Clock = de
     // Resume from the exact displayed coordinate rather than replaying a leg.
     const first = route[0], leg = travelLegs([[snapshot.coordinate, normalized(first.leg.target)]])[0];
     if (leg) route[0] = { ...first, leg: { ...leg, duration: 1800 } };
-    started = clock.now(); tick(generation);
+    begin(generation);
   }
   function select(id: string | null) {
     if (selected === id) return;
@@ -91,7 +97,7 @@ export function createStoryBuddyPlayback(stops: JourneyStop[], clock: Clock = de
       const leg = travelLegs([[origin, destination]])[0];
       route = leg ? [{ leg: { ...leg, duration: 1600 }, index: 0 }] : [];
       publish({ coordinate: route.length ? origin : destination, moving: route.length > 0, loopPhase: 'return', loopCameraRevision: snapshot.loopCameraRevision + 1 });
-      if (route.length) { started = clock.now(); tick(version); }
+      if (route.length) begin(version);
       else { cursor = 0; publish({ loopPhase: null, loopTarget: null }); }
     }, 800);
   }
