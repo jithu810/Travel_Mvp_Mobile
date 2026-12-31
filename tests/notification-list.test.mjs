@@ -38,12 +38,13 @@ function harness(patch = {}, fontScale = 1) {
 const texts = tree => nodes(tree).filter(n => n.type === 'Text').map(n => [n.props.children].flat().join(''));
 const buttons = tree => nodes(tree).filter(n => n.type === 'Pressable');
 const button = (tree, label) => buttons(tree).find(n => n.props.accessibilityLabel === label);
+const unread = tree => nodes(tree).some(n => n.props.accessible && n.props.accessibilityLabel === 'Unread');
 const style = node => Object.assign({}, ...[typeof node.props.style === 'function' ? node.props.style({ pressed: false }) : node.props.style].flat().filter(Boolean));
 
 test('a waiting request is a raised card with Accept as the main action and exact commands', () => {
   const h = harness(), [row] = h.rows;
   assert.equal(style(row).backgroundColor, 'surface');
-  assert.deepEqual(texts(row), ['T', 'Traveler', '@traveler', 'Sent you a buddy request.', '5 min ago', 'Unread', 'Accept', 'Decline', 'View profile', 'Mark as read']);
+  assert.deepEqual(texts(row), ['T', 'Traveler', '5 min ago', '@traveler', 'Sent you a buddy request.', 'Accept', 'Decline', 'View profile', 'Mark as read']);
   assert.equal(style(button(row, 'Accept request from Traveler')).backgroundColor, 'primary');
   assert.equal(style(button(row, 'Decline request from Traveler')).backgroundColor, undefined);
   assert.deepEqual(h.calls, [], 'showing the list writes nothing');
@@ -51,7 +52,7 @@ test('a waiting request is a raised card with Accept as the main action and exac
   button(row, 'Decline request from Traveler').props.onPress(); assert.deepEqual(h.calls.at(-1), [peer, { action: 'decline', requestId, expectedRevision: 3 }]);
   button(row, 'Mark as read, notification from Traveler').props.onPress(); assert.deepEqual(h.calls.at(-1), [viewer, { action: 'read', notificationIds: [id] }]);
   button(row, 'View profile of Traveler').props.onPress(); assert.deepEqual(h.routes, [{ pathname: '/profile/[username]', params: { username: 'traveler' } }]);
-  assert.ok(buttons(row).every(b => style(b).minHeight >= 48), 'touch targets stay at least 48dp');
+  assert.ok(buttons(row).every(b => style(b).minHeight + 2 * b.props.hitSlop >= 48), 'touch targets stay at least 48dp');
   assert.equal(nodes(row).some(n => n.type === 'Image'), false, 'raw avatar paths are never shown');
 });
 
@@ -59,7 +60,8 @@ test('settled notifications stay flat and cannot be answered; accepted ones carr
   const [accepted, stale, noName] = harness({ items: [item({ kind: 'friend_accepted', status: 'accepted' }), item({ status: 'cancelled', readAt: '2026-11-03T00:00:00Z' }), item({ person: { ...item().person, username: null }, readAt: '2026-11-03T00:00:00Z', status: 'declined' })] }).rows;
   for (const row of [accepted, stale]) { assert.equal(style(row).backgroundColor, undefined); assert.equal(button(row, 'Accept request from Traveler'), undefined); }
   assert.ok(texts(accepted).includes('Accepted your buddy request.')); assert.ok(nodes(accepted).some(n => n.type === 'Feather' && n.props.name === 'check'));
-  assert.ok(texts(stale).includes('This buddy request is no longer pending.')); assert.ok(!texts(stale).includes('Unread') && !texts(stale).includes('Mark as read'));
+  assert.ok(unread(accepted), 'the dot is spoken as Unread');
+  assert.ok(texts(stale).includes('This buddy request is no longer pending.')); assert.ok(!unread(stale) && !texts(stale).includes('Mark as read'));
   assert.equal(nodes(stale).some(n => n.type === 'Feather'), false); assert.equal(buttons(noName).length, 0, 'no profile link without a username');
 });
 
@@ -70,10 +72,10 @@ test('an emoji initial is not cut in half and the colour follows the person', ()
   assert.equal(colour(rows[0]), colour(rows[1])); assert.match(colour(rows[0]), /^#/);
 });
 
-test('large text moves the time below the message', () => {
-  const order = scale => texts(harness({}, scale).rows[0]).indexOf('5 min ago');
-  const parent = scale => nodes(harness({}, scale).rows[0]).find(n => n.type === 'View' && [n.props.children].flat().some(c => c?.type === 'Text' && c.props.children === '5 min ago'));
-  assert.equal(order(1), order(1.5)); assert.equal(style(parent(1)).alignItems, 'flex-end'); assert.equal(style(parent(1.5)).flexDirection, 'row');
+test('the time sits beside the name; with large text it moves below the message', () => {
+  const order = scale => texts(harness({}, scale).rows[0]).slice(0, 5);
+  assert.deepEqual(order(1), ['T', 'Traveler', '5 min ago', '@traveler', 'Sent you a buddy request.']);
+  assert.deepEqual(order(1.5), ['T', 'Traveler', '@traveler', 'Sent you a buddy request.', '5 min ago']);
 });
 
 test('writes are blocked while loading, busy, uncertain or failed; View profile still works', () => {
