@@ -48,12 +48,31 @@ test('a missing destination comes from the first located, named stop, not the fi
   assert.equal(editor.fillDestination({ ...form, title: 'My words' }).title, 'My words');
   assert.equal(editor.fillDestination(filled), filled);
 });
-test('an existing destination survives reorder, rename and removal', () => {
+test('filling never replaces an existing destination', () => {
   const filled = editor.fillDestination(draft({ stops: [stop(stopA, 'First', 1, 2), stop(stopB, 'Second', 3, 4)] }));
   for (const stops of [model.moveStop(filled.stops, 1, -1), [{ ...filled.stops[0], name: 'Renamed' }], []]) {
     const changed = { ...filled, stops };
     assert.equal(editor.fillDestination(changed), changed);
   }
+});
+test('removing or moving the stop behind the destination releases its point; other edits keep it', () => {
+  const before = editor.fillDestination(draft({ stops: [stop(stopA, 'Home', 1, 2), stop(stopB, 'Beach', 3, 4)] })), [home, beach] = before.stops;
+  const release = (stops, patch = {}) => editor.releaseDestination({ ...before, ...patch }, { ...before, ...patch, stops });
+  const point = form => [form.destination.name, form.destinationSlug, form.destination.latitude, form.destination.longitude, form.title];
+  assert.deepEqual(point(release([beach])), ['Beach', 'beach', 3, 4, 'Beach journey']);
+  assert.deepEqual(point(release([{ ...home, latitude: 5 }, beach])), ['Home', 'home', 5, 2, 'Home journey']);
+  assert.deepEqual(point(release([{ ...home, latitude: null, longitude: null }, beach])), ['Beach', 'beach', 3, 4, 'Beach journey']);
+  assert.equal(release([beach], { title: 'My words' }).title, 'My words');
+  for (const stops of [[beach, home], [{ ...home, name: 'Renamed' }, beach], [home], [beach, { ...home, id: id }]]) assert.deepEqual(point(release(stops)), ['Home', 'home', 1, 2, 'Home journey']);
+  const none = release([]); assert.deepEqual(nulls(model.savePayload(none, 'draft')), [null, null, null, null]); assert.equal(none.title, 'New journey');
+});
+test('a place name the user typed is kept, but never with the released point', () => {
+  const stops = [stop(stopA, 'Home', 1, 2), stop(stopB, 'Beach', 3, 4)];
+  const before = draft({ title: 'My words', stops, destination: { name: 'Kerala', label: 'Kerala', latitude: 1, longitude: 2, mapboxId: null }, destinationSlug: 'kerala' });
+  assert.deepEqual(nulls(model.savePayload(editor.releaseDestination(before, { ...before, stops: [stops[1]] }), 'draft')), ['kerala', 'Kerala', 3, 4]);
+  assert.deepEqual(nulls(model.savePayload(editor.releaseDestination(before, { ...before, stops: [] }), 'draft')), [null, null, null, null]);
+  const chosen = { ...before, destination: { ...before.destination, latitude: 9, longitude: 9 } }, after = { ...chosen, stops: [] };
+  assert.equal(editor.releaseDestination(chosen, after), after, 'a destination that never came from a stop stays');
 });
 test('without a located, named stop the draft payload carries four nulls and no stale slug', () => {
   for (const stops of [[], [stop(stopA, 'Unlocated')], [stop(stopA, '   ', 1, 2)], [stop(stopA, 'Half', 1, null)]]) {

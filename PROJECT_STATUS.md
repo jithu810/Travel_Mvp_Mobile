@@ -2,7 +2,7 @@
 
 Local on feature/create-without-destination from origin/develop (owner request). The + screen asks only who is travelling and for how many days. The private draft is called "Journey N"; at the first save with a located stop, that stop gives the destination and the title "<stop> journey". Typed titles are kept. The first publish opens "Ready to publish?" with an editable title and place; republishing keeps its old confirmation. A failed publish keeps the edited words. Buddy re-checks his place when the + page layout changes, so he no longer stands on the Family button. Needs the save_journey change from web PR #78, live since 2026-12-31.
 
-Open before release: a destination taken from a stop keeps that stop's coordinates after the stop is deleted or moved, and published coordinates are publicly readable. Owner decision pending.
+Privacy: published coordinates are publicly readable, so when the stop behind the destination is deleted or its pin moves, the destination drops that point and takes the first located stop instead. A place name the user typed is kept. A home that is still a stop when publishing stays public, like any stop.
 
 Checks: full suite, typecheck and lint pass; one independent review. On one Android phone in the development app: the + screen and the publish sheet were seen, and the owner created a draft. Not checked on a phone: publishing from the sheet, large text, TalkBack.
 

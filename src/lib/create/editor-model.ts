@@ -26,6 +26,19 @@ export function fillDestination(form: CreateForm): CreateForm {
   const destination: Place = { name, label: name, latitude: stop.latitude!, longitude: stop.longitude!, mapboxId: null };
   return selectDestination(form, destination, !isAutomaticTitle(form));
 }
+/** Published coordinates are public: a destination must not keep the point of a stop that was removed or moved.
+ * A place name the user typed is kept; a name taken from that stop goes with it. */
+export function releaseDestination(before: CreateForm, after: CreateForm): CreateForm {
+  const { destination } = after;
+  if (!destination) return after;
+  const here = (stop: StopInput) => stop.latitude === destination.latitude && stop.longitude === destination.longitude;
+  const left = before.stops.filter(here);
+  if (!left.length || after.stops.some(here)) return after;
+  const title = after.title === suggestedTitle(destination) ? 'New journey' : after.title;
+  const next = fillDestination({ ...after, destination: null, destinationSlug: undefined, title });
+  if (!next.destination || left.some(stop => stop.name.trim() === destination.name)) return next;
+  return { ...after, destination: { ...destination, latitude: next.destination.latitude, longitude: next.destination.longitude, mapboxId: null } };
+}
 function nullableText(value: unknown, limit: number): value is string | null {
   return value === null || typeof value === 'string' && value.length <= limit;
 }

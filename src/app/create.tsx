@@ -30,7 +30,7 @@ import { safePhoto } from '@/lib/discovery/model';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { CreateJourneyHeader } from '@/components/create/create-journey-header';
 import { QuickJourneySetup } from '@/components/create/quick-journey-setup';
-import { fillDestination, nextAutomaticTitle, selectDestination } from '@/lib/create/editor-model';
+import { fillDestination, nextAutomaticTitle, releaseDestination, selectDestination } from '@/lib/create/editor-model';
 import { PublishReviewSheet } from '@/components/create/publish-review-sheet';
 import { useCreationRecovery } from '@/hooks/use-creation-recovery';
 import type { Recovery } from '@/lib/create/recovery';
@@ -156,7 +156,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = fa
     else delete pinned.editingPublished;
     return pinned;
   }
-  function change(patch: Partial<CreateForm>) { if (!disabled && !lock.current && !localPhotos.isBusy()) { setForm(current => withEditorMode({ ...current, ...patch })); setError(null); setMessage(null); setDirty(true); } }
+  function change(patch: Partial<CreateForm>) { if (!disabled && !lock.current && !localPhotos.isBusy()) { setForm(current => withEditorMode(releaseDestination(current, { ...current, ...patch }))); setError(null); setMessage(null); setDirty(true); } }
   const pathsKey = JSON.stringify([form.coverPath, ...form.stops.map(stop => stop.photoPath)].filter((path): path is string => !!path));
   const photos = useEditorPhotos(pathsKey,ownerId);
   const memoryPhotos = JSON.stringify(Object.fromEntries(form.stops.map(stop => [stop.id, localPhotos.candidates[stop.id]?.uri || (stop.photoPath ? stop.photoPath.startsWith('journey-media/') ? photos.data?.[stop.photoPath] || null : safePhoto(stop.photoPath) : null)])));
@@ -229,7 +229,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = fa
     if (lock.current || uncertain || localPhotos.isBusy()) return;
     snapshot = withEditorMode(snapshot);
     if (!snapshot.updatedAt && !snapshot.title.trim()) snapshot = { ...snapshot, title: nextAutomaticTitle(draftTitles.current) };
-    snapshot = fillDestination(snapshot);
+    snapshot = fillDestination(releaseDestination(form, snapshot));
     if (editingPublished && status === 'draft') {
       const issue = validateForm(snapshot, 'draft');
       if (issue) { setError(issue); return; }

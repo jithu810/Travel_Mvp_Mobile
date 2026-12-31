@@ -120,13 +120,19 @@ test('first save uses New journey when drafts have not loaded or failed, and a f
 });
 const bareDraft=(patch={})=>({...model.newForm(id),title:'Journey 1',traveler:'solo',updatedAt:'2026-10-14T10:00:00Z',...patch});
 const located=(extra={})=>memoryRow(sid,'Cliff',{latitude:8.7,longitude:76.7,...extra});
-test('the first located stop fills a missing destination on save; reorder and removal never replace it',async()=>{
+test('the first located stop fills a missing destination on save; removing that stop releases its point',async()=>{
   const h=screenHarness(bareDraft({stops:[memoryRow(uid,'Somewhere'),located()]}));let tree=h.render();
   all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await tick();tree=h.render();
   assert.equal(h.writes[0].destination_name,'Cliff');assert.equal(h.writes[0].destination_slug,'cliff');assert.equal(h.writes[0].destination_latitude,8.7);assert.equal(h.writes[0].title,'Cliff journey');
   all(tree,'MemoryRow')[1].props.onRemove();h.alerts.at(-1)[2].find(b=>b.text==='Remove').onPress();tree=h.render();
   all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await tick();
-  assert.equal(h.writes[1].destination_name,'Cliff');assert.equal(h.writes[1].title,'Cliff journey');
+  assert.deepEqual([h.writes[1].destination_slug,h.writes[1].destination_name,h.writes[1].destination_latitude,h.writes[1].destination_longitude],[null,null,null,null]);assert.equal(h.writes[1].title,'New journey');
+});
+test('moving the pin of the stop behind the destination saves the new point, never the old one',async()=>{
+  const h=screenHarness(bareDraft({title:'Cliff journey',stops:[located()],destination:{name:'Cliff',label:'Cliff',latitude:8.7,longitude:76.7,mapboxId:null},destinationSlug:'cliff'}));let tree=h.render();
+  all(tree,'MemoryRow')[0].props.onEdit();tree=h.render();all(tree,'MemoryEditorSheet')[0].props.onChange({latitude:9.1});tree=h.render();
+  all(tree,'MemoryEditorSheet')[0].props.onSave();await tick();
+  assert.equal(h.writes[0].stops[0].latitude,9.1);assert.equal(h.writes[0].destination_latitude,9.1);assert.equal(h.writes[0].destination_name,'Cliff');
 });
 test('saving a memory or settings on a destination-less draft fills it; a typed title is kept',async()=>{
   const h=screenHarness(bareDraft({title:'My words'}));let tree=h.render();
