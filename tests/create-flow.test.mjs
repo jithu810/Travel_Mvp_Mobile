@@ -1055,7 +1055,7 @@ test('shared Home overlays keep original speed and route while editor opts into 
   const mapbox={ShapeSource:'ShapeSource',LineLayer:'LineLayer',PointAnnotation:'PointAnnotation'};
   const {JourneyOverlays}=load('src/components/discovery/globe/journey-overlays.tsx',{
     '@rnmapbox/maps':{__esModule:true,default:mapbox},'../ui':ui,
-    '@/hooks/use-journey-buddy':{useBuddyPreference:()=>({loaded:true,enabled:false})},'./traveling-buddy':{TravelingBuddy:'TravelingBuddy'},
+    '@/hooks/use-journey-buddy':{useBuddyPreference:()=>({loaded:true,enabled:false})},'./traveling-buddy':{TravelingBuddy:'TravelingBuddy'},'./stop-photo-pop':{StopPhotoPop:'StopPhotoPop',legPhotoPoint:()=>null},
     '@/lib/discovery/travel':{travelLegs:route=>route.length?[{duration:2800}]:[],travelLine:route=>({geometry:{coordinates:route}})},
   });
   const props={points:{features:[]},route:[[[76,8],[77,9]]],playing:true,playbackKey:'route',onOpen(){}};

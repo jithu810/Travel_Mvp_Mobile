@@ -41,10 +41,10 @@ function harness(route = [[[0, 0], [1, 0], [-1, 0]]]) {
     '@/lib/buddy/animations': { resolveBuddyAnimation: name => clips[name], spriteFrame: (_clip, frame) => ({ left: -frame * 64 }) },
     '@/lib/discovery/travel': playback,
   }, timers);
-  let failures = 0; const props = { legs: travel.travelLegs(route), onFailure: () => failures++ };
+  let failures = 0; const props = { legs: travel.travelLegs(route), onFailure: () => failures++, onLeg: leg => reported.push(leg) }, reported = [];
   const render = () => h.render(TravelingBuddy, props);
   const ready = () => { const tree = render(), view = tree.props.children; view.props.children.forEach(image => image.props.onLoad()); view.props.onLayout({ nativeEvent: { layout: { width: 64, height: 64 } } }); render(); return render(); };
-  return { ...h, render, ready, animations, intervals, timeouts, ownership, get failures() { return failures; }, suppress() { visible = false; render(); }, props };
+  return { ...h, render, ready, animations, intervals, timeouts, ownership, reported, get failures() { return failures; }, suppress() { visible = false; render(); }, props };
 }
 test('Home marker claims ownership only after both original sheets decode and the annotation is laid out', () => {
   const h = harness(); const tree = h.render();
@@ -107,4 +107,49 @@ test('Home opts in without changing Create/Story playback; existing lifecycle an
   assert.ok(globe.includes('setTravel(null); transition.cancel()'));
   assert.ok(overlays.includes('walkingBuddy = false')); assert.ok(overlays.includes('walkingBuddy ? <HomeTraveler'));
   assert.ok(overlays.includes('preference.loaded && preference.enabled && !failed'));
+});
+test('Buddy reports each run so the photo follows it, and reports none at stops or when suppressed', () => {
+  const h = harness(); h.ready(); const [one, two] = h.props.legs;
+  assert.equal(h.reported.at(-1), one);
+  h.animations[0].done({ finished: true }); assert.equal(h.reported.at(-1), null);
+  const dwell = [...h.timeouts.values()][0]; h.timeouts.clear(); dwell(); assert.equal(h.reported.at(-1), two);
+  h.suppress(); assert.equal(h.reported.at(-1), null); h.dispose();
+});
+function popHarness({ uri = 'https://test/thumb', duration = 2800 } = {}) {
+  const h = hooks(), animations = [];
+  const part = (type, value) => ({ type, value });
+  const pop = load('src/components/discovery/globe/stop-photo-pop.tsx', {
+    react: h.react, 'react/jsx-runtime': runtime, '@/theme/mobile-theme': { lightTheme: {} },
+    '@rnmapbox/maps': { MarkerView: 'MarkerView' },
+    '@/hooks/use-thumbnail-source': { useThumbnailSource: () => ({ uri, onError() {} }) },
+    'react-native': { Image: 'Image', View: 'View', Easing: { out: x => x, in: x => x, cubic: 'cubic' }, Animated: { View: 'AnimatedView',
+      Value: class { constructor(value) { this.initial = value; } }, timing: (_scale, config) => part('timing', config), delay: ms => part('delay', ms),
+      sequence(parts) { const animation = { parts, start() { this.started = true; }, stop() { this.stopped = true; } }; animations.push(animation); return animation; } } },
+  });
+  const point = { geometry: { coordinates: [76, 8] }, properties: { photo: 'https://test/full', photoThumbnail: uri } };
+  const render = () => h.render(pop.StopPhotoPop, { point, duration });
+  const circle = tree => tree.props.children.props.children;
+  return { ...h, pop, render, circle, animations, load: () => { circle(render()).props.children.props.onLoad(); render(); return render(); } };
+}
+test('the next stop photo stays hidden until loaded, then grows, holds and returns to pin size by arrival', () => {
+  const h = popHarness(); let tree = h.render();
+  assert.equal(tree.props.pointerEvents, 'none'); assert.deepEqual(tree.props.coordinate, [76, 8]);
+  assert.equal(h.circle(tree).props.style.opacity, 0); assert.equal(h.animations.length, 0);
+  tree = h.load(); assert.equal(h.circle(tree).props.style.opacity, 1); assert.equal(h.animations.length, 1);
+  const [grow, hold, shrink] = h.animations[0].parts;
+  assert.equal(grow.value.toValue, 1); assert.ok(Math.abs(shrink.value.toValue * h.pop.POP_SIZE - 42) < 1e-9);
+  assert.ok(grow.value.duration + hold.value + shrink.value.duration <= 2800);
+  h.dispose(); assert.equal(h.animations[0].stopped, true);
+});
+test('a photo that is missing or too late for the run never pops', () => {
+  assert.equal(popHarness({ uri: null }).render(), null);
+  const late = popHarness({ duration: 500 }), tree = late.load();
+  assert.equal(late.circle(tree).props.style.opacity, 0); assert.equal(late.animations.length, 0);
+});
+test('each run is matched to the photo of the stop it heads to, also across the date line', () => {
+  const { pop } = popHarness();
+  const feature = (coordinates, photo) => ({ geometry: { coordinates }, properties: { photo, photoThumbnail: null } });
+  const points = { features: [feature([179, 10], 'a'), feature([-179, 10], 'b'), feature([-170, 10], null)] };
+  const legs = travel.travelLegs([[[179, 10], [-179, 10], [-170, 10], [179, 10]]]);
+  assert.deepEqual(legs.map(leg => pop.legPhotoPoint(points, leg)?.properties.photo ?? null), ['b', null, 'a']);
 });
