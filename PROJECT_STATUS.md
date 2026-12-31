@@ -1,3 +1,15 @@
+## Direct flights and Buddy's photos on Home - 2026-12-31
+
+Local on feature/globe-near-journeys from origin/develop (owner request). Choosing another journey on Home now flies straight there when it is under 1,500 km from the current map position; farther journeys, and Locate on the same journey, still zoom out to the full globe first. While Buddy runs to the next stop, that stop's photo grows from its pin (42 to 76 dp), holds, and is back at pin size when he arrives; the first stop and stops without a photo do not grow. No layout, backend, data or dependency change.
+
+Checks: the full suite (1,504) passed before the final photo size change; the Buddy tests, typecheck and lint pass after it. Seen on one Android phone in the development app: nearby and quick swipes, and the photos on two journeys. Not checked on a phone: a journey 1,500 km or more away (none in the current list), large text, TalkBack.
+
+## Journeys from notifications, read by themselves - 2026-12-31
+
+Merged to develop in PR #73 (P92). Tapping a push whose link is exactly /journey/<id> opens that journey and marks the notification as read; any other tap opens Notifications as before. Journey messages in Notifications have a View journey link. A notification that stays on screen for about 1.5 seconds is marked as read by itself and stays in the list; the Mark as read buttons are gone. No new packages; the backend was already live.
+
+Checks: full suite (1,498), typecheck and lint pass. Seen on one Android phone in the development app with a real message: automatic read, bell count, View journey and Back. Pending: the push tap (open, background, fully closed) needs a new build. Not checked: large text, TalkBack.
+
 ## Phone push in the app - 2026-12-31
 
 Local on feature/push-notifications (P85). The app can register this phone for push: a one-time screen on Home after sign-in, a closable card on Notifications while push is off, one reminder after the first buddy request, registration and removal with the account, taps open Notifications, and the open list reloads in place. New: expo-notifications ~57.0.26 (native, so it needs a new build), app.config.js for the Firebase file (never committed), a notification icon. A build without the native module behaves as before. No approved layout change beyond the card, the reminder and the screen; no schema change (uses register_push_device and unregister_push_device). Checks: see the report; nothing is verified on a phone.
