@@ -115,7 +115,9 @@ test('mark as read works for buddy, app and mixed notifications and publishes th
 
 function readHarness(rows, write, unread = rows.length) {
   let lists = 0;
-  const controller = createConnectionsController({ read: async () => summary(viewer, { unreadCount: unread }), list: async () => { lists++;return { items: rows, nextCursor: null }; }, write }, viewer, viewer, () => requestId);
+  const controller = createConnectionsController({ read: async () => summary(viewer, { unreadCount: unread }), list: async () => { lists++;return { items: rows, nextCursor: null }; },
+    // Later reads include what was saved, as on the server.
+    write: async (...args) => { const result = await write(...args);unread = result.unreadCount;return result; } }, viewer, viewer, () => requestId);
   const seen = () => { const state = controller.getSnapshot();return { read: state.items.map(row => row.readAt !== null), unread: state.summary?.unreadCount, busy: state.busy, message: state.message }; };
   return { controller, seen, lists: () => lists, open: async () => { controller.resume();await tick();controller.select('inbox');await tick(); } };
 }
@@ -135,11 +137,11 @@ test('mark as read shows at once, without a busy state or a list reload, and qui
   assert.equal(h.lists(), lists);h.controller.dispose();
 });
 
-test('a failed mark as read is undone with a message; the other one stays read', async () => {
+test('a failed mark as read is undone silently; the other one stays read', async () => {
   let calls = 0;
   const h = readHarness([item({ kind: 'friend_request' }), appItem()], async () => { if (++calls === 1) throw Error('secret');return summary(viewer, { unreadCount: 1 }); });
   await h.open();const saves = [mark(h, requestId), mark(h, otherRequest)];await Promise.all(saves);
-  assert.deepEqual(h.seen(), { read: [false, true], unread: 1, busy: null, message: 'Couldn’t mark as read. Please try again.' });
+  assert.deepEqual(h.seen(), { read: [false, true], unread: 1, busy: null, message: null });
   assert.equal(h.controller.getSnapshot().uncertain, false);await mark(h, requestId);assert.deepEqual(h.seen().read, [true, true]);h.controller.dispose();
 });
 
@@ -150,6 +152,16 @@ test('leaving the screen does not cancel the save, and a reload before it finish
   h.controller.suspend();assert.equal(save.signal.aborted, false);
   h.controller.resume();await tick();await tick();assert.deepEqual(h.seen().read, [true]);
   save.resolve(summary(viewer, { unreadCount: 0 }));await done;assert.equal(h.seen().unread, 0);h.controller.dispose();
+});
+
+test('a save that fails after leaving and coming back counts the notification once', async () => {
+  let fail;
+  const h = readHarness([appItem()], () => new Promise((_resolve, reject) => { fail = reject; }));
+  await h.open();const done = mark(h, otherRequest);await tick();
+  h.controller.suspend();h.controller.resume();await tick();await tick();
+  assert.deepEqual(h.seen(), { read: [true], unread: 0, busy: null, message: null }, 'the reloaded count leaves out the one being saved');
+  fail(Error('offline'));await done;await tick();
+  assert.deepEqual(h.seen(), { read: [false], unread: 1, busy: null, message: null });h.controller.dispose();
 });
 
 test('a mixed inbox keeps server order across pages, and a page with nothing to show can still load more', async () => {

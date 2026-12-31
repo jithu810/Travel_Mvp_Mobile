@@ -1,6 +1,6 @@
 // What the app needs from the phone and the backend for push. The native and web adapters implement it.
 export type PushPermission = { granted: boolean; canAskAgain: boolean };
-export type NotificationTap = { actionIdentifier?: string; notification?: { request?: { identifier?: string } } };
+export type NotificationTap = { actionIdentifier?: string; notification?: { request?: { identifier?: string; content?: { data?: unknown } } } };
 export type ForegroundBehaviour = { shouldShowBanner: boolean; shouldShowList: boolean; shouldPlaySound: boolean; shouldSetBadge: boolean };
 
 export type PushAdapter = {
