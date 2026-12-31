@@ -28,7 +28,7 @@ function load(file, modules, hooks=harness().hooks, timers=globalThis) {
   modules={'@/hooks/use-navigation-scroll':{useNavigationAnimation:()=>({compact:false,progress:{interpolate:({outputRange})=>outputRange[0]}})},'@/components/journey/story-sheet':{StorySheet:'StorySheet'},'@/components/journey/journey-action-icon':{JourneyActionIcon:'JourneyActionIcon'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/components/art/journey-art':{StopArt:'StopArt'},'@/lib/art/journey-art':{artSeed:(_id,stops)=>'stop:'+stops[0]?.id},...modules};
   const exports={}; const jsx=(type,props)=>({type,props});
   const code=ts.transpileModule(readFileSync(file,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;
-  new Function('require','exports','setTimeout','clearTimeout',code)(name=>{ if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;  if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
+  new Function('require','exports','setTimeout','clearTimeout',code)(name=>{ if (name === '@/components/notifications/push-prompt') return { PushPrompt: 'PushPrompt' }; if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;  if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
     if(name==='@/lib/first-outcome')return load('src/lib/first-outcome.ts',{});
     if(name==='@/components/first-outcome-hint')return {FirstOutcomeHint:'FirstOutcomeHint'};
     if(name==='@/lib/first-outcome')return load('src/lib/first-outcome.ts',{});

@@ -18,4 +18,6 @@ npm-debug.*
 *.key
 *.pem
 *.mobileprovision
+# Firebase client config; EAS supplies it (this repository is public).
+google-services.json
 

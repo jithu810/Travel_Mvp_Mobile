@@ -48,7 +48,10 @@ export function useBuddyGreetingsReset() {
 export function useBuddyIntro() {
   const api = useBuddyApi();
   const value = useSyncExternalStore(api?.preference.subscribe ?? noopSubscribe, api?.preference.get ?? absentPreference, absentPreference);
+  // Map help and the tour bubble, the Buddy sheets known outside the actor.
+  const sheetOpen = useSyncExternalStore(api?.store.subscribe ?? noopSubscribe, () => !!api && (!!api.store.getMapHelp() || api.store.getTour() !== null), () => false);
   return {
+    sheetOpen,
     visible: !!api && value.loaded && !value.chosen,
     guide: (tour = true) => { if (!api) return; api.store.setTour(tour ? 0 : null); void api.preference.setEnabled(true); },
     skip: () => { void api?.preference.setEnabled(false); },

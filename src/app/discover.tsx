@@ -23,6 +23,7 @@ import { spaceColor } from '@/lib/discovery/presentation';
 import { invalidatePublicJourneys, loadDiscoveryEntries, loadPublicJourney } from '@/lib/discovery/queries';
 import { firstOutcomeRoute } from '@/lib/first-outcome';
 import { BuddyIntro } from '@/components/buddy/buddy-intro';
+import { PushPrompt } from '@/components/notifications/push-prompt';
 import { useUnfinishedTrip } from '@/hooks/use-trip-recovery';
 
 export default function DiscoverScreen() {
@@ -140,8 +141,9 @@ export default function DiscoverScreen() {
       </View>}
       {initialLoading && <BrandedLoading overlay message="Exploring the world…" />}
     </View>
-    {/* A Modal: outside the page so it adds no Home layout node. */}
+    {/* Modals: outside the page so they add no Home layout node. */}
     <BuddyIntro ready={focused && !initialLoading} choosing={choosingOutcome} onGuide={() => setChoosingOutcome(true)} onClose={() => setChoosingOutcome(false)} onChoose={goal => { setChoosingOutcome(false); router.push(firstOutcomeRoute(goal)); }} />
+    <PushPrompt homeReady={focused && !initialLoading} busy={choosingOutcome} />
   </SafeAreaView>;
 }
 const lightStyles_s = darkPilotStyles(StyleSheet.create({

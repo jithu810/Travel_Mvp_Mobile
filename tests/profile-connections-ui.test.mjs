@@ -32,6 +32,7 @@ function uiHarness(patch = {}) {
   const list = load('src/components/profile/connection-list.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) }, ...theme });
   const { ProfileConnections } = load('src/components/profile/profile-connections.tsx', {
     '@/components/profile/connection-list': list,
+    '@/components/notifications/push-cards': { PushReminder: 'PushReminder' },
     '@/components/profile/profile-stats-row': { ProfileStatsRow },
     '@/hooks/use-blocked-creators': { useBlockedCreators: () => ({ ...blockList }) },
     'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); }, useRef: value => { const index = cursor++;slots[index] ??= { current: value };return slots[index]; } },
@@ -140,6 +141,18 @@ test('Add buddy opens a confirmation sheet; only "Send buddy request" calls requ
   button(tree, 'Send buddy request').props.onPress();assert.deepEqual(h.calls, [['request']]);
   tree = h.render();assert.equal(nodes(tree).some(n => n.type === 'StorySheet' && n.props.visible), false, 'Sheet closes after sending');
   h.set({ uncertain: true });assert.equal(button(h.render(), 'Add buddy Traveler').props.disabled, true, 'Blocked while a write is uncertain');
+});
+
+test('the notification reminder belongs to the account that sent the request, also after an account switch', async () => {
+  const h = uiHarness(), reminder = () => nodes(h.render()).find(node => node.type === 'PushReminder');
+  h.state().controller.requestFriend = async () => true;
+  h.state().controller.getSnapshot = () => ({ summary: summary({ friendStatus: 'outgoing' }) });
+  button(h.render(), 'Add buddy Traveler').props.onPress();
+  button(h.render(), 'Send buddy request').props.onPress(); await new Promise(setImmediate);
+  h.set({ summary: summary({ friendStatus: 'outgoing', requestId, requestRevision: 1 }) });
+  assert.equal(reminder()?.props.userId, viewer);
+  h.set({ auth: { loading: false, session: { user: { id: '44444444-4444-4444-8444-444444444444' } } }, summary: null });
+  assert.equal(reminder(), undefined, 'another account sent nothing');
 });
 
 test('public profile buddies and Follow are independent and confirmed incoming/outgoing states choose exact commands', () => {

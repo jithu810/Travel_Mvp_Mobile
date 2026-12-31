@@ -102,7 +102,8 @@ export default function AccountScreen() {
       else if (activeTab.current === 'saved') refreshSaved();
       else { refreshPublished(); refreshStats(); }
     });
-    return () => listener.remove();
+    // Leaving (a tapped notification) also closes the settings sheet, which would cover the next screen.
+    return () => { listener.remove(); setSettings(false); setPreferences(false); };
   }, [refreshDrafts, refreshPublished, refreshSaved, refreshStats]));
   async function signOut() {
     if (signOutLock.current) return;

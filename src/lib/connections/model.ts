@@ -86,10 +86,41 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       const items = new Map(previous.map(item => [item.id, item]));
       page.items.forEach(item => { const readAt = item.readAt ?? marked.get(item.id); items.set(item.id, readAt ? { ...item, readAt } : item); });
       publish({ items: [...items.values()], nextCursor: page.nextCursor, listLoading: false });
+      if (pendingRefresh) { pendingRefresh = false; void refresh(); }
     } catch (reason) {
       if (current(version) && list === listVersion && snapshot.collection === collection)
         publish({ items: previous, nextCursor: cursor, listLoading: false, listError: failure(reason, 'Couldn’t load this collection. Retry to check it again.') });
     }
+  }
+  // A push arrived while the list is open: read it again in place, without a loading state.
+  // Older pages already loaded stay, and a failure changes nothing.
+  let quiet = 0, saves = 0;
+  // One reload waiting for the list to finish; a count read while a save was still unanswered is only an estimate.
+  let pendingRefresh = false, estimated = false;
+  const occupied = () => snapshot.loading || snapshot.listLoading || !!snapshot.busy;
+  async function refresh(): Promise<void> {
+    if (!active || !port || targetId !== viewerId || snapshot.collection !== 'inbox') return;
+    if (occupied()) { pendingRefresh = true; return; }
+    if (!snapshot.summary || snapshot.uncertain) return;
+    const version = generation, list = listVersion, own = ++quiet, savesBefore = saves;
+    try {
+      const [summary, page] = await Promise.all([request(signal => port.read(signal)), request(signal => port.list('inbox', null, signal))]);
+      if (!active || own !== quiet) return;
+      // Anything the user started meanwhile wins.
+      if (occupied()) { pendingRefresh = true; return; }
+      if (!current(version)) return;
+      // The list was loaded further meanwhile: read once more.
+      if (list !== listVersion) return refresh();
+      // A save finished meanwhile: this count may be from before it.
+      if (saves !== savesBefore) return refresh();
+      if (!validSummary(summary, targetId) || !Array.isArray(page.items) || (page.nextCursor !== null && typeof page.nextCursor !== 'string')) return;
+      const items: InboxItem[] = page.items.map(item => { const readAt = item.readAt ?? marked.get(item.id); return readAt ? { ...item, readAt } : item; });
+      const last = items[items.length - 1], at = last ? snapshot.items.findIndex(item => item.id === last.id) : -1;
+      const older = page.nextCursor !== null && at >= 0 ? snapshot.items.slice(at + 1).filter(item => !items.some(fresh => fresh.id === item.id)) : [];
+      if (unsent.size) estimated = true;
+      publish({ summary: { ...summary, unreadCount: Math.max(0, summary.unreadCount - unsent.size) },
+        items: [...items, ...older], nextCursor: older.length ? snapshot.nextCursor : page.nextCursor, listError: null });
+    } catch { /* The list stays as it is. */ }
   }
   async function load() {
     if (!active || !port || snapshot.busy || snapshot.loading) return;
@@ -139,11 +170,15 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       try {
         const result = await port!.write(viewerId!, { action: 'read', notificationIds: ids }, new AbortController().signal);
         if (!validSummary(result, viewerId!)) throw new Error('Invalid update.');
+        saves++;
         ids.forEach(id => unsent.delete(id));
+        // A reload overlapped the save, so either count may miss something: read once more after the last save.
+        if (estimated) { if (!unsent.size) { estimated = false; await refresh(); } }
         // The server's count still includes the ones waiting behind this save.
-        if (active && snapshot.summary) publish({ summary: { ...snapshot.summary, unreadCount: Math.max(0, result.unreadCount - unsent.size), unreadPartial: undefined } });
+        else if (active && snapshot.summary) publish({ summary: { ...snapshot.summary, unreadCount: Math.max(0, result.unreadCount - unsent.size), unreadPartial: undefined } });
         return true;
       } catch {
+        saves++;
         ids.forEach(id => { unsent.delete(id); marked.delete(id); });
         if (active) { show(null, ids.length); publish({ message: 'Couldn’t mark as read. Please try again.' }); }
       }
@@ -180,11 +215,12 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     resume() { if (disposed) return; active = true; void load(); },
     suspend() {
-      active = false; invalidate();
+      active = false; invalidate(); pendingRefresh = false; estimated = false;
       publish({ summary: null, items: [], nextCursor: null, loading: false, busy: null, listLoading: false, message: null });
     },
     dispose() { active = false; invalidate(); disposed = true; listeners.clear(); },
     load,
+    refresh,
     select(collection: ConnectionCollection) {
       if (snapshot.busy || targetId !== viewerId) return;
       // Invalidate collection completion without cancelling an independent summary read.

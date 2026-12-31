@@ -80,7 +80,8 @@ function screenHarness(session, summary = { unreadCount: 2 }) {
     react: { useEffect: fn => { fn(); } }, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) },
     'react-native': { StyleSheet: { create: value => value }, Text: 'Text', View: 'View' }, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' }, '@/components/discovery/ui': { Action: 'Action', colors: {}, ScreenHeader: 'ScreenHeader', ui: {} },
-    '@/components/notifications/notification-list': { NotificationList: 'NotificationList' }, '@/hooks/session-context': { useSessionState: () => session },
+    '@/components/notifications/notification-list': { NotificationList: 'NotificationList' },
+    '@/components/notifications/push-cards': { PushCard: 'PushCard' }, '@/hooks/use-push': { useNotificationsInFront() {} }, '@/hooks/session-context': { useSessionState: () => session },
     '@/hooks/use-inbox-unread': { setInboxUnread: (...args) => counts.push(args) }, '@/hooks/use-journey-buddy': { useBuddyScreen() {} },
     '@/hooks/use-profile-connections': { useProfileConnections: () => ({ controller, summary }) }, '@/theme/dark-pilot': { darkPilotStyles: value => value },
   });

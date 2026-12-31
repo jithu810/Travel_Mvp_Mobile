@@ -93,7 +93,7 @@ test('public profile shows the journeys grid, refreshes on pull and focus, and h
     'expo-router': { useFocusEffect: fn => { focus = fn; }, useRouter: () => ({ push: r => routes.push(r) }), useLocalSearchParams: () => ({ username: 'creator' }) },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/components/discovery/ui': ui, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' },
     '@/components/profile/profile-ui': { ProfileHeader: 'ProfileHeader', ProfileIdentity: 'ProfileIdentity', ProfileJourneyCard: 'JourneyCard', ProfileCollections: 'ProfileCollections', profileStyles: {} },
-    '@/components/profile/profile-connections': { ProfileConnections: 'ProfileConnections' },
+    '@/components/notifications/push-cards': { PushReminderBar: 'PushReminderBar' }, '@/components/profile/profile-connections': { ProfileConnections: 'ProfileConnections' },
     '@/hooks/use-journey-buddy': { useBuddyScreen() {} }, '@/hooks/session-context': { useSessionState: () => ({ session: viewer ? { user: { id: viewer } } : null }) },
     '@/hooks/use-load': { useLoad: () => [state, stats][calls++ % 2] }, '@/lib/profile/queries': { loadPublicProfile() {}, loadProfileStats() {} },
   }, h.react);

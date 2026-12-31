@@ -9,12 +9,13 @@ import { SessionProvider } from '@/hooks/session-context';
 import { BlockedListSync } from '@/hooks/use-blocked-creators';
 import { BuddyTouchBoundary, JourneyBuddyProvider } from '@/hooks/use-journey-buddy';
 import { JourneyBuddyHost } from '@/components/buddy/journey-buddy-host';
+import { PushRuntime } from '@/hooks/use-push';
 
 // The launch route renders public Discovery directly; keep the root back-stack anchor.
 export const unstable_settings = { initialRouteName: 'index' };
 export default function RootLayout() {
   return (
-    <SessionProvider><ActionIntentProvider><BlockedListSync /><JourneyBuddyProvider>
+    <SessionProvider><ActionIntentProvider><BlockedListSync /><PushRuntime /><JourneyBuddyProvider>
       <StatusBar style="light" />
       <View style={{ flex: 1 }}><BuddyTouchBoundary><MainNavigationFrame><Stack screenOptions={{ headerShown: false, statusBarStyle: 'light', contentStyle: { backgroundColor: theme.background } }}>
         <Stack.Screen name="index" options={{ freezeOnBlur: true }} />

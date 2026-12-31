@@ -1,5 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { AccessibilityInfo, FlatList, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { useProfileConnections } from '@/hooks/use-profile-connections';
 import { dayGroup, timeAgo } from '@/lib/connections/time-ago';
@@ -13,7 +14,7 @@ type Connections = ReturnType<typeof useProfileConnections>;
 const tints = ['#4A35A0', '#1F4F94', '#6B4A12', '#24614C', '#7A2F5C'];
 
 /** Buddy and app notifications under day headings. Waiting requests and unread rows have a lighter background. */
-export function NotificationList({ connections, act }: { connections: Connections; act: (peerId: string, command: ConnectionCommand) => void }) {
+export function NotificationList({ connections, act, header }: { connections: Connections; act: (peerId: string, command: ConnectionCommand) => void; header?: ReactNode }) {
   const router = useRouter();
   // With large text the time moves below the message, so names keep their width.
   const stacked = useWindowDimensions().fontScale >= 1.3;
@@ -102,6 +103,7 @@ export function NotificationList({ connections, act }: { connections: Connection
   return <FlatList data={items} keyExtractor={item => item.id} renderItem={renderItem} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={3}
     contentContainerStyle={s.list} refreshing={false} onRefresh={retry}
     ListHeaderComponent={<View>
+      {header}
       {status && <Text accessibilityLiveRegion="polite" style={s.status}>{status}</Text>}
       {failure && <View style={s.failure}><Text accessibilityRole="alert" style={s.body}>{failure}</Text>
         <Button label="Try again" disabled={working} onPress={retry} /></View>}

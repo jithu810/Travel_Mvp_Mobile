@@ -1,6 +1,7 @@
 import { supabase } from '../supabase/client';
 import { clearOwnProfileCache } from '../profile/edit-queries';
 import { emailConfirmedUrl } from '../social/sharing';
+import { beforeSignOut, signOutFailed } from '../notifications/sign-out';
 import { validateEmail, type AuthMode, type AuthValues } from './model';
 export async function checkRegistrationEmail(email: string): Promise<boolean> {
   const invalid = validateEmail(email);
@@ -43,7 +44,12 @@ export async function authenticate(mode: AuthMode, values: AuthValues): Promise<
 }
 export async function signOutAccount() {
   if (!supabase) throw new Error('Authentication unavailable.');
-  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  // Pushes for this account stop while its session is still valid.
+  await beforeSignOut();
+  let error: unknown;
+  try { ({ error } = await supabase.auth.signOut({ scope: 'local' })); }
+  catch (reason) { signOutFailed(); throw reason; }
+  if (error) signOutFailed();
   if (error) throw new Error('We couldn’t sign you out. Check your connection and retry.');
   // The next user must never see the previous user's cached avatar/profile.
   clearOwnProfileCache();

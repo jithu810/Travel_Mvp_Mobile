@@ -1,3 +1,7 @@
+## Phone push in the app - 2026-12-31
+
+Local on feature/push-notifications (P85). The app can register this phone for push: a one-time screen on Home after sign-in, a closable card on Notifications while push is off, one reminder after the first buddy request, registration and removal with the account, taps open Notifications, and the open list reloads in place. New: expo-notifications ~57.0.26 (native, so it needs a new build), app.config.js for the Firebase file (never committed), a notification icon. A build without the native module behaves as before. No approved layout change beyond the card, the reminder and the screen; no schema change (uses register_push_device and unregister_push_device). Checks: see the report; nothing is verified on a phone.
+
 ## Unread number updates by itself - 2026-12-31
 
 Local on bug/instant-mark-as-read (owner report). The bell number is read again every 30 seconds while the app is in front and as soon as the user returns to the app; nothing is read in the background or when signed out. The open Notifications list does not add new rows by itself yet. The owner confirmed the bell on a physical phone. Checks: 1,413 of 1,420 tests passed in the full run; the other 7 (database fixtures that picked up an unfinished web migration) passed after the fixtures skip it. Typecheck and lint pass.
