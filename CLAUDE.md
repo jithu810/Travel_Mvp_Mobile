@@ -99,6 +99,8 @@ verification, limitations). It grants no publication, deployment, dependency, de
 Supabase approval. Specialists never self-start backlog work.
 
 ## Commands
-`npm ci` (install = approval), `npm test`, `node --test <files>`, `npm run typecheck`, `npm run lint`,
+Tests (Claude: always this way, from the workspace root; direct `npm test` / `node --test` is blocked):
+`python scripts/testwatch.py run travel-mvp-mobile [tests/<file>.test.mjs ...]`.
+`npm ci` (install = approval), `npm run typecheck`, `npm run lint`,
 `npx expo-doctor` (downloads from npm — approval; only when native deps/`app.json`/`eas.json`/plugins
 changed). Never `npm run check:supabase` (loads `.env.local`).
