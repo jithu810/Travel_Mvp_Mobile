@@ -12,6 +12,7 @@ function load(file, modules = {}) {
   return exports;
 }
 const model = load('src/lib/notifications/model.ts');
+const links = load('src/lib/notifications/links.ts', { 'expo-constants': { __esModule: true, default: {} } });
 const registrationModule = load('src/lib/notifications/registration.ts');
 const { createPushController } = load('src/lib/notifications/controller.ts', { './model': model, './registration': registrationModule });
 const { createRegistration, TOKEN_ITEM } = registrationModule;
@@ -223,6 +224,17 @@ test('every tap opens Notifications once, whatever it carries', () => {
   tap(response('two', { v: 9, type: 'unknown', url: 'https://evil.example' }));
   tap(null); tap(undefined);
   assert.equal(opened, 2);
+});
+
+test('a tap hands on its data; only an exact journey path with a lower-case uuid opens a journey', () => {
+  const got = [], uuid = 'abcdefab-1234-4abc-8def-abcdefabcdef', path = '/journey/' + uuid;
+  const tap = model.createTapHandler(data => got.push(data));
+  tap({ notification: { request: { identifier: 'a', content: { data: { url: path } } } } }); tap({ notification: {} }); tap({});
+  assert.deepEqual(got, [{ url: path }, undefined, undefined]);
+  assert.deepEqual(links.tapTarget({ v: 1, type: 'journey', url: path, notificationId: uuid }), { route: path, notificationId: uuid });
+  for (const notificationId of [undefined, null, 7, '', 'x', uuid + ' ', { toString: () => uuid }, [uuid]]) assert.equal(links.tapTarget({ url: path, notificationId }).notificationId, null);
+  for (const data of [undefined, null, 0, 1, true, '', path, [], [path], {}, { url: null }, { url: 7 }, { url: [path] }, { url: { toString: () => path } }, { url: '/notifications' }, { url: path.toUpperCase() },
+    { url: path + '\n' }, { url: path + '?a=1' }, { url: path + '/edit' }, { url: 'https://evil.example' + path }, { url: '/journey/constructor' }, { link: path }]) assert.equal(links.tapTarget(data), null, JSON.stringify(data));
 });
 
 test('with Notifications in front there is no banner or sound; otherwise there is', () => {

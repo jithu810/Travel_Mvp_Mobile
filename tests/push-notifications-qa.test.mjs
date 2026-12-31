@@ -149,7 +149,14 @@ function boot(phone) {
   });
   const session = { useSessionState: () => auth };
   const router = { navigate: route => routes.push(route) };
+  const links = load('src/lib/notifications/links.ts', { 'expo-constants': { __esModule: true, default: {} } });
+  const marks = [];
+  const connections = { connectionPort: (targetId, userId) => {
+    if (phone.noBackend) throw new Error('Sign in to use connections.');
+    return { write: async (id, command) => { marks.push([targetId, userId, id, command]); await step('mark-read'); } };
+  } };
   const hooks = load('src/hooks/use-push.ts', {
+    '@/lib/connections/queries': connections, '@/lib/notifications/links': links,
     react, 'react-native': reactNative,
     'expo-router': { useFocusEffect: fn => react.useEffect(fn, [fn]), useRootNavigationState: () => ({ key: 'root' }), useRouter: () => router },
     '@/lib/notifications/model': model, '@/lib/notifications/push': push,
@@ -166,7 +173,7 @@ function boot(phone) {
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: {}, primaryControl: {} },
   });
   const app = {
-    phone, push, model, hooks, routes, listeners, unreadRefreshes, auth, buddy, mount, react,
+    phone, push, model, hooks, routes, listeners, unreadRefreshes, marks, auth, buddy, mount, react,
     runtime: null,
     async start(userId = null) {
       phone.account = userId ?? phone.account;
@@ -460,6 +467,52 @@ test('taps: cold start, background and open open Notifications once; old respons
   const out = await boot(makePhone({ lastResponse: response('n', {}) })).start();
   assert.deepEqual(out.routes, ['/notifications'], 'signed out still opens the screen with its sign-in message');
   assert.match(readFileSync('src/app/notifications.tsx', 'utf8'), /Sign in to see your notifications/);
+});
+
+const journey = '/journey/abcdefab-1234-4abc-8def-abcdefabcdef', noteId = '12345678-1234-4234-8234-123456789012';
+const journeyData = { v: 1, type: 'journey', notificationId: noteId, url: journey };
+const markOf = user => [user, user, user, { action: 'read', notificationIds: [noteId] }];
+
+test('journey taps: cold start, background and open app open the journey once and mark it read', async () => {
+  const phone = makePhone({ lastResponse: response('cold', journeyData) });
+  const app = await boot(phone).start('a');
+  assert.deepEqual(app.routes, [journey]);
+  assert.deepEqual(app.marks, [markOf('a')]);
+  assert.equal(app.unreadRefreshes.length, 1, 'the bell is read again');
+  app.listeners.response(response('cold', journeyData));
+  app.listeners.response(response('warm', journeyData)); app.listeners.response(response('warm', journeyData));
+  await app.resume(); app.listeners.response(response('back', journeyData)); await settle();
+  assert.deepEqual(app.routes, [journey, journey, journey]);
+  assert.equal(app.marks.length, 3);
+  const next = await boot(phone).start('a');
+  assert.deepEqual([next.routes, next.marks], [[], []], 'an old tap is not opened or saved at the next start');
+});
+
+test('journey taps: the session may still be loading; signed out nothing is saved, also after signing in', async () => {
+  const phone = makePhone({ lastResponse: response('cold', journeyData) });
+  const app = boot(phone);
+  app.auth.loading = true;
+  app.runtime = app.mount(app.hooks.PushRuntime); await settle();
+  assert.deepEqual([app.routes, app.marks], [[journey], []], 'navigation does not wait');
+  app.auth.loading = false; await app.signIn('a');
+  assert.deepEqual(app.marks, [markOf('a')]);
+  const out = await boot(makePhone({ lastResponse: response('n', journeyData) })).start();
+  await out.signIn('a');
+  assert.deepEqual([out.routes, out.marks], [[journey], []]);
+});
+
+test('journey taps: a failed save or no backend is silent; bad data opens Notifications and saves nothing', async () => {
+  for (const patch of [{ fail: { 'mark-read': () => { throw new Error('offline'); } } }, { noBackend: true }]) {
+    const app = await boot(makePhone(patch)).start('a');
+    app.listeners.response(response('x', journeyData)); await settle();
+    assert.deepEqual([app.routes, app.unreadRefreshes.length], [[journey], 0]);
+  }
+  const app = await boot(makePhone()).start('a');
+  app.listeners.response(response('no-id', { ...journeyData, notificationId: 'nope' }));
+  for (const [name, data] of [['buddy', { v: 1, type: 'buddy_request', notificationId: noteId, url: '/notifications' }], ['text', 'x'], ['null', null], ['number', { url: 5 }], ['host', { ...journeyData, url: 'https://evil.example' + journey }]]) app.listeners.response(response(name, data));
+  await settle();
+  assert.deepEqual(app.routes, [journey, ...Array(5).fill('/notifications')]);
+  assert.deepEqual(app.marks, []);
 });
 
 test('open app: banner unless Notifications is in front; the bell and the open list refresh', async () => {

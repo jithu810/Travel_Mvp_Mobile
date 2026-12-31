@@ -33,6 +33,51 @@ function matchesResult(summary: ConnectionSummary, command: ConnectionCommand) {
   return true;
 }
 
+export const SEEN_MS = 1500;
+/** Finds the unread rows that stayed on screen long enough and hands them over to be saved, at most 50 at a time. */
+export function createSeenTracker(dwellMs = SEEN_MS) {
+  let active = false, ready = false, unread = new Set<string>(), save: (ids: string[]) => void = () => {};
+  // What each viewability rule reports as on screen now.
+  const views = new Map<number, Set<string>>();
+  // Rows that came on screen together share a timer, and so one save.
+  const groups = new Set<{ ids: Set<string>; timer?: ReturnType<typeof setTimeout> }>();
+  // Seen and waiting for the list to be ready; handed over, so a failed save is not repeated until a reload.
+  const seen = new Set<string>(), sent = new Set<string>();
+  const counts = (id: string) => active && unread.has(id) && [...views.values()].some(ids => ids.has(id));
+  function flush() {
+    if (!active || !ready) return;
+    const ids = [...seen].filter(id => unread.has(id));
+    ids.forEach(id => { seen.delete(id); sent.add(id); });
+    for (let start = 0; start < ids.length; start += 50) save(ids.slice(start, start + 50));
+  }
+  function watch() {
+    const timed = new Set<string>();
+    groups.forEach(group => {
+      group.ids.forEach(id => { if (counts(id)) timed.add(id); else group.ids.delete(id); });
+      if (!group.ids.size) { clearTimeout(group.timer); groups.delete(group); }
+    });
+    const ids = new Set([...views.values()].flatMap(view => [...view]).filter(id => counts(id) && !timed.has(id) && !seen.has(id) && !sent.has(id)));
+    if (ids.size) {
+      const group: { ids: Set<string>; timer?: ReturnType<typeof setTimeout> } = { ids };
+      group.timer = setTimeout(() => { groups.delete(group); group.ids.forEach(id => seen.add(id)); flush(); }, dwellMs);
+      groups.add(group);
+    }
+    flush();
+  }
+  const forget = () => { seen.clear(); sent.clear(); };
+  return {
+    /** False while the screen is not focused or the app is not in front. */
+    setActive(value: boolean) { active = value; if (!value) forget(); watch(); },
+    /** `loaded` is false while the list is empty, so the next rows are a new load. */
+    update(list: { loaded: boolean; ready: boolean; unread: string[]; save: (ids: string[]) => void }) {
+      ready = list.ready; unread = new Set(list.unread); save = list.save;
+      if (!list.loaded) forget();
+      watch();
+    },
+    visible(rule: number, ids: string[]) { views.set(rule, new Set(ids)); watch(); },
+  };
+}
+
 // Every operation belongs to one focused session/target. No optimistic relationship
 // state is published (only "mark as read" shows at once), and a timed-out mutation can only be reconciled by a read.
 export function createConnectionsController(port: ConnectionPort | null, targetId: string, viewerId: string | null, uuid: () => string, timeoutMs = 15000) {
@@ -130,7 +175,9 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       const summary = await request(signal => port.read(signal));
       if (!current(version)) return;
       if (!validSummary(summary, targetId)) throw new Error('Invalid connection state.');
-      publish({ summary, loading: false, uncertain: false });
+      // As in refresh: this count may still include notifications whose save is on its way.
+      if (unsent.size) estimated = true;
+      publish({ summary: { ...summary, unreadCount: Math.max(0, summary.unreadCount - unsent.size) }, loading: false, uncertain: false });
       if (snapshot.collection) void loadCollection(snapshot.collection);
     } catch (reason) {
       if (current(version)) publish({ summary: null, loading: false, error: failure(reason, 'Couldn’t check connections. Retry before making changes.') });
@@ -165,7 +212,7 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       items: snapshot.items.map(item => ids.includes(item.id) ? { ...item, readAt } : item),
       summary: snapshot.summary && { ...snapshot.summary, unreadCount: Math.max(0, snapshot.summary.unreadCount + change) } });
     ids.forEach(id => { marked.set(id, now); unsent.add(id); });
-    publish({ message: null }); show(now, -ids.length);
+    show(now, -ids.length);
     const save = readQueue.then(async () => {
       try {
         const result = await port!.write(viewerId!, { action: 'read', notificationIds: ids }, new AbortController().signal);
@@ -180,7 +227,8 @@ export function createConnectionsController(port: ConnectionPort | null, targetI
       } catch {
         saves++;
         ids.forEach(id => { unsent.delete(id); marked.delete(id); });
-        if (active) { show(null, ids.length); publish({ message: 'Couldn’t mark as read. Please try again.' }); }
+        // Silent: the rows are saved as they are seen, so nobody asked for this.
+        if (active) show(null, ids.length);
       }
     });
     readQueue = save;

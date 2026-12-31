@@ -1,8 +1,9 @@
 import Feather from '@expo/vector-icons/Feather';
-import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
-import { AccessibilityInfo, FlatList, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { AppState, FlatList, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewToken } from 'react-native';
 import type { useProfileConnections } from '@/hooks/use-profile-connections';
+import { createSeenTracker } from '@/lib/connections/model';
 import { dayGroup, timeAgo } from '@/lib/connections/time-ago';
 import type { AppNotification, ConnectionCommand, ConnectionItem, InboxItem } from '@/lib/connections/types';
 import { notificationLink } from '@/lib/notifications/links';
@@ -13,7 +14,10 @@ type Connections = ReturnType<typeof useProfileConnections>;
 // Initials keep one colour per person. Same colours and rule as the website.
 const tints = ['#4A35A0', '#1F4F94', '#6B4A12', '#24614C', '#7A2F5C'];
 
-/** Buddy and app notifications under day headings. Waiting requests and unread rows have a lighter background. */
+/**
+ * Buddy and app notifications under day headings. Waiting requests and unread rows have a lighter background.
+ * An unread row that stays on screen is marked as read by itself.
+ */
 export function NotificationList({ connections, act, header }: { connections: Connections; act: (peerId: string, command: ConnectionCommand) => void; header?: ReactNode }) {
   const router = useRouter();
   // With large text the time moves below the message, so names keep their width.
@@ -25,20 +29,35 @@ export function NotificationList({ connections, act, header }: { connections: Co
   const waiting = !error && !listError && !items.length && (!summary || working || connections.collection !== 'inbox');
   const retry = () => { if (summary) controller.retryList(); else void controller.load(); };
 
+  const [seen] = useState(() => createSeenTracker());
+  // Rows read here keep the dot's space, so their text does not move when the dot goes. A screen reader still hears
+  // "New" there during this visit, as it may reach the row later than that.
+  const [readHere, setReadHere] = useState<ReadonlySet<string>>(() => new Set());
+  // Seen: 60% of the row is on screen, or a row taller than that covers 60% of the list.
+  const [viewability] = useState(() => [{ itemVisiblePercentThreshold: 60 }, { viewAreaCoveragePercentThreshold: 60 }].map((viewabilityConfig, rule) => ({
+    viewabilityConfig,
+    onViewableItemsChanged: ({ viewableItems }: { viewableItems: ViewToken[] }) => seen.visible(rule, viewableItems.map(token => (token.item as InboxItem).id)),
+  })));
+  useFocusEffect(useCallback(() => {
+    seen.setActive(AppState.currentState === 'active');
+    const listener = AppState.addEventListener('change', next => seen.setActive(next === 'active'));
+    return () => { listener.remove(); seen.setActive(false); };
+  }, [seen]));
+  useEffect(() => {
+    seen.update({ loaded: items.length > 0, ready: !blocked && connections.collection === 'inbox',
+      unread: items.filter(item => item.readAt === null).map(item => item.id),
+      save: ids => { setReadHere(previous => new Set([...previous, ...ids])); act(viewerId, { action: 'read', notificationIds: ids }); } });
+  });
+
   const metaOf = (item: InboxItem) => <View style={stacked ? s.metaStacked : s.meta}>
     <Text style={s.time}>{timeAgo(item.createdAt)}</Text>
-    {item.readAt === null && <View accessible accessibilityLabel="Unread" style={s.dot} />}
+    {item.readAt === null ? <View accessible accessibilityLabel="Unread" style={s.dot} /> : readHere.has(item.id) && <View accessible accessibilityLabel="New" style={s.dotSpace} />}
   </View>;
-  const markRead = (item: InboxItem) => {
-    act(viewerId, { action: 'read', notificationIds: [item.id] });
-    // The dot and this link disappear at once, which a screen reader does not announce by itself.
-    AccessibilityInfo.announceForAccessibility('Marked as read');
-  };
 
   function renderAppItem(item: AppNotification) {
     const unread = item.readAt === null, welcome = item.kind === 'welcome';
     const link = notificationLink(item.link), meta = metaOf(item);
-    return <View style={[s.row, unread && s.fresh, !link && !unread && s.bare]}>
+    return <View style={[s.row, unread && s.fresh, !link && s.bare]}>
       <View style={s.heading}>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.avatar, s.appIcon]}>
           <Feather name={welcome ? 'compass' : 'bell'} size={20} color="#FFFFFF" />
@@ -49,13 +68,12 @@ export function NotificationList({ connections, act, header }: { connections: Co
           {stacked && meta}
         </View>
       </View>
-      {(link || unread) && <View style={s.links}>
-        {link && <Link label={link.label} accessibilityLabel={link.label} onPress={() => {
+      {link && <View style={s.links}>
+        <Link label={link.label} accessibilityLabel={link.label} onPress={() => {
           if (link.route) router.navigate(link.route);
           // No store app or browser to open it: stay here.
           else void Linking.openURL(link.url).catch(() => {});
-        }} />}
-        {unread && <Link label="Mark as read" accessibilityLabel={'Mark as read, ' + (welcome ? 'welcome notification' : 'announcement ' + item.title)} disabled={blocked} onPress={() => markRead(item)} />}
+        }} />
       </View>}
     </View>;
   }
@@ -73,7 +91,7 @@ export function NotificationList({ connections, act, header }: { connections: Co
     const accepted = item.kind === 'friend_accepted', unread = item.readAt === null;
     const request = item.kind === 'friend_request' && item.status === 'pending' && requestId && revision !== null ? { requestId, expectedRevision: revision } : null;
     const meta = metaOf(item);
-    return <View style={[s.row, (request || unread) && s.fresh]}>
+    return <View style={[s.row, (request || unread) && s.fresh, !person.username && s.bare]}>
       <View style={s.heading}>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[s.avatar, { backgroundColor: tints[parseInt(person.id.slice(-2), 16) % tints.length] }]}>
           <Text maxFontSizeMultiplier={1.3} style={s.initial}>{Array.from(name)[0]?.toUpperCase()}</Text>
@@ -90,10 +108,9 @@ export function NotificationList({ connections, act, header }: { connections: Co
         <Button label="Accept" accessibilityLabel={'Accept request from ' + name} primary disabled={blocked} onPress={() => act(person.id, { action: 'accept', ...request })} />
         <Button label="Decline" accessibilityLabel={'Decline request from ' + name} disabled={blocked} onPress={() => act(person.id, { action: 'decline', ...request })} />
       </View>}
-      <View style={s.links}>
-        {person.username && <Link label="View profile" accessibilityLabel={'View profile of ' + name} onPress={() => router.push({ pathname: '/profile/[username]', params: { username: person.username! } })} />}
-        {unread && <Link label="Mark as read" accessibilityLabel={'Mark as read, notification from ' + name} disabled={blocked} onPress={() => markRead(item)} />}
-      </View>
+      {person.username && <View style={s.links}>
+        <Link label="View profile" accessibilityLabel={'View profile of ' + name} onPress={() => router.push({ pathname: '/profile/[username]', params: { username: person.username! } })} />
+      </View>}
     </View>;
   }
 
@@ -101,6 +118,7 @@ export function NotificationList({ connections, act, header }: { connections: Co
   const failure = error ?? listError;
   // `refreshing` stays false: a pull clears the list and shows the placeholder rows instead of a second spinner.
   return <FlatList data={items} keyExtractor={item => item.id} renderItem={renderItem} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={3}
+    extraData={readHere} viewabilityConfigCallbackPairs={viewability}
     contentContainerStyle={s.list} refreshing={false} onRefresh={retry}
     ListHeaderComponent={<View>
       {header}
@@ -122,9 +140,9 @@ function Button({ label, accessibilityLabel = label, disabled = false, primary =
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} hitSlop={4} onPress={onPress}
     style={({ pressed }) => [s.button, primary && s.primary, disabled && s.disabled, pressed && s.pressed]}><Text style={[s.buttonText, primary && s.primaryText]}>{label}</Text></Pressable>;
 }
-function Link({ label, accessibilityLabel, disabled = false, onPress }: PressProps) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled }} disabled={disabled} hitSlop={6} onPress={onPress}
-    style={({ pressed }) => [s.link, disabled && s.disabled, pressed && s.pressed]}><Text style={s.linkText}>{label}</Text></Pressable>;
+function Link({ label, accessibilityLabel, onPress }: PressProps) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={6} onPress={onPress}
+    style={({ pressed }) => [s.link, pressed && s.pressed]}><Text style={s.linkText}>{label}</Text></Pressable>;
 }
 
 const s = darkPilotStyles(StyleSheet.create({
@@ -147,7 +165,7 @@ const s = darkPilotStyles(StyleSheet.create({
   body: { color: theme.text, fontSize: 13, lineHeight: 18, marginTop: 2 }, read: { color: theme.muted },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 }, metaStacked: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   time: { color: theme.muted, fontSize: 12, lineHeight: 20 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent }, dotSpace: { width: 8, height: 8 },
   answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   button: { flexGrow: 1, flexBasis: 120, minHeight: 40, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: theme.border },
   buttonText: { color: theme.text, fontSize: 13, lineHeight: 20, fontWeight: '600', textAlign: 'center' },

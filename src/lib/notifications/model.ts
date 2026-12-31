@@ -46,16 +46,17 @@ export function createPromptMemory(storage: PushStorage, now: () => number = Dat
   };
 }
 
-/** Any tap, whatever its data, opens Notifications once. Nothing in the payload is followed. */
-export function createTapHandler(open: () => void, last?: { read: () => Promise<string | null>; save: (id: string) => Promise<void> }) {
+/** Each tap opens once. Its data is handed on unread: the caller decides what it may open. */
+export function createTapHandler(open: (data: unknown) => void, last?: { read: () => Promise<string | null>; save: (id: string) => Promise<void> }) {
   const seen = new Set<string>();
   return (tap: NotificationTap | null | undefined, coldStart = false) => {
     if (!tap) return;
     const id = tap.notification?.request?.identifier;
-    if (!id) { open(); return; }
+    const data = tap.notification?.request?.content?.data;
+    if (!id) { open(data); return; }
     if (seen.has(id)) return;
     seen.add(id);
-    const go = () => { void last?.save(id); open(); };
+    const go = () => { void last?.save(id); open(data); };
     // The system can hand over an old tap again when the app starts.
     if (coldStart && last) void last.read().then(previous => { if (previous !== id) go(); });
     else go();
