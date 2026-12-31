@@ -24,7 +24,9 @@ const place = { name: 'Selected town', label: 'Selected town, Region', latitude:
 const valid = () => ({ ...model.newForm(id), title: ' Journey ', destination: { ...place }, traveler: 'solo', days: '3', stops: model.addStop([], place, stopId) });
 test('creation requires title, a real selected destination, traveler type and bounded duration', () => {
   assert.equal(model.validateForm(valid(), 'draft'), null);
-  for (const patch of [{ title: '' }, { title: 'x'.repeat(201) }, { destination: null }, { destination: { ...place, latitude: NaN } }, { traveler: '' }, { days: '' }, { days: '366' }, { days: '0' }, { days: '1.2' }, { description: 'x'.repeat(5001) }]) assert.ok(model.validateForm({ ...valid(), ...patch }, 'draft'));
+  for (const patch of [{ title: '' }, { title: 'x'.repeat(201) }, { destination: { ...place, latitude: NaN } }, { traveler: '' }, { days: '' }, { days: '366' }, { days: '0' }, { days: '1.2' }, { description: 'x'.repeat(5001) }]) assert.ok(model.validateForm({ ...valid(), ...patch }, 'draft'));
+  assert.equal(model.validateForm({ ...valid(), destination: null }, 'draft'), null);
+  assert.equal(model.validateForm({ ...valid(), destination: null }, 'published'), 'Search and select a destination.');
 });
 test('private drafts may have zero stops or paired null coordinates; publishing requires located stops', () => {
   const form = valid(); form.stops = [];

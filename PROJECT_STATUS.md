@@ -1,3 +1,11 @@
+## Create a journey without choosing a destination first - 2026-12-31
+
+Local on feature/create-without-destination from origin/develop (owner request). The + screen asks only who is travelling and for how many days. The private draft is called "Journey N"; at the first save with a located stop, that stop gives the destination and the title "<stop> journey". Typed titles are kept. The first publish opens "Ready to publish?" with an editable title and place; republishing keeps its old confirmation. A failed publish keeps the edited words. Buddy re-checks his place when the + page layout changes, so he no longer stands on the Family button. Needs the save_journey change from web PR #78, live since 2026-12-31.
+
+Privacy: published coordinates are publicly readable, so when the stop behind the destination is deleted or its pin moves, the destination drops that point and takes the first located stop instead. A place name the user typed is kept. A home that is still a stop when publishing stays public, like any stop.
+
+Checks: full suite, typecheck and lint pass; one independent review. On one Android phone in the development app: the + screen and the publish sheet were seen, and the owner created a draft. Not checked on a phone: publishing from the sheet, large text, TalkBack.
+
 ## Direct flights and Buddy's photos on Home - 2026-12-31
 
 Local on feature/globe-near-journeys from origin/develop (owner request). Choosing another journey on Home now flies straight there when it is under 1,500 km from the current map position; farther journeys, and Locate on the same journey, still zoom out to the full globe first. While Buddy runs to the next stop, that stop's photo grows from its pin (42 to 76 dp), holds, and is back at pin size when he arrives; the first stop and stops without a photo do not grow. No layout, backend, data or dependency change.

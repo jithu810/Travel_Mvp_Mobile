@@ -7,7 +7,7 @@ import { StopArt } from '@/components/art/journey-art';
 import { artSeed } from '@/lib/art/journey-art';
 import { DraftRouteIllustration } from '@/components/create/draft-route-illustration';
 import { useBuddyCelebration, useBuddyScreen } from '@/hooks/use-journey-buddy';
-import { useBuddyProtectedBounds, useBuddyScroll } from '@/hooks/use-buddy-geometry';
+import { useBuddyProtectedBounds, useBuddyScroll, useBuddyRemeasure } from '@/hooks/use-buddy-geometry';
 import { StatusBar } from 'expo-status-bar';
 import { SwipeAction } from '@/components/journey/swipe-journey-start';
 import { MemoryDeck } from '@/components/create/memory-deck';
@@ -30,7 +30,8 @@ import { safePhoto } from '@/lib/discovery/model';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { CreateJourneyHeader } from '@/components/create/create-journey-header';
 import { QuickJourneySetup } from '@/components/create/quick-journey-setup';
-import { selectDestination, suggestedTitle } from '@/lib/create/editor-model';
+import { fillDestination, nextAutomaticTitle, releaseDestination, selectDestination } from '@/lib/create/editor-model';
+import { PublishReviewSheet } from '@/components/create/publish-review-sheet';
 import { useCreationRecovery } from '@/hooks/use-creation-recovery';
 import type { Recovery } from '@/lib/create/recovery';
 import { useLoad } from '@/hooks/use-load';
@@ -44,7 +45,7 @@ import { Action, colors, Message, ScreenHeader, ui } from '@/components/discover
 import { JourneyMap } from '@/components/journey/map/journey-map';
 import { useSessionState } from '@/hooks/session-context';
 import { ScreenTermsGate, type TermsControlRef } from '@/components/safety/terms-gate';
-import { coordinates, createSaveController, moveStop, newForm, previewStops, validateForm, type CreateForm, type Place, type StopInput } from '@/lib/create/model';
+import { coordinates, createSaveController, moveStop, newForm, previewStops, slug, validateForm, type CreateForm, type StopInput } from '@/lib/create/model';
 import { loadEditableDraft, saveNewJourney } from '@/lib/create/queries';
 import { createStoryBuddyPlayback } from '@/lib/journey/story-buddy-playback';
 
@@ -85,7 +86,7 @@ export const DraftMap = memo(function DraftMap({ geometry, photos, thumbnails, s
     ? <RemixDraftMap geometry={geometry} selectedId={selectedId} onSelect={onSelect} active={active} topInset={topInset} />
     : <JourneyMap stops={stops} presentation="expanded" memoryPhotos={memoryPhotos} animateMemoryRoute={false} preserveEditorMarkers storyBuddy={active && playback ? playback : undefined} storyBuddySize={36} storyBuddyMotion="run" controlTopInset={topInset} selectedId={selectedId} onSelect={onSelect} />}</View>;
 });
-export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocus, dismissSearchVersion = 0, keyboardOpen = false, termsRef }: { termsRef?: TermsControlRef; ownerId: string; initial?: CreateForm; onReload?: () => void; onDestinationFocus?: (place: Place | null) => void; dismissSearchVersion?: number; keyboardOpen?: boolean }) {
+export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = false, termsRef }: { termsRef?: TermsControlRef; ownerId: string; initial?: CreateForm; onReload?: () => void; keyboardOpen?: boolean }) {
   const router = useRouter(), navigation = useNavigation();
   const guidedMemory = useLocalSearchParams<{ guide?: string }>().guide === 'memory';
   const celebrate = useBuddyCelebration();
@@ -111,10 +112,13 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
   const allowExit = useRef(false);
   const [form, setForm] = useState<CreateForm>(() => initial ?? newForm(randomUUID()));
   const editingPublished = initial?.editingPublished === true;
-  const republishPrompt = useRef<object | null>(null);
-  const [republishReset, setRepublishReset] = useState(0);
-  const titleEdited = useRef(Boolean(initial));
-  useEffect(() => { if (!initial) onDestinationFocus?.(null); }, [initial, onDestinationFocus]);
+  // Token of the open publish confirmation (first-publish sheet or republish alert).
+  const publishPrompt = useRef<object | null>(null);
+  const [swipeReset, setSwipeReset] = useState(0);
+  const remeasureBuddy = useBuddyRemeasure();
+  const [review, setReview] = useState<{ token: object; current: unknown; generation: number; form: CreateForm } | null>(null);
+  const draftTitles = useRef<string[] | null>(null);
+  const keepDraftTitles = useCallback((titles: string[] | null) => { draftTitles.current = titles; }, []);
   const [dirty, setDirty] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -138,7 +142,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
   useEffect(() => { memoryOpening.current = Boolean(memoryEdit); }, [memoryEdit]);
   const [publishedId, setPublishedId] = useState<string | null>(null);
   const lock = useRef(false), focus = useRef({ active: false, generation: 0 });
-  useFocusEffect(useCallback(() => { focus.current.active = true; setEditorFocused(true); focus.current.generation++; return () => { republishPrompt.current = null; focus.current.active = false; setEditorFocused(false); focus.current.generation++; }; }, []));
+  useFocusEffect(useCallback(() => { focus.current.active = true; setEditorFocused(true); focus.current.generation++; return () => { if (publishPrompt.current) setSwipeReset(value => value + 1); publishPrompt.current = null; setReview(null); focus.current.active = false; setEditorFocused(false); focus.current.generation++; }; }, []));
   const localPhotos = useLocalPhotos();
   const photoBusy = localPhotos.busyKey !== null;
   const hasLocalPhotos = Object.keys(localPhotos.candidates).length > 0;
@@ -152,19 +156,18 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
     else delete pinned.editingPublished;
     return pinned;
   }
-  function change(patch: Partial<CreateForm>) { if (!disabled && !lock.current && !localPhotos.isBusy()) { setForm(current => withEditorMode({ ...current, ...patch })); setError(null); setMessage(null); setDirty(true); } }
+  function change(patch: Partial<CreateForm>) { if (!disabled && !lock.current && !localPhotos.isBusy()) { setForm(current => withEditorMode(releaseDestination(current, { ...current, ...patch }))); setError(null); setMessage(null); setDirty(true); } }
   const pathsKey = JSON.stringify([form.coverPath, ...form.stops.map(stop => stop.photoPath)].filter((path): path is string => !!path));
   const photos = useEditorPhotos(pathsKey,ownerId);
   const memoryPhotos = JSON.stringify(Object.fromEntries(form.stops.map(stop => [stop.id, localPhotos.candidates[stop.id]?.uri || (stop.photoPath ? stop.photoPath.startsWith('journey-media/') ? photos.data?.[stop.photoPath] || null : safePhoto(stop.photoPath) : null)])));
   const memoryThumbnails = JSON.stringify(Object.fromEntries(form.stops.map(stop => [stop.id, !localPhotos.candidates[stop.id] && stop.photoPath ? photos.data?.[thumbnailStoragePath(stop.photoPath) || ''] || null : null])));
   const latest = useRef({ form, memoryEdit, candidates: localPhotos.candidates, disabled, settingsOpen, coverOpen });
-  useBuddyScreen({ floating: true, suppressed: !editorFocused || disabled || settingsOpen || coverOpen || !!memoryEdit || keyboardOpen,
+  useBuddyScreen({ floating: true, suppressed: !editorFocused || disabled || settingsOpen || coverOpen || !!review || !!memoryEdit || keyboardOpen,
     canAddMemory: !!form.updatedAt && !publishedId && !disabled && form.stops.length < 50 }, { addMemory });
   useEffect(() => { latest.current = { form, memoryEdit, candidates: localPhotos.candidates, disabled, settingsOpen, coverOpen }; }, [form, memoryEdit, localPhotos.candidates, disabled, settingsOpen, coverOpen]);
   // Restore only refills the editor; the user still saves explicitly through the usual flow.
   function restoreRecovery(recovery: Recovery) {
     if (lock.current || localPhotos.isBusy()) return false;
-    titleEdited.current = !recovery.form.destination || recovery.form.title !== suggestedTitle(recovery.form.destination);
     setForm(withEditorMode(recovery.form)); setMemoryEdit(recovery.memoryEdit); setError(null); setMessage(null); setDirty(true);
     return true;
   }
@@ -225,6 +228,8 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
   async function save(status: 'draft' | 'published', snapshot = form, savingMemory = false, savingSettings = false) {
     if (lock.current || uncertain || localPhotos.isBusy()) return;
     snapshot = withEditorMode(snapshot);
+    if (!snapshot.updatedAt && !snapshot.title.trim()) snapshot = { ...snapshot, title: nextAutomaticTitle(draftTitles.current) };
+    snapshot = fillDestination(releaseDestination(form, snapshot));
     if (editingPublished && status === 'draft') {
       const issue = validateForm(snapshot, 'draft');
       if (issue) { setError(issue); return; }
@@ -236,7 +241,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
       return;
     }
     // Every server write and upload needs a current terms acceptance.
-    if (termsRef?.current.allowed?.() === false) { setRepublishReset(value => value + 1); return; }
+    if (termsRef?.current.allowed?.() === false) { setSwipeReset(value => value + 1); return; }
     lock.current = true; setBusy(true); setError(null); setMessage(null); setAttemptedStatus(status);
     const generation = focus.current.generation;
     const pendingPhotos = { ...localPhotos.candidates };
@@ -269,18 +274,21 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
   }
   const publishSave = useRef(save);
   useEffect(() => { publishSave.current = save; });
+  const consumePrompt = useCallback((token: object) => {
+    if (publishPrompt.current !== token) return false;
+    publishPrompt.current = null;
+    setReview(null);
+    setSwipeReset(value => value + 1);
+    return true;
+  }, []);
   const publish = useCallback(() => {
-    if (!editingPublished) { void publishSave.current('published'); return; }
-    if (republishPrompt.current || lock.current || !focus.current.active || lifetime.current.signal.aborted) return;
+    if (publishPrompt.current || lock.current || !focus.current.active || lifetime.current.signal.aborted) return;
     const dialog = {};
-    republishPrompt.current = dialog;
-    const consume = () => {
-      if (republishPrompt.current !== dialog) return false;
-      republishPrompt.current = null;
-      setRepublishReset(value => value + 1);
-      return true;
-    };
+    publishPrompt.current = dialog;
+    const consume = () => consumePrompt(dialog);
     const current = latest.current, generation = focus.current.generation;
+    // A first publish reviews the public title and place; a republish only confirms.
+    if (!editingPublished) { setReview({ token: dialog, current, generation, form: fillDestination(current.form) }); return; }
     Alert.alert('Republish journey?', 'Your changes will replace this journey’s published details and stops. The existing journey stays public until you confirm.', [
       { text: 'Keep editing', style: 'cancel', onPress: consume },
       { text: 'Republish', onPress: () => {
@@ -288,20 +296,31 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
         if (focus.current.active && focus.current.generation === generation && latest.current === current && !lock.current && !lifetime.current.signal.aborted) void publishSave.current('published');
       } },
     ], { cancelable: true, onDismiss: consume });
-  }, [editingPublished]);
+  }, [editingPublished, consumePrompt]);
+  function confirmPublish(title: string, place: string) {
+    const open = review, destination = open?.form.destination;
+    const nextTitle = title.trim(), name = place.trim();
+    if (!open || !nextTitle || !name || !consumePrompt(open.token)) return;
+    if (!destination || !focus.current.active || focus.current.generation !== open.generation || latest.current !== open.current || lock.current || lifetime.current.signal.aborted) return;
+    // Only the words change; the coordinates stay where they were.
+    const renamed = name !== destination.name.trim();
+    const reviewed = { ...open.form, title: nextTitle, ...(renamed ? { destination: { ...destination, name, label: name }, destinationSlug: slug(name) } : {}) };
+    // Keep the reviewed words in the editor, so a failed or interrupted publish does not lose them.
+    setForm(withEditorMode(reviewed)); setDirty(true);
+    void save('published', reviewed);
+  }
   function saveMemory(acknowledgeNear = false) {
     if (!memoryEdit || disabled || lock.current) return;
     try { void save('draft', memorySnapshot(form, memoryEdit, acknowledgeNear === true), true); }
     catch (failure) { const text = failure instanceof Error ? failure.message : 'Check this memory before saving.'; setNearError(failure instanceof NearMemoryError ? text : null); setError(text); }
   }
   if (!form.updatedAt) return <KeyboardAvoidingView style={{ flexShrink: 1, minHeight: 0 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={createStyles.quickPage}>
-      <QuickJourneySetup dismissSearchVersion={dismissSearchVersion} form={form} disabled={disabled} saving={busy} onTitle={title => { titleEdited.current = true; change({ title }); }}
-        onDestination={destination => { change(selectDestination(form, destination, titleEdited.current)); onDestinationFocus?.(destination); }} onChange={change} onStart={() => { void save('draft'); }} feedback={<>
+    <View onLayout={remeasureBuddy} style={createStyles.quickPage}>
+      <QuickJourneySetup form={form} disabled={disabled} saving={busy} onChange={change} onStart={() => { void save('draft'); }} feedback={<>
         {error && <Text accessibilityRole="alert" style={ui.body}>{error}</Text>}
         {uncertain && <><Text style={ui.body}>Save result unconfirmed. Check your drafts before retrying.</Text><Action label="Check Account drafts" onPress={() => router.push({ pathname: '/account', params: { collection: 'drafts' } })} /></>}
       </>} />
-      <DraftShortcuts ownerId={ownerId} keyboardHidden={keyboardOpen} />
+      <DraftShortcuts ownerId={ownerId} keyboardHidden={keyboardOpen} onTitles={keepDraftTitles} />
     </View>
   </KeyboardAvoidingView>;
   if (publishedId) return <View style={[ui.list, { gap: 18 }]}>
@@ -315,7 +334,8 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
     memoryOpening.current = true;
     const value = emptyMemory(randomUUID()); setError(null); setMessage(null); setMemoryEdit({ value, baseline: { ...value }, isNew: true });
   }
-  const readiness = publicationIssue(form);
+  // Judge readiness on what would be sent: a located stop supplies a missing destination.
+  const readiness = publicationIssue(fillDestination(form));
   // Guidance only: photos stay optional and never gate publishing.
   const photoHint = needsRemixPhotoHint(form.sourceId, form.stops, Object.keys(localPhotos.candidates));
   const selectedHasPhoto = Boolean((JSON.parse(memoryPhotos) as Record<string, string | null>)[selectedId || '']);
@@ -346,8 +366,8 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
   return <KeyboardAvoidingView onLayout={event => setEditorHeight(event.nativeEvent.layout.height)} style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     {editorFocused && <><StatusBar style="light" /><View pointerEvents="none" style={[createStyles.statusShade, { height: insets.top + 20, zIndex: 100 }]} /></>}
     <ScrollView {...scroll} scrollEnabled={!fitted} bounces={!fitted} showsVerticalScrollIndicator={!fitted} style={{ flex: 1 }} contentContainerStyle={[ui.list, fitted && { flexGrow: 1, flexBasis: 0 }, { gap: 10, paddingTop: 0, paddingBottom: fitted ? 0 : 12, paddingHorizontal: 16 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-    <DraftMap geometry={geometry} photos={memoryPhotos} thumbnails={memoryThumbnails} remix={!!form.sourceId} selectedId={selectedId} onSelect={setSelectedMemoryId} active={editorFocused && !settingsOpen && !coverOpen && !memoryEdit && !busy && !photoBusy && !keyboardOpen && !uncertain} height={previewHeight} topInset={insets.top} />
-      <MemoryDeck fitted={fitted} onMinimumHeight={setMinimumDeckHeight} emptyContent={firstStop} title={form.title} credit={form.sourceId ? <SourceAttribution key={form.sourceId} id={form.sourceId} variant="editor" /> : undefined} status={busy ? savePhase : photoBusy ? 'Preparing photo…' : uncertain ? 'Needs attention' : dirty ? 'Unsaved changes' : hasLocalPhotos ? 'Photos not saved' : editingPublished ? 'Published - edits stay on this device' : 'Saved privately'} leading={<Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/discover')} style={createStyles.heroBack}><Text accessible={false} style={createStyles.heroBackText}>‹</Text></Pressable>} stops={form.stops} selectedId={selectedId} onSelect={setSelectedMemoryId} active={editorFocused && !settingsOpen && !coverOpen && !memoryEdit && !busy && !photoBusy} actions={editorActions} renderMemory={(stop, index, cardWidth, swipe) => <MemoryRow deck fitted={fitted} textScale={window.fontScale} swipeHandlers={swipe?.handlers} canInteract={swipe?.canInteract} key={stop.id} fallback={form.sourceId ? <StopArt seed={artSeed(form.sourceId, form.stops)} stops={form.stops} index={index} name={stop.name} accessibilityLabel={'Stop art. ' + (stop.name || 'Unnamed stop')} /> : undefined} cardWidth={cardWidth} selected={selectedId === stop.id} stop={stop} index={index} total={form.stops.length} disabled={disabled}
+    <DraftMap geometry={geometry} photos={memoryPhotos} thumbnails={memoryThumbnails} remix={!!form.sourceId} selectedId={selectedId} onSelect={setSelectedMemoryId} active={editorFocused && !settingsOpen && !coverOpen && !review && !memoryEdit && !busy && !photoBusy && !keyboardOpen && !uncertain} height={previewHeight} topInset={insets.top} />
+      <MemoryDeck fitted={fitted} onMinimumHeight={setMinimumDeckHeight} emptyContent={firstStop} title={form.title} credit={form.sourceId ? <SourceAttribution key={form.sourceId} id={form.sourceId} variant="editor" /> : undefined} status={busy ? savePhase : photoBusy ? 'Preparing photo…' : uncertain ? 'Needs attention' : dirty ? 'Unsaved changes' : hasLocalPhotos ? 'Photos not saved' : editingPublished ? 'Published - edits stay on this device' : 'Saved privately'} leading={<Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/discover')} style={createStyles.heroBack}><Text accessible={false} style={createStyles.heroBackText}>‹</Text></Pressable>} stops={form.stops} selectedId={selectedId} onSelect={setSelectedMemoryId} active={editorFocused && !settingsOpen && !coverOpen && !review && !memoryEdit && !busy && !photoBusy} actions={editorActions} renderMemory={(stop, index, cardWidth, swipe) => <MemoryRow deck fitted={fitted} textScale={window.fontScale} swipeHandlers={swipe?.handlers} canInteract={swipe?.canInteract} key={stop.id} fallback={form.sourceId ? <StopArt seed={artSeed(form.sourceId, form.stops)} stops={form.stops} index={index} name={stop.name} accessibilityLabel={'Stop art. ' + (stop.name || 'Unnamed stop')} /> : undefined} cardWidth={cardWidth} selected={selectedId === stop.id} stop={stop} index={index} total={form.stops.length} disabled={disabled}
         localPhoto={!!localPhotos.candidates[stop.id]} photoThumbnail={!localPhotos.candidates[stop.id] && stop.photoPath ? photos.data?.[thumbnailStoragePath(stop.photoPath) || ''] || null : null} photo={localPhotos.candidates[stop.id]?.uri || (stop.photoPath ? stop.photoPath.startsWith('journey-media/') ? photos.data?.[stop.photoPath] || null : safePhoto(stop.photoPath) : null)}
         onEdit={() => { if (!disabled && !lock.current && !localPhotos.isBusy()) { setSelectedMemoryId(stop.id); setError(null); setMemoryEdit({ value: { ...stop }, baseline: { ...stop }, isNew: false }); } }}
         onPhotoError={photos.refreshPreview} onMove={offset => change({ stops: moveStop(form.stops, index, offset) })} onRemove={() => removeMemory(stop)} />} />
@@ -364,7 +384,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
       {form.stops.length === 0 ? <Text style={createStyles.emptyGuidance}>Add a stop to start building your journey.</Text> : <>
       {(readiness || uncertain || busy) && <Text accessibilityLiveRegion="polite" style={createStyles.publishReason}>{readiness || (uncertain ? 'Check the save result before retrying.' : savePhase)}</Text>}
       <Text style={createStyles.photoHint}>{editingPublished ? 'Review your edits. Swipe below to republish.' : 'Swipe cards to review. Swipe below to publish.'}</Text>
-      <SwipeAction active={editorFocused && !settingsOpen && !coverOpen && !memoryEdit && !disabled && !readiness} onComplete={publish} label={editingPublished ? 'Swipe to republish journey' : 'Swipe to publish journey'} accessibilityLabel={editingPublished ? 'Republish Journey' : 'Publish Journey'} hint={editingPublished ? 'Update your published journey' : 'Make this journey public'} accessibilityHint={editingPublished ? 'Swipe right or double tap, then confirm Republish to update your published journey.' : 'Swipe right or double tap to publish this journey and its photos publicly.'} openingLabel={editingPublished ? "Preparing to republish" : "Preparing to publish…"} resetKey={JSON.stringify([ownerId, form, localPhotos.candidates, uncertain, republishReset])} /></>}
+      <SwipeAction active={editorFocused && !settingsOpen && !coverOpen && !review && !memoryEdit && !disabled && !readiness} onComplete={publish} label={editingPublished ? 'Swipe to republish journey' : 'Swipe to publish journey'} accessibilityLabel={editingPublished ? 'Republish Journey' : 'Publish Journey'} hint={editingPublished ? 'Update your published journey' : 'Make this journey public'} accessibilityHint={editingPublished ? 'Swipe right or double tap, then confirm Republish to update your published journey.' : 'Swipe right or double tap to review the public title and place before publishing.'} openingLabel={editingPublished ? "Preparing to republish" : "Preparing to publish…"} resetKey={JSON.stringify([ownerId, form, localPhotos.candidates, uncertain, swipeReset])} /></>}
     </View>
     {coverOpen && <Modal visible transparent animationType={reduceMotion ? 'none' : 'slide'} onRequestClose={() => { if (!lock.current && !localPhotos.isBusy()) setCoverOpen(false); }}>
       <SafeAreaView style={createStyles.settingsOverlay}><KeyboardAvoidingView behavior="padding" style={createStyles.settingsAvoid}><View style={createStyles.settingsPanel} accessibilityViewIsModal>
@@ -389,6 +409,7 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
         </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>}
+    {review && <PublishReviewSheet title={review.form.title} place={review.form.destination?.name ?? ''} reduceMotion={reduceMotion} onPublish={confirmPublish} onClose={() => { consumePrompt(review.token); }} />}
     {memoryEdit && <MemoryEditorSheet key={memoryEdit.value.id} value={memoryEdit.value} isNew={memoryEdit.isNew} proximity={form.destination} busy={busy} savingLabel={savePhase} preparingPhoto={photoBusy} blocked={uncertain} error={error} nearWarning={nearError !== null && nearError === error}
       onChange={patch => { if (!disabled && !lock.current && !localPhotos.isBusy()) { setMemoryEdit(current => current ? { ...current, value: { ...current.value, ...patch } } : null); setError(null); } }}
       photoControl={<PhotoField memorySheet label="Memory photo" candidate={localPhotos.candidates[memoryEdit.value.id]} savedUri={memoryEdit.value.photoPath ? memoryEdit.value.photoPath.startsWith('journey-media/') ? photos.data?.[memoryEdit.value.photoPath] : safePhoto(memoryEdit.value.photoPath) : null}
@@ -397,13 +418,16 @@ export function NewJourneyEditor({ ownerId, initial, onReload, onDestinationFocu
   </KeyboardAvoidingView>;
 }
 
-export function DraftShortcuts({ ownerId, keyboardHidden = false }: { ownerId: string; keyboardHidden?: boolean }) {
+export function DraftShortcuts({ ownerId, keyboardHidden = false, onTitles }: { ownerId: string; keyboardHidden?: boolean; onTitles?: (titles: string[] | null) => void }) {
   const protection = useBuddyProtectedBounds(), scroll = useBuddyScroll();
   const router = useRouter();
   const loader = useCallback((signal: AbortSignal) => loadPrivateDrafts(ownerId, signal), [ownerId]);
   const drafts = useLoad(loader);
   const refresh = drafts.refresh;
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+  // Shares this one load with the automatic "Journey N" title.
+  const loaded = drafts.error ? null : drafts.data;
+  useEffect(() => { onTitles?.(loaded ? loaded.map(draft => draft.title) : null); }, [loaded, onTitles]);
   const [historyWidth, setHistoryWidth] = useState(0);
   const cardWidth = Math.max(0, Math.min(320, (historyWidth || 280) - 24));
   return <View {...protection} style={keyboardHidden ? [createStyles.history, { display: 'none' }] : createStyles.history} accessibilityElementsHidden={keyboardHidden} onLayout={event => { protection.onLayout(); setHistoryWidth(event.nativeEvent.layout.width); }}>
@@ -436,11 +460,8 @@ function DraftEditorEntry({ id, ownerId, keyboardOpen, editingPublished = false,
 export default function CreateScreen() {
   const router = useRouter(), auth = useSessionState(), prompted = useRef(false);
   const terms = useRef({});
-  const [focus, setFocus] = useState<{ ownerId: string | undefined; place: Place | null; version: number } | null>(null);
-  const [dismissSearchVersion, setDismissSearchVersion] = useState(0), [keyboardOpen, setKeyboardOpen] = useState(false);
-  const userId = auth.session?.user.id;
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   useBuddyScreen({ floating: true, suppressed: auth.loading || !auth.session || keyboardOpen });
-  const focusDestination = useCallback((place: Place | null) => setFocus(current => ({ ownerId: userId, place, version: (current?.version || 0) + 1 })), [userId]);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true)), hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
     return () => { show.remove(); hide.remove(); };
@@ -452,11 +473,11 @@ export default function CreateScreen() {
   useFocusEffect(useCallback(() => {
     if (!auth.loading && !auth.session && !prompted.current) { prompted.current = true; router.push({ pathname: '/auth', params: { context: 'create' } }); }
   }, [auth.loading, auth.session, router]));
-  return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><Stack.Screen options={{ statusBarStyle: 'light' }} /><View style={ui.page} onTouchStart={!draftId ? () => setDismissSearchVersion(n => n + 1) : undefined}>{draftId ? (!auth.session || auth.loading) && <SafeAreaView edges={['top']}><ScreenHeader title="Your journey" back compact /></SafeAreaView> : <CreateJourneyHeader destination={focus?.ownerId === userId ? focus?.place : null} destinationVersion={focus?.version} keyboardOpen={keyboardOpen} />}
-    {params.guide === 'memory' && !auth.loading && auth.session && <FirstOutcomeHint key={draftId ?? 'new'} title={draftId ? 'Add your first memory' : 'Start with the journey behind your memory'}>{draftId ? 'Add a stop to your journey. Give the moment a name or note, then save your changes when ready. A photo and location are optional.' : 'Choose a destination and title, then create a private journey. You can add your first memory next. Photos are optional; nothing is saved until you choose to save.'}</FirstOutcomeHint>}
+  return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><Stack.Screen options={{ statusBarStyle: 'light' }} /><View style={ui.page}>{draftId ? (!auth.session || auth.loading) && <SafeAreaView edges={['top']}><ScreenHeader title="Your journey" back compact /></SafeAreaView> : <CreateJourneyHeader keyboardOpen={keyboardOpen} />}
+    {params.guide === 'memory' && !auth.loading && auth.session && <FirstOutcomeHint key={draftId ?? 'new'} title={draftId ? 'Add your first memory' : 'Start with the journey behind your memory'}>{draftId ? 'Add a stop to your journey. Give the moment a name or note, then save your changes when ready. A photo and location are optional.' : 'Say who is travelling and for how many days, then create a private journey. You can add your first memory next. Photos are optional; nothing is saved until you choose to save.'}</FirstOutcomeHint>}
     {auth.loading ? <ActivityIndicator color={appTheme.accent} /> : !auth.session ? <View style={ui.list}><Message title="Make your next chapter" body="Sign in to create a journey. Nothing is created until you save or publish." retry={() => router.push({ pathname: '/auth', params: { context: 'create' } })} action="Sign in to create" /></View>
       : draftId ? <DraftEditorEntry termsRef={terms} key={auth.session.user.id + ':' + draftId + ':' + editingPublished} id={draftId} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} editingPublished={editingPublished} />
-        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} onDestinationFocus={focusDestination} dismissSearchVersion={dismissSearchVersion} keyboardOpen={keyboardOpen} />}
+        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} />}
     {!auth.loading && auth.session && <ScreenTermsGate key={'terms-' + auth.session.user.id} userId={auth.session.user.id} controlRef={terms} />}
   </View></SafeAreaView>;
 }

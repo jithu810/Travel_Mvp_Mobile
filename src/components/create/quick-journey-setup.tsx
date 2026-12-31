@@ -9,8 +9,8 @@ import { ScrollView, Pressable, StyleSheet, Text, TextInput, View } from 'react-
 import { Action, colors } from '../discovery/ui';
 import { PlacePicker, formStyles } from './place-picker';
 import type { CreateForm, Place } from '@/lib/create/model';
-export function QuickJourneySetup({ form, disabled, editing = false, saving = false, feedback, dismissSearchVersion = 0, onTitle, onDestination, onChange, onStart }: {
-  form: CreateForm; disabled: boolean; editing?: boolean; saving?: boolean; feedback?: ReactNode; dismissSearchVersion?: number; onTitle: (title: string) => void; onDestination: (place: Place) => void;
+export function QuickJourneySetup({ form, disabled, editing = false, saving = false, feedback, onTitle, onDestination, onChange, onStart }: {
+  form: CreateForm; disabled: boolean; editing?: boolean; saving?: boolean; feedback?: ReactNode; onTitle?: (title: string) => void; onDestination?: (place: Place) => void;
   onChange: (patch: Partial<CreateForm>) => void; onStart: () => void;
 }) {
   const days = Number(form.days);
@@ -22,15 +22,15 @@ export function QuickJourneySetup({ form, disabled, editing = false, saving = fa
   const moreDisabled = disabled || !Number.isInteger(days) || days >= 365 || days < 1;
   return <View {...protection} style={editing ? [s.setup, s.editSetup] : s.setup}>
     <ScrollView {...scroll} accessibilityLabel="Journey setup controls" style={s.controls} contentContainerStyle={s.controlContent} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-    <View style={editing ? [s.destinationCard, s.editSurface] : s.destinationCard}>
-    <PlacePicker label="Destination" compact premium memorySheet={editing} embeddedSuggestions dismissVersion={dismissSearchVersion} destinationOnly autoSuggest disabled={disabled} onSelect={(place, query) => setPin({ latitude: place.latitude, longitude: place.longitude, name: query })} />
-    {pin && <PinDropSheet initial={pin} initialName={pin.name} onCancel={() => setPin(null)} onConfirm={place => { setPin(null); onDestination(place); }} />}
+    {editing && <View style={[s.destinationCard, s.editSurface]}>
+    <PlacePicker label="Destination" compact premium memorySheet embeddedSuggestions destinationOnly autoSuggest disabled={disabled} onSelect={(place, query) => setPin({ latitude: place.latitude, longitude: place.longitude, name: query })} />
+    {pin && <PinDropSheet initial={pin} initialName={pin.name} onCancel={() => setPin(null)} onConfirm={place => { setPin(null); onDestination?.(place); }} />}
     {form.destination && <View accessibilityLiveRegion="polite" style={s.selectedPlace}><Text style={s.placeName} numberOfLines={1} accessibilityLabel={form.destination.label}>{form.destination.label}</Text></View>}
-    </View>
+    </View>}
     <View style={editing ? [s.detailsCard, s.editSurface] : s.detailsCard}>
-    <View style={s.field}>
-      <TextInput placeholderTextColor={appTheme.muted} selectionColor={appTheme.accent} keyboardAppearance="dark" accessibilityLabel="Journey title" value={form.title} onChangeText={onTitle} editable={!disabled} maxLength={200} placeholder="Your journey title" style={[formStyles.input, editing ? [s.titleInput, s.editInput] : s.titleInput]} />
-    </View>
+    {editing && <View style={s.field}>
+      <TextInput placeholderTextColor={appTheme.muted} selectionColor={appTheme.accent} keyboardAppearance="dark" accessibilityLabel="Journey title" value={form.title} onChangeText={onTitle} editable={!disabled} maxLength={200} placeholder="Your journey title" style={[formStyles.input, s.titleInput, s.editInput]} />
+    </View>}
     <View style={s.field}><Text style={[formStyles.label, editing && s.editLabel]}>Who’s travelling? · required</Text>
       <View style={s.choices}>{(['solo', 'couple', 'friends', 'family'] as const).map(type => <Pressable key={type} accessibilityRole="button" accessibilityLabel={type}
         accessibilityState={{ selected: form.traveler === type, disabled }} disabled={disabled} onPress={() => onChange({ traveler: type })}

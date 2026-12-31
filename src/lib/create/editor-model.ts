@@ -5,6 +5,40 @@ export function suggestedTitle(destination: Place) { return (destination.name + 
 export function selectDestination(form: CreateForm, destination: Place, titleEdited: boolean): CreateForm {
   return { ...form, destination, destinationSlug: slug(destination.name), title: titleEdited ? form.title : suggestedTitle(destination) };
 }
+/** "Journey N" with the lowest N no loaded draft uses; "New journey" when drafts are unknown. */
+export function nextAutomaticTitle(titles: readonly string[] | null) {
+  if (!titles) return 'New journey';
+  const used = new Set(titles);
+  let number = 1;
+  while (used.has('Journey ' + number)) number++;
+  return 'Journey ' + number;
+}
+export function isAutomaticTitle(form: CreateForm) {
+  return /^Journey [1-9]\d*$/.test(form.title) || form.title === 'New journey'
+    || !!form.destination && form.title === suggestedTitle(form.destination);
+}
+/** Takes a missing destination from the first located, named stop. An existing one is never replaced. */
+export function fillDestination(form: CreateForm): CreateForm {
+  if (form.destination) return form;
+  const stop = form.stops.find(item => coordinates(item.latitude, item.longitude) && item.name.trim());
+  if (!stop) return form;
+  const name = stop.name.trim();
+  const destination: Place = { name, label: name, latitude: stop.latitude!, longitude: stop.longitude!, mapboxId: null };
+  return selectDestination(form, destination, !isAutomaticTitle(form));
+}
+/** Published coordinates are public: a destination must not keep the point of a stop that was removed or moved.
+ * A place name the user typed is kept; a name taken from that stop goes with it. */
+export function releaseDestination(before: CreateForm, after: CreateForm): CreateForm {
+  const { destination } = after;
+  if (!destination) return after;
+  const here = (stop: StopInput) => stop.latitude === destination.latitude && stop.longitude === destination.longitude;
+  const left = before.stops.filter(here);
+  if (!left.length || after.stops.some(here)) return after;
+  const title = after.title === suggestedTitle(destination) ? 'New journey' : after.title;
+  const next = fillDestination({ ...after, destination: null, destinationSlug: undefined, title });
+  if (!next.destination || left.some(stop => stop.name.trim() === destination.name)) return next;
+  return { ...after, destination: { ...destination, latitude: next.destination.latitude, longitude: next.destination.longitude, mapboxId: null } };
+}
 function nullableText(value: unknown, limit: number): value is string | null {
   return value === null || typeof value === 'string' && value.length <= limit;
 }
