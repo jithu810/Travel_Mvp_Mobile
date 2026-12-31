@@ -167,7 +167,9 @@ export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = fa
   const memoryPhotos = JSON.stringify(Object.fromEntries(form.stops.map(stop => [stop.id, localPhotos.candidates[stop.id]?.uri || (stop.photoPath ? stop.photoPath.startsWith('journey-media/') ? photos.data?.[stop.photoPath] || null : safePhoto(stop.photoPath) : null)])));
   const memoryThumbnails = JSON.stringify(Object.fromEntries(form.stops.map(stop => [stop.id, !localPhotos.candidates[stop.id] && stop.photoPath ? photos.data?.[thumbnailStoragePath(stop.photoPath) || ''] || null : null])));
   const latest = useRef({ form, memoryEdit, candidates: localPhotos.candidates, disabled, settingsOpen, coverOpen });
-  useBuddyScreen({ floating: true, suppressed: !editorFocused || disabled || settingsOpen || coverOpen || !!review || !!memoryEdit || keyboardOpen,
+  // While a new journey is being created Buddy stays on the globe to say "Let's go!".
+  const creating = settingUp && busy && !uncertain && !photoBusy;
+  useBuddyScreen({ floating: true, suppressed: !editorFocused || (disabled && !creating) || settingsOpen || coverOpen || !!review || !!memoryEdit || keyboardOpen,
     canAddMemory: !!form.updatedAt && !publishedId && !disabled && form.stops.length < 50 }, { addMemory });
   useEffect(() => { latest.current = { form, memoryEdit, candidates: localPhotos.candidates, disabled, settingsOpen, coverOpen }; }, [form, memoryEdit, localPhotos.candidates, disabled, settingsOpen, coverOpen]);
   // Restore only refills the editor; the user still saves explicitly through the usual flow.

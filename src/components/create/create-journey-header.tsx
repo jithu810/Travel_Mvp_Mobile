@@ -17,7 +17,7 @@ export function CreateJourneyHeader({ destination = null, destinationVersion = 0
   const bannerHeight = topInset + (keyboardOpen ? 72 : Math.max(112, Math.min(240, width * 0.62, height - topInset - 590)));
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   // null until the globe is ready, then whether it is turning.
-  const [turning, setTurning] = useState<boolean | null>(null);
+  const [turning, setTurning] = useState<boolean | null>(null), [helping, setHelping] = useState(false);
   const layout = guide && !destination && !keyboardOpen && viewport.height > 0 ? guideLayout(viewport.height, topInset) : null;
   return <View style={[s.hero, { height: bannerHeight, flexGrow: keyboardOpen ? 0 : 1 }]} onLayout={event => {
     const { width, height } = event.nativeEvent.layout;
@@ -25,10 +25,10 @@ export function CreateJourneyHeader({ destination = null, destinationVersion = 0
   }}>
     <View style={StyleSheet.absoluteFill}>
       {viewport.width > 0 && viewport.height > 0 && <DiscoveryGlobe preview destinationMode={!layout} destination={destination} destinationVersion={destinationVersion}
-        points={points} route={route} onOpen={noOpen} viewport={viewport} headerInset={topInset} bottomInset={0} selectionId={null} locateVersion={0} sheetInteracting={!layout}
+        points={points} route={route} onOpen={noOpen} viewport={viewport} headerInset={topInset} bottomInset={0} selectionId={null} locateVersion={0} sheetInteracting={!layout || helping}
         walkTop={layout?.paddingTop} walkRequest={guide && layout ? guideRequest(guide) : undefined} onTurning={setTurning} />}
     </View>
-    {guide && layout && turning !== null && <CreateGuideScene guide={guide} turning={turning} top={layout.sceneTop} />}
+    {guide && layout && turning !== null && <CreateGuideScene guide={guide} turning={turning} top={layout.sceneTop} onHelping={setHelping} />}
     <View pointerEvents="none" testID="create-status-shade" style={[s.statusShade, { height: topInset + 12 }]} />
   </View>;
 }
