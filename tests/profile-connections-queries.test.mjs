@@ -71,3 +71,8 @@ test('invalid mutation has no RPC; stale revisions are explicit and no retry occ
   const h=harness();await assert.rejects(h.port().write(peer,{action:'accept',requestId:request,expectedRevision:0},signal()),/Invalid/);assert.equal(h.calls.length,0);
   const stale=harness({error:{code:'40001'}});await assert.rejects(stale.port().write(peer,{action:'follow',enabled:true,expectedRevision:0},signal()),/changed/);assert.equal(stale.calls.length,1);
 });
+test('names are limited by characters, not UTF-16 length: 80 emoji load, more than 100 characters fail',async()=>{
+  const named=displayName=>harness({data:{items:[{...item,person:{...item.person,displayName}}],nextCursor:null}}).port().list('following',null,signal());
+  assert.equal((await named('😀'.repeat(80))).items[0].person.displayName,'😀'.repeat(80));
+  await assert.rejects(named('😀'.repeat(101)),/verify connections/);await assert.rejects(named('a'.repeat(101)),/verify connections/);
+});
