@@ -8,7 +8,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { selectedJourneyId, worldCamera, type DiscoveryPoints } from '@/lib/discovery/map';
 import { discoveryPadding, locateCamera, locateDuration, maxDiscoveryZoom, type Viewport } from '@/lib/discovery/camera';
-import { createLocateTransition, cinematicLocateDuration } from '@/lib/discovery/locate-transition';
+import { createLocateTransition, cinematicLocateDuration, needsWorldView } from '@/lib/discovery/locate-transition';
 import { createIdleMotion } from '@/lib/discovery/idle-motion';
 import { nextGlobeStyle, globeLogoPosition, globeAttributionPosition, worldCountryLabels, type GlobeStyle } from '@/lib/discovery/globe-style';
 import { colors } from '../ui';
@@ -35,6 +35,7 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
   const camera = useRef<Camera>(null);
   const [nearby, setNearby] = useState<NearbyPoint[]>([]);
   const zoom = useRef(0);
+  const center = useRef<number[] | null>(null);
   const nearbyPoints = useMemo(() => points.features.map(p => ({ id: String(p.id), name: p.properties.name, coordinate: p.geometry.coordinates })), [points]);
   const mapTouch = useRef(false);
   const destinationFramed = useRef<{ key: string; layout: string } | null>(null);
@@ -118,9 +119,11 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
       destination = { padding }; // Panel-only changes preserve the user's center, zoom and orientation.
     }
     if (selectionId && target && requestKey) {
-      const newRequest = located.current?.id !== selectionId || located.current.version !== locateVersion;
+      const newJourney = located.current?.id !== selectionId;
+      // Locating the same journey again keeps the globe view; a nearby new journey skips it.
+      const viaWorld = newJourney ? needsWorldView(center.current, target.centerCoordinate) : located.current?.version !== locateVersion;
       motion.pause(cinematicLocateDuration);
-      transition.run(requestKey, target, newRequest);
+      transition.run(requestKey, target, viaWorld);
       located.current = { id: selectionId, version: locateVersion };
     } else {
       transition.cancel();
@@ -159,6 +162,7 @@ export const NativeGlobe = memo(function NativeGlobe({ points, route, onOpen, re
   }, [points, nearbyPoints, ready, focused, appActive, transition, motion, reduceMotion, onOpen]);
   const observe = useCallback((state: MapState, idle = false) => {
     zoom.current = state.properties.zoom;
+    center.current = state.properties.center;
     if (!idle && mapTouch.current && state.gestures.isGestureActive) { setTravel(null); transition.cancel(); }
     if (idle && onCenterChange) {
       const center = state.properties.center;

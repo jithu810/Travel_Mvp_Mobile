@@ -207,7 +207,7 @@ test('nearby fitted markers project inside the exposed area for both panel state
   }
 });
 
-const { createLocateTransition, cinematicLocateDuration } = require(join(output, 'lib/discovery/locate-transition.js'));
+const { createLocateTransition, cinematicLocateDuration, needsWorldView } = require(join(output, 'lib/discovery/locate-transition.js'));
 function locateHarness() {
   const commands = [], timers = new Map(); let sequence = 0;
   const transition = createLocateTransition(command => commands.push(command), {
@@ -476,4 +476,24 @@ test('a touch before the limit restarts the 60 s budget', () => {
   h.clock.advance(idleDelay + 55000);
   assert.ok(h.moves.length - before >= 12, 'a fresh minute of rotation after the touch');
   h.motion.dispose();
+});
+
+test('Only far journeys go through the globe view', () => {
+  const goa = [73.8, 15.5], kochi = [76.3, 9.9], delhi = [77.2, 28.6], tokyo = [139.7, 35.7];
+  assert.equal(needsWorldView(goa, goa), false);
+  assert.equal(needsWorldView(goa, kochi), false);
+  assert.equal(needsWorldView(kochi, delhi), true);
+  assert.equal(needsWorldView(goa, tokyo), true);
+  assert.equal(needsWorldView([179.5, -17], [-179.5, -17]), false, 'near across the date line');
+  assert.equal(needsWorldView(null, goa), true);
+  assert.equal(needsWorldView([NaN, 0], goa), true);
+});
+
+test('A nearby journey flies straight there, also when it replaces an unfinished globe flight', () => {
+  const commands = [], fit = locateCamera(points([[73.8, 15.5]]), viewport, 260);
+  const transition = createLocateTransition(command => commands.push(command), { set: () => 1, clear: () => {} });
+  transition.select('A:1'); transition.run('A:1', fit);
+  transition.select('B:1'); assert.equal(transition.run('B:1', fit, false), true);
+  assert.deepEqual(commands.map(c => c.animationMode), ['easeTo', 'flyTo']);
+  assert.deepEqual(commands[1].centerCoordinate, fit.centerCoordinate);
 });
