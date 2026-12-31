@@ -8,6 +8,15 @@ export const worldExitDuration = 800;
 export const worldPauseDuration = 200;
 export const journeyEnterDuration = 1350;
 export const cinematicLocateDuration = worldExitDuration + worldPauseDuration + journeyEnterDuration;
+export const worldViewDistanceKm = 1500;
+/** Far journeys fly out to the globe first; near ones go straight there. Unknown start = globe. */
+export function needsWorldView(from: readonly number[] | null, to: readonly number[]) {
+  if (!from || ![from[0], from[1], to[0], to[1]].every(Number.isFinite)) return true;
+  const radians = Math.PI / 180;
+  const h = Math.sin((to[1] - from[1]) * radians / 2) ** 2
+    + Math.cos(from[1] * radians) * Math.cos(to[1] * radians) * Math.sin((to[0] - from[0]) * radians / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h))) >= worldViewDistanceKm;
+}
 export function createLocateTransition(send: (command: Command) => void, clock: Clock = {
   set: (callback, delay) => setTimeout(callback, delay),
   clear: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),

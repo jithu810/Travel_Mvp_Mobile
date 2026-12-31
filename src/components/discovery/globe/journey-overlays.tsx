@@ -8,6 +8,7 @@ import type { Coordinate } from '@/lib/journey/map-data';
 import { useThumbnailSource } from '@/hooks/use-thumbnail-source';
 import { useBuddyPreference } from '@/hooks/use-journey-buddy';
 import { TravelingBuddy } from './traveling-buddy';
+import { legPhotoPoint, StopPhotoPop } from './stop-photo-pop';
 
 const PhotoPin = memo(function PhotoPin({ point, onOpen, selected = false, size = 42 }: { size?: number; selected?: boolean; point: DiscoveryPoints['features'][number]; onOpen: (id: string) => void }) {
   const annotation = useRef<PointAnnotation>(null);
@@ -47,11 +48,14 @@ function TravelingPlane({ legs }: { legs: TravelLeg[] }) {
       textRotate: bearing - 45, textRotationAlignment: 'map', textAllowOverlap: true, textIgnorePlacement: true }} />
   </Mapbox.Animated.ShapeSource>;
 }
-function HomeTraveler({ legs }: { legs: TravelLeg[] }) {
+function HomeTraveler({ legs, points }: { legs: TravelLeg[]; points: DiscoveryPoints }) {
   const preference = useBuddyPreference();
   const [failed, setFailed] = useState(false);
+  const [leg, setLeg] = useState<TravelLeg | null>(null);
+  const next = leg ? legPhotoPoint(points, leg) : null;
   return preference.loaded && preference.enabled && !failed
-    ? <TravelingBuddy legs={legs} onFailure={() => setFailed(true)} /> : <TravelingPlane legs={legs} />;
+    ? <>{leg && next && <StopPhotoPop key={legs.indexOf(leg)} point={next} duration={leg.duration} />}
+      <TravelingBuddy legs={legs} onFailure={() => setFailed(true)} onLeg={setLeg} /></> : <TravelingPlane legs={legs} />;
 }
 export function JourneyOverlays({ points, route, onOpen, playing, playbackKey, drawRoute = true, durationScale = 1, selectedId, onPointOpen, walkingBuddy = false, photoPinSize = 42 }: {
   points: DiscoveryPoints; route: Coordinate[][]; onOpen: (id: string) => void; playing: boolean; playbackKey: string; drawRoute?: boolean; durationScale?: number; selectedId?: string | null; onPointOpen?: (id: string) => void; walkingBuddy?: boolean; photoPinSize?: number;
@@ -68,7 +72,7 @@ export function JourneyOverlays({ points, route, onOpen, playing, playbackKey, d
     </Mapbox.ShapeSource>}
     {points.features.filter(point => point.properties.photo || point.properties.photoThumbnail).map(point => <PhotoPin key={point.id}
       point={point} size={photoPinSize} onOpen={onPointOpen ? () => onPointOpen(String(point.id)) : onOpen} selected={selectedId === point.id} />)}
-    {hasLegs && playing && (walkingBuddy ? <HomeTraveler key={playbackKey} legs={legs} /> : <TravelingPlane key={playbackKey} legs={legs} />)}
+    {hasLegs && playing && (walkingBuddy ? <HomeTraveler key={playbackKey} legs={legs} points={points} /> : <TravelingPlane key={playbackKey} legs={legs} />)}
   </>;
 }
 const s = StyleSheet.create({

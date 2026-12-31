@@ -13,7 +13,8 @@ const walk = resolveBuddyAnimation('walk')!;
 
 // A live view annotation keeps the original sprite sheet animated on Android.
 // A style image/PointAnnotation would flatten the character into one still frame.
-export function TravelingBuddy({ legs, onFailure }: { legs: TravelLeg[]; onFailure: () => void }) {
+// onLeg reports the leg being run, and null while resting, cancelled or finished.
+export function TravelingBuddy({ legs, onFailure, onLeg }: { legs: TravelLeg[]; onFailure: () => void; onLeg?: (leg: TravelLeg | null) => void }) {
   const [loaded, setLoaded] = useState({ idle: false, walk: false, layout: false });
   const [failed, setFailed] = useState(false);
   const [arrived, setArrived] = useState(false), [released, setReleased] = useState(false);
@@ -54,21 +55,21 @@ export function TravelingBuddy({ legs, onFailure }: { legs: TravelLeg[]; onFailu
     });
     const playback = createTravelPlayback(legs, (leg, done) => {
       current = leg; lastProgress = -1;
-      setCoordinate(leg.start); setFacing(leg.bearing >= 0 ? 'right' : 'left'); setFrame(0); setMoving(true);
+      setCoordinate(leg.start); setFacing(leg.bearing >= 0 ? 'right' : 'left'); setFrame(0); setMoving(true); onLeg?.(leg);
       progress.setValue(0);
       animation = Animated.timing(progress, { toValue: 1, duration: leg.duration,
         easing: Easing.linear, useNativeDriver: false, isInteraction: false });
       animation.start(({ finished }) => {
         if (!active) return;
-        if (finished) { setCoordinate(leg.target); setFrame(0); setMoving(false); if (leg === legs[legs.length - 1]) setArrived(true); }
+        if (finished) { setCoordinate(leg.target); setFrame(0); setMoving(false); onLeg?.(null); if (leg === legs[legs.length - 1]) setArrived(true); }
         done(finished);
       });
-    }, () => { current = null; animation?.stop(); });
+    }, () => { current = null; animation?.stop(); onLeg?.(null); });
     playback.start();
     return () => { active = false; playback.cancel(); progress.removeListener(listener); };
-  }, [legs, buddy.visible]);
+  }, [legs, buddy.visible, onLeg]);
   if (failed || released) return null;
-  return <Mapbox.MarkerView coordinate={coordinate} anchor={{ x: 0.5, y: 1 }} allowOverlap pointerEvents="none">
+  return <Mapbox.MarkerView coordinate={coordinate} anchor={{ x: 0.5, y: 1 }} allowOverlap isSelected pointerEvents="none">
     <View collapsable={false} accessible={false} pointerEvents="none" onLayout={event => {
       if (event.nativeEvent.layout.width > 0 && event.nativeEvent.layout.height > 0) setLoaded(old => old.layout ? old : { ...old, layout: true });
     }} style={{ width: 64, height: 64, overflow: 'hidden', opacity: buddy.visible ? 1 : 0,
