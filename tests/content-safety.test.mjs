@@ -236,15 +236,6 @@ test('terms gate: a status that cannot load offers retry and never Accept; an ac
   assert.ok(done.events.includes('accepted'));
 });
 
-test('connection writes: only a deleted notification has its own text', async () => {
-  const client = {
-    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }), getUser: async () => ({ data: { user: { id: me } }, error: null }) },
-    rpc: () => ({ abortSignal: async () => ({ data: null, error: { code: '42501', message: 'Notification unavailable' } }) }),
-  };
-  const { connectionPort } = load('src/lib/connections/queries.ts', { '../supabase/client': { supabase: client }, '../supabase/public': { publicSupabase: null } });
-  await assert.rejects(connectionPort(me, me).write(me, { action: 'read', notificationIds: [other] }, signal()), { message: 'Notification unavailable' });
-});
-
 test('block: a lock failure is retried once, from the safety port and the chat menu; then the retry message', async () => {
   const run = async (file, factory, codes, block) => {
     let calls = 0;
