@@ -5,6 +5,27 @@ export function suggestedTitle(destination: Place) { return (destination.name + 
 export function selectDestination(form: CreateForm, destination: Place, titleEdited: boolean): CreateForm {
   return { ...form, destination, destinationSlug: slug(destination.name), title: titleEdited ? form.title : suggestedTitle(destination) };
 }
+/** "Journey N" with the lowest N no loaded draft uses; "New journey" when drafts are unknown. */
+export function nextAutomaticTitle(titles: readonly string[] | null) {
+  if (!titles) return 'New journey';
+  const used = new Set(titles);
+  let number = 1;
+  while (used.has('Journey ' + number)) number++;
+  return 'Journey ' + number;
+}
+export function isAutomaticTitle(form: CreateForm) {
+  return /^Journey [1-9]\d*$/.test(form.title) || form.title === 'New journey'
+    || !!form.destination && form.title === suggestedTitle(form.destination);
+}
+/** Takes a missing destination from the first located, named stop. An existing one is never replaced. */
+export function fillDestination(form: CreateForm): CreateForm {
+  if (form.destination) return form;
+  const stop = form.stops.find(item => coordinates(item.latitude, item.longitude) && item.name.trim());
+  if (!stop) return form;
+  const name = stop.name.trim();
+  const destination: Place = { name, label: name, latitude: stop.latitude!, longitude: stop.longitude!, mapboxId: null };
+  return selectDestination(form, destination, !isAutomaticTitle(form));
+}
 function nullableText(value: unknown, limit: number): value is string | null {
   return value === null || typeof value === 'string' && value.length <= limit;
 }

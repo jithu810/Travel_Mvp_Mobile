@@ -78,6 +78,7 @@ function screenHarness(initial, photoState = {}, buddyEvents = [], recoveryStora
     '@/lib/create/photo-queries':{checkPhotoDraft:async()=>({ownerId:uid,stopIds:(writes.at(-1)?.stops||initial?.stops||[]).map(s=>s.id)}),uploadJourneyPhoto:async(name,photo)=>{uploads.push({name,photo});if(photoState.uploadFailure)throw new model.SaveFailure(photoState.uploadFailure);}},
     '@/hooks/use-editor-photos':{useEditorPhotos:()=>({data:{'journey-media/raw/stop.png':'https://signed.test/stop',...photoState.previews},error:null,refreshPreview(){}})},
     '@/components/create/photo-field':{PhotoField:'PhotoField'},
+    '@/components/create/publish-review-sheet':{PublishReviewSheet:'PublishReviewSheet'},
     '@/hooks/use-local-photos':{useLocalPhotos:()=>({candidates:photoState.candidates||{},errors:photoState.errors||{},busyKey:photoState.busyKey||null,acceptSaved:saved=>{photoState.candidates=Object.fromEntries(Object.entries(photoState.candidates).filter(([key,p])=>saved[key]?.uri!==p.uri));},isBusy:()=>!!photoState.busyKey,select:(key,source='gallery')=>{photoState.selected=key;photoState.source=source;},remove:key=>{delete photoState.candidates?.[key];}})},
     '@/lib/create/id':{randomUUID:()=>initial ? sid : id,idsAvailable:true},
     'expo-router/react-navigation':{usePreventRemove:(enabled,callback)=>{prevented={enabled,callback};}},
@@ -96,16 +97,93 @@ function screenHarness(initial, photoState = {}, buddyEvents = [], recoveryStora
   let reloads=0;
   return {celebrations,dispose:()=>h.reset(),blur:()=>focusCleanup?.(),mountChild:node=>{h.reset();return h.render(node.type,node.props);},renderDraftMap:props=>h.render(DraftMap,props),renderRemixMap:props=>h.render(RemixDraftMap,props),renderEntry:()=>h.render(CreateScreen,{}),setCanGoBack:value=>{canGoBack=value;},render:(props={})=>h.render(NewJourneyEditor,{ownerId:uid,initial,onReload:()=>reloads++,...props}),writes,routes,alerts,uploads,setFailure:(value=true,ambiguous=true)=>{fail=value;uncertain=ambiguous;},setPending:value=>{pending=value;},prevented:()=>prevented,dispatches,reloads:()=>reloads};
 }
-test('actual editor quick-start saves privately with zero stops and routes to the saved editable journey',async()=>{
+test('actual editor quick-start saves privately with an automatic title, no destination and zero stops, then routes to the editable journey',async()=>{
   const h=screenHarness();let tree=h.render();let setup=all(tree,'QuickJourneySetup')[0];
-  assert.equal(setup.props.form.traveler,''); setup.props.onStart();await new Promise(setImmediate);assert.equal(h.writes.length,0);
-  setup.props.onDestination(place);tree=h.render();setup=all(tree,'QuickJourneySetup')[0];assert.equal(setup.props.form.title,'Varkala journey');
-  setup.props.onTitle('My coastal trip');tree=h.render();setup=all(tree,'QuickJourneySetup')[0];setup.props.onDestination({...place,name:'Kochi'});
-  tree=h.render();setup=all(tree,'QuickJourneySetup')[0];assert.equal(setup.props.form.title,'My coastal trip');setup.props.onChange({traveler:'friends'});
-  tree=h.render();setup=all(tree,'QuickJourneySetup')[0];setup.props.onStart();setup.props.onStart();await new Promise(setImmediate);
-  assert.equal(h.writes.length,1);assert.equal(h.writes[0].status,'draft');assert.deepEqual(h.writes[0].stops,[]);
+  assert.equal(setup.props.form.traveler,'');assert.equal(setup.props.onDestination,undefined);assert.equal(setup.props.onTitle,undefined);
+  setup.props.onStart();await new Promise(setImmediate);assert.equal(h.writes.length,0);
+  all(tree,'DraftShortcuts')[0].props.onTitles(['Journey 1','Journey 3','Coast']);
+  setup.props.onChange({traveler:'friends'});tree=h.render();setup=all(tree,'QuickJourneySetup')[0];assert.equal(setup.props.form.title,'');
+  setup.props.onStart();setup.props.onStart();await new Promise(setImmediate);
+  assert.equal(h.writes.length,1);assert.equal(h.writes[0].status,'draft');assert.deepEqual(h.writes[0].stops,[]);assert.equal(h.writes[0].title,'Journey 2');
+  for(const key of ['destination_slug','destination_name','destination_latitude','destination_longitude'])assert.equal(h.writes[0][key],null,key);
   assert.deepEqual(h.routes.at(-1),{pathname:'/create',params:{draft:id}});
   tree=h.render();assert.equal(all(tree,'QuickJourneySetup').length,0);assert.ok(all(tree,'Pressable').some(n=>n.props.accessibilityLabel==='Save Draft'));
+});
+test('first save uses New journey when drafts have not loaded or failed, and a failed save leaves the form as typed',async()=>{
+  for(const titles of [undefined,null]) {
+    const h=screenHarness();let tree=h.render();if(titles===null)all(tree,'DraftShortcuts')[0].props.onTitles(null);
+    all(tree,'QuickJourneySetup')[0].props.onChange({traveler:'solo'});tree=h.render();h.setFailure(true,false);
+    all(tree,'QuickJourneySetup')[0].props.onStart();await tick();tree=h.render();
+    assert.equal(h.writes[0].title,'New journey');assert.equal(all(tree,'QuickJourneySetup')[0].props.form.title,'');
+    assert.equal(all(tree,'QuickJourneySetup')[0].props.form.destination,null);
+  }
+});
+const bareDraft=(patch={})=>({...model.newForm(id),title:'Journey 1',traveler:'solo',updatedAt:'2026-10-14T10:00:00Z',...patch});
+const located=(extra={})=>memoryRow(sid,'Cliff',{latitude:8.7,longitude:76.7,...extra});
+test('the first located stop fills a missing destination on save; reorder and removal never replace it',async()=>{
+  const h=screenHarness(bareDraft({stops:[memoryRow(uid,'Somewhere'),located()]}));let tree=h.render();
+  all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await tick();tree=h.render();
+  assert.equal(h.writes[0].destination_name,'Cliff');assert.equal(h.writes[0].destination_slug,'cliff');assert.equal(h.writes[0].destination_latitude,8.7);assert.equal(h.writes[0].title,'Cliff journey');
+  all(tree,'MemoryRow')[1].props.onRemove();h.alerts.at(-1)[2].find(b=>b.text==='Remove').onPress();tree=h.render();
+  all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save Draft').props.onPress();await tick();
+  assert.equal(h.writes[1].destination_name,'Cliff');assert.equal(h.writes[1].title,'Cliff journey');
+});
+test('saving a memory or settings on a destination-less draft fills it; a typed title is kept',async()=>{
+  const h=screenHarness(bareDraft({title:'My words'}));let tree=h.render();
+  all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Add your first stop').props.onPress();tree=h.render();
+  assert.equal(all(tree,'MemoryEditorSheet')[0].props.proximity,null);
+  all(tree,'MemoryEditorSheet')[0].props.onChange({name:'Cliff',latitude:8.7,longitude:76.7});tree=h.render();
+  all(tree,'MemoryEditorSheet')[0].props.onSave();await tick();tree=h.render();
+  assert.equal(h.writes[0].destination_name,'Cliff');assert.equal(h.writes[0].title,'My words');
+  const settings=screenHarness(bareDraft({stops:[located()]}));tree=settings.render();
+  all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Journey settings').props.onPress();tree=settings.render();
+  all(tree,'QuickJourneySetup')[0].props.onStart();await tick();assert.equal(settings.writes[0].destination_name,'Cliff');assert.equal(settings.writes[0].title,'Cliff journey');
+});
+test('choosing a destination in Settings keeps the title',()=>{
+  const h=screenHarness(bareDraft());let tree=h.render();all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Journey settings').props.onPress();tree=h.render();
+  all(tree,'QuickJourneySetup')[0].props.onDestination(place);tree=h.render();
+  assert.equal(all(tree,'QuickJourneySetup')[0].props.form.title,'Journey 1');assert.equal(all(tree,'QuickJourneySetup')[0].props.form.destination,place);
+});
+const openReview=h=>{let tree=h.render();all(tree,'SwipeAction')[0].props.onComplete();all(tree,'SwipeAction')[0].props.onComplete();tree=h.render();return tree;};
+test('first publish opens a prefilled review; Publish writes once and editing the place keeps coordinates',async()=>{
+  const h=screenHarness(bareDraft({stops:[located()]}));let tree=h.render();assert.equal(all(tree,'SwipeAction')[0].props.active,true,'A missing destination does not block publishing');
+  tree=openReview(h);assert.equal(h.writes.length,0);assert.equal(h.alerts.length,0);assert.equal(all(tree,'PublishReviewSheet').length,1);
+  const sheet=all(tree,'PublishReviewSheet')[0];assert.equal(sheet.props.title,'Cliff journey');assert.equal(sheet.props.place,'Cliff');
+  assert.equal(all(tree,'SwipeAction')[0].props.active,false);assert.equal(all(tree,'DraftMap')[0].props.active,false);
+  sheet.props.onPublish(' ','Cliff');sheet.props.onPublish('Title',' ');assert.equal(h.writes.length,0);
+  sheet.props.onPublish(' Sea days ','North Cliff');sheet.props.onPublish(' Sea days ','North Cliff');await tick();tree=h.render();
+  assert.equal(h.writes.length,1);assert.equal(h.writes[0].status,'published');assert.equal(h.writes[0].title,'Sea days');
+  assert.equal(h.writes[0].destination_name,'North Cliff');assert.equal(h.writes[0].destination_slug,'north-cliff');
+  assert.equal(h.writes[0].destination_latitude,8.7);assert.equal(h.writes[0].destination_longitude,76.7);
+});
+test('a failed publish keeps the reviewed title and place for the next try',async()=>{
+  const h=screenHarness(bareDraft({stops:[located()]}));h.render();let tree=openReview(h);h.setFailure(true,false);
+  all(tree,'PublishReviewSheet')[0].props.onPublish('Sea days','North Cliff');await tick();
+  tree=h.render();assert.equal(all(tree,'SwipeAction')[0].props.active,true,'An ordinary failure can be retried');
+  tree=openReview(h);const sheet=all(tree,'PublishReviewSheet')[0];
+  assert.equal(sheet.props.title,'Sea days');assert.equal(sheet.props.place,'North Cliff');
+});
+test('the terms gate stops a reviewed publish without writing and keeps the reviewed words',async()=>{
+  let allowed=false;const termsRef={current:{allowed:()=>allowed}},h=screenHarness(bareDraft({stops:[located()]}));
+  const open=()=>{let tree=h.render({termsRef});assert.equal(all(tree,'SwipeAction')[0].props.active,true);all(tree,'SwipeAction')[0].props.onComplete();tree=h.render({termsRef});return all(tree,'PublishReviewSheet')[0];};
+  open().props.onPublish('Sea days','North Cliff');await tick();assert.equal(h.writes.length,0);
+  allowed=true;const sheet=open();assert.equal(sheet.props.title,'Sea days');assert.equal(sheet.props.place,'North Cliff');
+  sheet.props.onPublish(sheet.props.title,sheet.props.place);await tick();
+  assert.equal(h.writes.length,1);assert.equal(h.writes[0].status,'published');assert.equal(h.writes[0].destination_name,'North Cliff');
+});
+test('publishing with an unchanged place keeps the stored slug',async()=>{
+  const h=screenHarness({...privateForm(),destinationSlug:'keep-slug',stops:[located()]});const tree=openReview(h);
+  const sheet=all(tree,'PublishReviewSheet')[0];sheet.props.onPublish(sheet.props.title,sheet.props.place);await tick();
+  assert.equal(h.writes[0].destination_slug,'keep-slug');assert.equal(h.writes[0].destination_name,'Varkala');
+});
+test('closing or blurring the review publishes nothing, keeps the form and resets the swipe',async()=>{
+  for(const mode of ['close','blur']) {
+    const h=screenHarness(bareDraft({stops:[located()]}));let tree=h.render();const before=all(tree,'SwipeAction')[0].props.resetKey;
+    tree=openReview(h);const sheet=all(tree,'PublishReviewSheet')[0];
+    if(mode==='close')sheet.props.onClose();else h.blur();
+    tree=h.render();assert.equal(all(tree,'PublishReviewSheet').length,0);assert.notEqual(all(tree,'SwipeAction')[0].props.resetKey,before);
+    sheet.props.onPublish('Late','Late');await tick();assert.equal(h.writes.length,0);assert.equal(all(tree,'MemoryDeck')[0].props.title,'Journey 1');
+  }
 });
 test('existing editor saves changed stop metadata and version without changing media, IDs or entering Quick Start',async()=>{
   const initial={...model.newForm(id),title:'Saved',destination:place,destinationSlug:'keep-slug',traveler:'family',updatedAt:'2026-10-14T10:00:00.123456Z',coverPath:'journey-media/raw/cover.png',
@@ -139,10 +217,11 @@ test('conflict UI blocks writes and requires explicit confirmation before reload
   all(tree,'Action').find(n=>n.props.label==='Reload saved draft').props.onPress();assert.equal(h.reloads(),0);
   h.alerts[0][2].find(button=>button.text==='Reload').onPress();assert.equal(h.reloads(),1);
 });
-test('Quick Start exposes explicit traveller choice, bounded duration and destination suggestions without photo controls',()=>{
+test('Quick Start exposes explicit traveller choice and bounded duration without destination, title or photo controls',()=>{
   const {QuickJourneySetup}=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}});
-  const changes=[];let starts=0;const tree=QuickJourneySetup({form:model.newForm(id),disabled:false,onTitle(){},onDestination(){},onChange:value=>changes.push(value),onStart:()=>starts++});
-  assert.equal(all(tree,'PlacePicker')[0].props.autoSuggest,true);assert.equal(all(tree,'Pressable').filter(n=>n.props.accessibilityState.selected).length,0);
+  const changes=[];let starts=0;const tree=QuickJourneySetup({form:model.newForm(id),disabled:false,onChange:value=>changes.push(value),onStart:()=>starts++});
+  assert.equal(all(tree,'PlacePicker').length,0);assert.deepEqual(all(tree,'TextInput').map(n=>n.props.accessibilityLabel),['Duration in days']);
+  assert.equal(all(tree,'Pressable').filter(n=>n.props.accessibilityState.selected).length,0);
   all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='family').props.onPress();assert.deepEqual(changes.at(-1),{traveler:'family'});
   assert.equal(all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='One fewer day').props.disabled,true);
   all(tree,'Action').find(n=>n.props.label==='Create my journey').props.onPress();assert.equal(starts,1);
@@ -388,7 +467,7 @@ test('both photo actions are disabled while selecting or saving and previews sta
 test('redesigned setup preserves title, selected coordinates, duration boundaries and busy controls', () => {
   const h=harness();const {QuickJourneySetup} = load('src/components/create/quick-journey-setup.tsx', {'../discovery/ui':ui,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{}}},h.hooks);
   const changes=[], titles=[], destinations=[];
-  const props={form:{...model.newForm(id),destination:place,traveler:'friends'},disabled:false,onTitle:v=>titles.push(v),onDestination:v=>destinations.push(v),onChange:v=>changes.push(v),onStart(){}};
+  const props={editing:true,form:{...model.newForm(id),destination:place,traveler:'friends'},disabled:false,onTitle:v=>titles.push(v),onDestination:v=>destinations.push(v),onChange:v=>changes.push(v),onStart(){}};
   let tree=h.render(QuickJourneySetup,props);
   const picker=all(tree,'PlacePicker')[0];assert.equal(picker.props.compact,true);assert.equal(picker.props.destinationOnly,true);
   picker.props.onSelect(place,'my typed town');assert.deepEqual(destinations,[]);tree=h.render(QuickJourneySetup,props);const pinned={name:'my typed town',label:'my typed town',latitude:1,longitude:2,mapboxId:null};
@@ -414,7 +493,7 @@ test('private history resumes actual drafts and keeps all-drafts, empty, loading
     '@/theme/dark-pilot': lightPilotTheme,
     '@/lib/create/photo-save':{},'@/lib/create/photo-queries':{},'@/hooks/use-editor-photos':{},'@/hooks/use-local-photos':{},
     '@/components/create/photo-field':{},'@/components/create/memory-editor-sheet':{},'@/components/create/memory-row':{},'@/lib/create/memory':{},
-    '@/lib/discovery/model':{},'expo-router/react-navigation':{},'@/components/create/quick-journey-setup':{},'@/lib/create/editor-model':{},
+    '@/lib/discovery/model':{},'expo-router/react-navigation':{},'@/components/create/quick-journey-setup':{},'@/components/create/publish-review-sheet':{},'@/lib/create/editor-model':{},
     '@/lib/create/id':{},'react-native-safe-area-context':{},'@/components/discovery/ui':ui,'@/components/create/place-picker':{},
     '@/components/journey/map/journey-map':{},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{},'@/lib/create/model':{},'@/lib/create/queries':{},
     'expo-router':{useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:fn=>fn()},
@@ -449,16 +528,15 @@ test('compact creation scrolls feedback and retry together while history stays s
 test('reference form keeps compact controls and a scrollable CTA when globe header reduces available height', () => {
   const shared=load('src/components/discovery/ui.tsx',{'expo-router':{useRouter:()=>({})}});
   const setup=load('src/components/create/quick-journey-setup.tsx',{'../discovery/ui':shared,'./pin-drop-sheet':{PinDropSheet:'PinDropSheet'},'./place-picker':{PlacePicker:'PlacePicker',formStyles:{input:{},label:{fontSize:14}}}});
-  const tree=setup.QuickJourneySetup({form:{...model.newForm(id),destination:place},disabled:false,onTitle(){},onDestination(){},onChange(){},onStart(){}});
+  const tree=setup.QuickJourneySetup({form:model.newForm(id),disabled:false,onChange(){},onStart(){}});
   const controls=all(tree,'ScrollView')[0], footer=controls.props.children.at(-1), [destination,details]=controls.props.children;
   const [title,traveler,duration]=details.props.children;
-  const inputStyle=all(title,'TextInput')[0].props.style.at(-1);
+  assert.equal(destination,false);assert.equal(title,false);
   const chips=all(traveler,'Pressable');assert.equal(chips.length,4);assert.ok(chips.every(n=>n.props.style[0].minHeight>=48));
   assert.equal(traveler.props.children[1].props.style.flexWrap,'wrap');assert.equal(duration.props.style.flexWrap,'wrap');
   // Conservative normal-text vertical budget using rendered component styles (not a native layout measurement).
-  const destinationHeight=destination.props.style.padding*2+48+destination.props.style.gap+23;
-  const detailsHeight=details.props.style.padding*2+2+inputStyle.minHeight+(18+4+48)+48+2*details.props.style.gap;
-  const formHeight=destinationHeight+controls.props.contentContainerStyle.gap+detailsHeight+tree.props.style.gap+shared.ui.action.minHeight;
+  const detailsHeight=details.props.style.padding*2+(18+4+48)+48+details.props.style.gap;
+  const formHeight=detailsHeight+tree.props.style.gap+shared.ui.action.minHeight;
   for(const [width,height] of [[320,568],[360,640],[393,851],[412,915]]) {
     const banner=Math.max(112,Math.min(240,(width-16)*0.62,height-590));
     const available=height-48-72-banner-12-8-(44+64+8+4)-4;
@@ -639,7 +717,7 @@ test('static horizontal history keeps a left-aligned heading, every draft, and n
     '@/theme/dark-pilot': lightPilotTheme,
     '@/lib/create/photo-save':{},'@/lib/create/photo-queries':{},'@/hooks/use-editor-photos':{},'@/hooks/use-local-photos':{},
     '@/components/create/photo-field':{},'@/components/create/memory-editor-sheet':{},'@/components/create/memory-row':{},'@/lib/create/memory':{},
-    '@/lib/discovery/model':{},'expo-router/react-navigation':{},'@/components/create/quick-journey-setup':{},'@/lib/create/editor-model':{},
+    '@/lib/discovery/model':{},'expo-router/react-navigation':{},'@/components/create/quick-journey-setup':{},'@/components/create/publish-review-sheet':{},'@/lib/create/editor-model':{},
     '@/lib/create/id':{},'react-native-safe-area-context':{},'@/components/discovery/ui':ui,'@/components/create/place-picker':{},
     '@/components/journey/map/journey-map':{},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{},'@/lib/create/model':{},'@/lib/create/queries':{},
     'expo-router':{useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:fn=>fn()},
@@ -668,7 +746,7 @@ test('static horizontal history keeps a left-aligned heading, every draft, and n
     viewAll.props.onPress();assert.deepEqual(routes.at(-1),{pathname:'/account',params:{collection:'drafts'}});
   }
   const page=screenHarness().render().props.children;
-  assert.equal(page.props.onLayout,undefined,'History no longer measures/resizes the form');
+  assert.equal(page.props.onLayout,buddyGeometryStub.useBuddyRemeasure(),'Layout only re-measures Buddy; it never resizes the form');
   assert.equal(page.props.children[1].props.availableHeight,undefined);
 });
 
@@ -716,13 +794,12 @@ test('Create native globe flies to real destinations, replaces repeated flights,
   assert.equal(destinationHelpers.destinationCamera({...place,latitude:NaN},props.viewport),null);assert.equal(destinationHelpers.destinationMarker({...place,longitude:181}).features.length,0);
 });
 
-test('Create passes selected destination/version and outside-dismiss state without altering form semantics; CTA compaction is opt-in',()=>{
+test('Create forwards keyboard state to the header and editor; the setup screen drives no destination focus; CTA compaction is opt-in',()=>{
   const listeners={},old=native.Keyboard.addListener;native.Keyboard.addListener=(event,fn)=>{listeners[event]=fn;return {remove(){}};};
   try {
-    const h=screenHarness();let tree=h.renderEntry();let entry=all(tree,'NewJourneyEditor')[0];entry.props.onDestinationFocus(place);tree=h.renderEntry();let header=all(tree,'CreateJourneyHeader')[0];assert.equal(header.props.destination,place);
-    const version=header.props.destinationVersion;all(tree,'NewJourneyEditor')[0].props.onDestinationFocus(place);tree=h.renderEntry();assert.equal(all(tree,'CreateJourneyHeader')[0].props.destinationVersion,version+1);
+    const h=screenHarness();let tree=h.renderEntry();let header=all(tree,'CreateJourneyHeader')[0];assert.equal(header.props.destination,undefined);
+    assert.equal(all(tree,'NewJourneyEditor')[0].props.onDestinationFocus,undefined);
     assert.deepEqual(tree.props.edges,['left','right','bottom']);assert.equal(all(tree,'StackScreen')[0].props.options.statusBarStyle,'light');
-    all(tree,'View').find(n=>n.props.onTouchStart).props.onTouchStart();tree=h.renderEntry();assert.equal(all(tree,'NewJourneyEditor')[0].props.dismissSearchVersion,1);
     listeners.keyboardDidShow();tree=h.renderEntry();assert.equal(all(tree,'CreateJourneyHeader')[0].props.keyboardOpen,true);assert.equal(all(tree,'NewJourneyEditor')[0].props.keyboardOpen,true);
     const draftHarness=screenHarness(privateForm()),draft=draftHarness.renderEntry();assert.deepEqual(draft.props.edges,['left','right','bottom']);assert.equal(all(draft,'StackScreen')[0].props.options.statusBarStyle,'light');
     assert.equal(all(draft,'DraftEditorEntry')[0].props.keyboardOpen,false);listeners.keyboardDidShow();const draftEntry=all(draftHarness.renderEntry(),'DraftEditorEntry')[0];assert.equal(draftEntry.props.keyboardOpen,true);
@@ -732,8 +809,6 @@ test('Create passes selected destination/version and outside-dismiss state witho
   const shared=load('src/components/discovery/ui.tsx',{'expo-router':{useRouter:()=>({})}});
   const compact=shared.Action({label:'Create my journey',compact:true,onPress(){}});assert.ok(compact.props.style({pressed:false}).at(-1).minHeight>=48);assert.equal(shared.ui.action.minHeight,48,'Other screen buttons retain default size');
 });
-
-
 test('Home picker debounces real search adapter, rejects stale responses, handles empty/errors and keyboard dismissal, then selects again', async () => {
   const h=harness(), requests=[], selected=[], timers=new Map(); let key=0, hidden, dismissed=0;
   const {PlacePicker}=load('src/components/create/place-picker.tsx', {
@@ -1140,8 +1215,8 @@ test('cover popup retains local controls without writes, disables publish and cl
 test('publish confirmation calls current save once and ordinary failures reenable while uncertain stays blocked',async()=>{
  for(const ambiguous of [false,true]){
  const h=screenHarness({...privateForm(),stops:[memoryRow(sid,'Located',{latitude:0,longitude:0,photoPath:'journey-media/raw/stop.png'})]});let tree=h.render();
- const confirmation=all(tree,'SwipeAction')[0];h.setFailure(true,ambiguous);
- confirmation.props.onComplete();confirmation.props.onComplete();tree=h.render();assert.equal(h.writes.length,1);assert.equal(h.writes[0].status,'published');assert.equal(all(tree,'SwipeAction')[0].props.active,false);
+ h.setFailure(true,ambiguous);tree=openReview(h);
+ const review=all(tree,'PublishReviewSheet')[0];review.props.onPublish(review.props.title,review.props.place);review.props.onPublish(review.props.title,review.props.place);tree=h.render();assert.equal(h.writes.length,1);assert.equal(h.writes[0].status,'published');assert.equal(all(tree,'SwipeAction')[0].props.active,false);
  await tick();tree=h.render();assert.equal(all(tree,'SwipeAction')[0].props.active,!ambiguous);assert.equal(h.writes.length,1);
  assert.ok(all(tree,'Text').some(n=>String(n.props.children).includes('changed')));
  }
@@ -1213,7 +1288,6 @@ test('R3: Restore is ignored while a photo is preparing; the recovery copy stays
 test('U8 memory intent continues into the private draft after explicit quick-start save', async () => {
   const h = screenHarness(undefined, {}, [], null, 'memory');
   let setup = all(h.render(), 'QuickJourneySetup')[0];
-  setup.props.onDestination(place); setup = all(h.render(), 'QuickJourneySetup')[0];
   setup.props.onChange({traveler:'solo'}); setup = all(h.render(), 'QuickJourneySetup')[0];
   assert.equal(h.writes.length, 0, 'Guidance itself never saves');
   setup.props.onStart(); await new Promise(setImmediate);

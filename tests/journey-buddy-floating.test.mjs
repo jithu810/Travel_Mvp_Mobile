@@ -131,6 +131,12 @@ test('actual protected ref remeasures ancestor movement, rejects late native cal
   binding = render(); assert.equal(callbacks.length, 0, 'Timer/GPS render does not request measurements');
   binding.ref(null); assert.equal(x.api.store.current().protectedRects.length, 0); x.h.dispose();
 });
+test('a parent layout change re-measures protected views, and does nothing while Buddy is off', async () => {
+  const x = await harness('src/hooks/use-buddy-geometry.ts'), remeasure = x.h.render(() => x.module.useBuddyRemeasure());
+  let measured = 0; x.api.store.onMeasure(() => { measured++; });
+  remeasure(); assert.equal(measured, 1);
+  await x.api.preference.setEnabled(false); remeasure(); assert.equal(measured, 1); x.h.dispose();
+});
 test('actual scroll lease is released on blur; stale scroll/end/timer callbacks cannot hide the next route', async () => {
   const x = await harness('src/hooks/use-buddy-geometry.ts'), props = x.h.render(() => x.module.useBuddyScroll());
   props.onScroll(); assert.equal(x.api.store.current().geometryPending, true); const late = [...x.timers.jobs.values()][0].fn;

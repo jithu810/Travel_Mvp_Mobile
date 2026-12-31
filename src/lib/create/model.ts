@@ -25,7 +25,8 @@ export function validateForm(form: CreateForm, status: 'draft' | 'published'): s
   if (!isJourneyId(form.id)) return 'The journey ID is invalid. Start a new journey.';
   if (!form.title.trim() || form.title.trim().length > 200) return 'Enter a journey title of 1–200 characters.';
   const destination = form.destination;
-  if (!destination || !destination.name.trim() || destination.name.length > 200 || slug(destination.name).length > 200 || !coordinates(destination.latitude, destination.longitude)) return 'Search and select a destination.';
+  // A private draft may have no destination yet; a present one must always be valid.
+  if (destination && (!destination.name.trim() || destination.name.length > 200 || slug(destination.name).length > 200 || !coordinates(destination.latitude, destination.longitude))) return 'Search and select a destination.';
   if (!['solo','couple','friends','family'].includes(form.traveler)) return 'Select a traveler type.';
   const days = Number(form.days);
   if (!form.days.trim() || !Number.isInteger(days) || days < 1 || days > 365) return 'Duration must be 1–365 days.';
@@ -39,12 +40,15 @@ export function validateForm(form: CreateForm, status: 'draft' | 'published'): s
     if (day !== null && (!Number.isInteger(day) || day < 1 || day > days)) return 'Stop days must fit within the journey duration.';
     if (rating !== null && (!Number.isFinite(rating) || rating < 0 || rating > 5)) return 'Stop ratings must be between 0 and 5.';
   }
+  // Last, so an unlocated stop is reported first (a located stop can fill the destination).
+  if (status === 'published' && !destination) return 'Search and select a destination.';
   return null;
 }
 export function savePayload(form: CreateForm, status: 'draft' | 'published') {
-  const destination = form.destination!;
-  return { id: form.id, title: form.title.trim(), description: form.descriptionWasNull && !form.description ? null : form.description, destination_slug: form.destinationSlug ?? slug(destination.name),
-    destination_name: destination.name, destination_latitude: destination.latitude, destination_longitude: destination.longitude,
+  const destination = form.destination;
+  // The server accepts a draft without a destination only when all four fields are null.
+  return { id: form.id, title: form.title.trim(), description: form.descriptionWasNull && !form.description ? null : form.description, destination_slug: destination ? form.destinationSlug ?? slug(destination.name) : null,
+    destination_name: destination?.name ?? null, destination_latitude: destination?.latitude ?? null, destination_longitude: destination?.longitude ?? null,
     traveler_type: form.traveler, duration_days: Number(form.days), cover_image_path: form.coverPath ?? null, status, updated_at: form.updatedAt,
     stops: form.stops.map((stop, index) => ({ id: stop.id, sequence: index + 1, name: stop.name.trim(), description: stop.descriptionWasNull && !stop.description ? null : stop.description,
       latitude: stop.latitude, longitude: stop.longitude, mapbox_place_id: null, photo_path: stop.photoPath ?? null, rating: optionalNumber(stop.rating), day_number: optionalNumber(stop.day) })) };

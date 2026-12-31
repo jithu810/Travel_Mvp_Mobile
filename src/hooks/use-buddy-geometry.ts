@@ -39,6 +39,12 @@ export function useBuddyProtectedBounds(project?: (rect: BuddyRect) => readonly 
   return { ref: attach, collapsable: false as const, onLayout };
 }
 
+// For a parent that moves protected views without changing their own layout (e.g. a list loading below them).
+export function useBuddyRemeasure() {
+  const api = useBuddyApi();
+  return useCallback(() => { if (api?.preference.get().enabled) api.store.requestMeasurements(); }, [api]);
+}
+
 // Scroll momentum changes window coordinates even after the finger leaves the screen.
 export function useBuddyScroll(navigation = false, resetKey = '', initialCompact = false) {
   const navigationScroll = useNavigationScroll(navigation, resetKey, initialCompact);
