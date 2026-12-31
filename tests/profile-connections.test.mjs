@@ -109,8 +109,47 @@ test('mark as read works for buddy, app and mixed notifications and publishes th
     await controller.act(viewer, { action: 'read', notificationIds: ids });await tick();
     assert.deepEqual(writes, [[viewer, { action: 'read', notificationIds: ids }]]);
     const state = controller.getSnapshot();controller.dispose();
-    assert.equal(state.summary.unreadCount, 2 - ids.length);assert.equal(state.error, null);assert.equal(state.message, 'Notifications marked as read.');
+    assert.equal(state.summary.unreadCount, 2 - ids.length);assert.equal(state.error, null);assert.equal(state.message, null);
   }
+});
+
+function readHarness(rows, write, unread = rows.length) {
+  let lists = 0;
+  const controller = createConnectionsController({ read: async () => summary(viewer, { unreadCount: unread }), list: async () => { lists++;return { items: rows, nextCursor: null }; }, write }, viewer, viewer, () => requestId);
+  const seen = () => { const state = controller.getSnapshot();return { read: state.items.map(row => row.readAt !== null), unread: state.summary?.unreadCount, busy: state.busy, message: state.message }; };
+  return { controller, seen, lists: () => lists, open: async () => { controller.resume();await tick();controller.select('inbox');await tick(); } };
+}
+const mark = (h, ...ids) => h.controller.act(viewer, { action: 'read', notificationIds: ids });
+
+test('mark as read shows at once, without a busy state or a list reload, and quick taps are saved in order', async () => {
+  const saves = [];
+  const h = readHarness([item({ kind: 'friend_request' }), appItem()], (_target, command, signal) => new Promise((resolve, reject) => saves.push({ ids: command.notificationIds, signal, resolve, reject })));
+  await h.open();const lists = h.lists();
+  const first = mark(h, requestId);assert.deepEqual(h.seen(), { read: [true, false], unread: 1, busy: null, message: null });
+  const second = mark(h, otherRequest);assert.deepEqual(h.seen(), { read: [true, true], unread: 0, busy: null, message: null });
+  await tick();assert.deepEqual(saves.map(save => save.ids), [[requestId]], 'one save at a time');
+  await mark(h, requestId);assert.equal(saves.length, 1, 'a read notification is not saved twice');
+  saves[0].resolve(summary(viewer, { unreadCount: 1 }));await first;assert.equal(h.seen().unread, 0, 'the count does not jump back while the next save waits');
+  await tick();saves[1].resolve(summary(viewer, { unreadCount: 3 }));await second;
+  assert.deepEqual(h.seen(), { read: [true, true], unread: 3, busy: null, message: null }, 'the server count wins at the end');
+  assert.equal(h.lists(), lists);h.controller.dispose();
+});
+
+test('a failed mark as read is undone with a message; the other one stays read', async () => {
+  let calls = 0;
+  const h = readHarness([item({ kind: 'friend_request' }), appItem()], async () => { if (++calls === 1) throw Error('secret');return summary(viewer, { unreadCount: 1 }); });
+  await h.open();const saves = [mark(h, requestId), mark(h, otherRequest)];await Promise.all(saves);
+  assert.deepEqual(h.seen(), { read: [false, true], unread: 1, busy: null, message: 'Couldn’t mark as read. Please try again.' });
+  assert.equal(h.controller.getSnapshot().uncertain, false);await mark(h, requestId);assert.deepEqual(h.seen().read, [true, true]);h.controller.dispose();
+});
+
+test('leaving the screen does not cancel the save, and a reload before it finishes keeps the notification read', async () => {
+  let save;
+  const h = readHarness([appItem()], (_target, _command, signal) => new Promise(resolve => { save = { signal, resolve }; }));
+  await h.open();const done = mark(h, otherRequest);await tick();
+  h.controller.suspend();assert.equal(save.signal.aborted, false);
+  h.controller.resume();await tick();await tick();assert.deepEqual(h.seen().read, [true]);
+  save.resolve(summary(viewer, { unreadCount: 0 }));await done;assert.equal(h.seen().unread, 0);h.controller.dispose();
 });
 
 test('a mixed inbox keeps server order across pages, and a page with nothing to show can still load more', async () => {

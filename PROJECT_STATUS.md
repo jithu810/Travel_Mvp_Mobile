@@ -1,3 +1,13 @@
+## Unread number updates by itself - 2026-12-31
+
+Local on bug/instant-mark-as-read (owner report). The bell number is read again every 30 seconds while the app is in front and as soon as the user returns to the app; nothing is read in the background or when signed out. The open Notifications list does not add new rows by itself yet. The owner confirmed the bell on a physical phone. Checks: 1,413 of 1,420 tests passed in the full run; the other 7 (database fixtures that picked up an unfinished web migration) passed after the fixtures skip it. Typecheck and lint pass.
+
+## Mark as read shows at once - 2026-12-31
+
+Local on bug/instant-mark-as-read from origin/develop (P83 follow-up, owner report). Tapping Mark as read removes the dot and lowers the badge at once; the save follows in the background, without the "Checking the update" text or a list reload. Quick taps are saved one after another. If a save fails, the notification becomes unread again with a short message. Leaving the screen does not cancel a save. Accept and Decline still wait for the server. No backend or dependency change.
+
+Checks: full suite, typecheck and lint pass. On the phone, two marked notifications were saved in the live database.
+
 ## Welcome and announcement notifications in the app - 2026-12-31
 
 Local on feature/app-notifications from origin/develop (P83). Notifications now shows welcome and announcement cards next to buddy requests, from the live functions list_notifications, get_unread_notifications and mark_notifications_read (web migration app_notifications_v1, applied 2026-12-31). Welcome has a compass icon, announcements a bell. Rows now fill the screen edge to edge without gaps, under Today, Yesterday and Earlier headings (local calendar days); unread rows and waiting requests have a lighter background (owner-approved layout 2026-12-31, replaces the rounded cards). Server links are followed only for /discover, /create and /app-update (Google Play page); any other link shows no button. A notification kind this build does not know is shown as an announcement when it has that shape, else skipped. The bottom-bar badge uses the combined unread count; if that read fails, the badge keeps its last known count. Mark as read ignores notifications that no longer exist, so the old "Notification unavailable" retry is removed. Other collections and layout elsewhere are unchanged. No backend, dependency, app.json or permission change. Push is a later item.

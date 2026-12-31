@@ -19,23 +19,24 @@ test('Account still consumes a one-time collection link', () => {
 });
 
 const transpile = file => ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-function loadModule(file, modules) {
+function loadModule(file, modules, timers = globalThis) {
   const exports = {};
-  new Function('require', 'exports', transpile(file))(name => { assert.ok(name in modules, name); return modules[name]; }, exports);
+  new Function('require', 'exports', 'setInterval', 'clearInterval', transpile(file))(name => { assert.ok(name in modules, name); return modules[name]; }, exports, timers.setInterval, timers.clearInterval);
   return exports;
 }
 const settle = () => new Promise(setImmediate);
 
 function unreadHarness() {
   let focus, auth = { loading: false, error: null, session: { user: { id: 'a' }, access_token: 't' } };
-  const reads = [];
+  const reads = [], ticks = new Map(), foreground = new Set(), AppState = { currentState: 'active', addEventListener: (_type, fn) => { foreground.add(fn); return { remove: () => foreground.delete(fn) }; } };
+  const timers = { setInterval: (fn, ms) => { const key = {}; ticks.set(key, { fn, ms }); return key; }, clearInterval: key => ticks.delete(key) };
   const hook = loadModule('src/hooks/use-inbox-unread.ts', {
     'expo-router': { useFocusEffect: fn => { focus = fn; } },
     react: { useCallback: fn => fn, useSyncExternalStore: (_subscribe, get) => get() },
     '@/lib/connections/queries': { connectionPort: (target, viewer) => ({ unread: () => new Promise((resolve, reject) => { reads.push({ target, viewer, resolve, reject }); }) }) },
-    './session-context': { useSessionState: () => auth },
-  });
-  return { hook, reads, use: () => hook.useInboxUnread('/x'), focus: () => { hook.useInboxUnread('/x'); focus(); }, setAuth: value => { auth = value; } };
+    './session-context': { useSessionState: () => auth }, 'react-native': { AppState },
+  }, timers);
+  return { hook, reads, ticks, foreground, tick: () => ticks.forEach(({ fn }) => fn()), app: state => { AppState.currentState = state; foreground.forEach(fn => fn(state)); }, use: () => hook.useInboxUnread('/x'), focus: () => { hook.useInboxUnread('/x'); return focus(); }, setAuth: value => { auth = value; } };
 }
 
 test('unread count: two bars share one read, later screens read again, failures show nothing', async () => {
@@ -44,6 +45,17 @@ test('unread count: two bars share one read, later screens read again, failures 
   assert.deepEqual([h.reads[0].target, h.reads[0].viewer], ['a', 'a']);
   h.reads[0].resolve(2); await settle(); assert.deepEqual(h.use(), { signedIn: true, unread: 2 });
   h.focus(); assert.equal(h.reads.length, 2); h.reads[1].reject(Error('offline')); await settle(); assert.equal(h.use().unread, 2, 'keeps the last known count');
+});
+
+test('unread count: updates by itself while the app is open, on return to it, and never in the background', async () => {
+  const h = unreadHarness();
+  const blur = h.focus(); h.reads[0].resolve(0); await settle();
+  assert.deepEqual([...h.ticks.values()].map(job => job.ms), [30000]);
+  h.tick(); assert.equal(h.reads.length, 2); h.reads[1].resolve(1); await settle(); assert.equal(h.use().unread, 1, 'a new notification shows without a touch');
+  h.app('background'); h.tick(); assert.equal(h.reads.length, 2, 'nothing is read in the background');
+  h.app('active'); assert.equal(h.reads.length, 3); h.reads[2].resolve(2); await settle(); assert.equal(h.use().unread, 2);
+  blur(); assert.equal(h.ticks.size, 0); assert.equal(h.foreground.size, 0);
+  h.setAuth({ loading: false, error: null, session: null }); h.focus(); assert.equal(h.ticks.size, 0, 'signed out never polls');
 });
 
 test('unread count: a newer count from the screen beats an older read, and another account never sees it', async () => {
