@@ -23,11 +23,11 @@ function withMessagesEnv(value, run) {
   }
 }
 
-test('Messages flag: release builds are off unless the profile says true; dev builds are on unless it says false', () => {
+test('Messages flag: off in every build, dev builds included, unless the env says true', () => {
   const cases = [
     // [__DEV__, env value, expected]
     [false, undefined, false], [false, 'false', false], [false, 'TRUE', false], [false, '1', false], [false, 'true', true],
-    [true, undefined, true], [true, 'true', true], [true, 'false', false],
+    [true, undefined, false], [true, 'true', true], [true, 'false', false],
     [undefined, undefined, false], [undefined, 'true', true],
   ];
   for (const [dev, value, expected] of cases) {
@@ -41,9 +41,9 @@ test('Buddy AI flag follows __DEV__ only, so no release build shows the prototyp
   assert.equal(loadFlags(undefined).buddyAiEnabled(), false);
 });
 
-test('EAS profiles: development keeps Messages on, preview and production hide it', () => {
+test('EAS profiles: every profile hides Messages', () => {
   const eas = JSON.parse(readFileSync('eas.json', 'utf8'));
-  assert.equal(eas.build.development.env.EXPO_PUBLIC_MESSAGES_ENABLED, 'true');
+  assert.equal(eas.build.development.env.EXPO_PUBLIC_MESSAGES_ENABLED, 'false');
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_MESSAGES_ENABLED, 'false');
   assert.equal(eas.build.production.env.EXPO_PUBLIC_MESSAGES_ENABLED, 'false');
   for (const profile of ['preview', 'production']) assert.equal(eas.build[profile].env.EXPO_PUBLIC_BUDDY_CHAT_URL, undefined);

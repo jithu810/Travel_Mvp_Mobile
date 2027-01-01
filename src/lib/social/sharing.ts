@@ -25,6 +25,11 @@ export function legalPageUrl(page: 'privacy' | 'terms', origin: string | undefin
   const site = publicSiteOrigin(origin);
   return site ? new URL('/' + page, site).href : null;
 }
+/** The website's password reset request page. The app has no reset screens and adds nothing to the address. */
+export function passwordResetUrl(origin: string | undefined): string | null {
+  const site = publicSiteOrigin(origin);
+  return site ? new URL('/forgot-password', site).href : null;
+}
 /** Where sign-up confirmation emails land: a page telling the person to open the app and sign in. */
 export function emailConfirmedUrl(origin: string | undefined): string | null {
   const site = publicSiteOrigin(origin);
