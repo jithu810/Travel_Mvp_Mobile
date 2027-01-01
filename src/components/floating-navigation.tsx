@@ -47,7 +47,8 @@ function AccountAvatar() {
   useFocusEffect(useCallback(() => { if (skipFirstFocus.current) { skipFirstFocus.current = false; return; } refresh(); }, [refresh]));
   const [failed, setFailed] = useState<string | null>(null);
   const metadataAvatar = safePhoto(session?.user.user_metadata?.avatar_url);
-  const avatar = profile.data?.avatarPreview || (metadataAvatar?.startsWith('https:') ? metadataAvatar : null);
+  // The login photo can be older than the profile: use it only when the loaded profile has no photo of its own.
+  const avatar = profile.data?.avatarPreview || (!profile.loading && !profile.data?.avatarPath && metadataAvatar?.startsWith('https:') ? metadataAvatar : null);
   return avatar && avatar !== failed ? <Image source={{ uri: avatar }} accessible={false} style={styles.avatar} onError={() => setFailed(avatar)} />
     : <View style={styles.accountIcon}><View style={styles.accountHead} /><View style={styles.accountBody} /></View>;
 }

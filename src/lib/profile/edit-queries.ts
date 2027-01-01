@@ -3,6 +3,7 @@ import { createRequestCache } from '../discovery/request-cache';
 import { randomUUID } from '../create/id';
 import { readPreparedPhoto } from '../create/photo-device';
 import { MAX_PHOTO_BYTES, MAX_PHOTO_SIDE, type LocalPhoto } from '../create/photo-model';
+import { accountProfile, forgetAccount, rememberAccount } from './account-memory';
 import { ownProfile, ownedAvatar, profileFields, ProfileEditFailure, type ProfileFields } from './edit-model';
 const columns = 'id,display_name,username,bio,avatar_path';
 function client() { if (!supabase) throw new ProfileEditFailure('Profile editing is not configured yet.'); return supabase; }
@@ -42,7 +43,7 @@ const ownProfileCache = createRequestCache<Awaited<ReturnType<typeof loadOwnProf
 export function loadOwnProfileCached(id: string, signal: AbortSignal) {
   return ownProfileCache.get(id, signal, upstream => loadOwnProfile(id, upstream));
 }
-export function clearOwnProfileCache() { ownProfileCache.clear(); }
+export function clearOwnProfileCache() { ownProfileCache.clear(); forgetAccount(); }
 export async function uploadProfileAvatar(photo: LocalPhoto, id: string, signal: AbortSignal) {
   await owner(id, signal);
   if (!['image/jpeg','image/png','image/webp'].includes(photo.mime) || !Number.isSafeInteger(photo.size) || photo.size <= 0 || photo.size > MAX_PHOTO_BYTES || ![photo.width, photo.height].every(n => Number.isInteger(n) && n > 0 && n <= MAX_PHOTO_SIDE)) throw new ProfileEditFailure('Choose a valid prepared photo of 15 MB or smaller.');
@@ -56,7 +57,11 @@ export async function uploadProfileAvatar(photo: LocalPhoto, id: string, signal:
 }
 export async function updateOwnProfile(input: ProfileFields, id: string, signal: AbortSignal) {
   // Even a failed or unconfirmed save may have committed, so never keep the old copy.
-  try { return await saveOwnProfile(input, id, signal); } finally { ownProfileCache.clear(); }
+  try {
+    const saved = await saveOwnProfile(input, id, signal);
+    rememberAccount(id, { profile: accountProfile(saved) }); // Account shows the new details at once.
+    return saved;
+  } catch (reason) { forgetAccount(); throw reason; } finally { ownProfileCache.clear(); }
 }
 async function saveOwnProfile(input: ProfileFields, id: string, signal: AbortSignal) {
   const fields = profileFields(input);

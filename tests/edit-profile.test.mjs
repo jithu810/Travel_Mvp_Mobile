@@ -20,8 +20,9 @@ function apiHarness(){let row={id:uid,display_name:'Original',username:'original
   const client={auth:{getUser:async()=>({data:{user:{id:viewer}},error:null})},from:table=>{
     let payload;const builder={select(){return builder;},eq(key,id){assert.equal(key,'id');assert.equal(id,uid);return builder;},abortSignal(s){assert.equal(s.aborted,false);return builder;},update(value){payload=value;return builder;},async maybeSingle(){calls.push({table,payload});if(!payload)return {data:row,error:null};if(updateError)return {data:null,error:updateError};if(missing)return {data:null,error:null};row={...row,...payload};if(transport)throw Error('lost response');return {data:row,error:null};}};return builder;
   },storage:{from:bucket=>({async upload(path,body,options){calls.push({bucket,path,body,options});return {data:{path},error:uploadError?{statusCode:403}:null};},async createSignedUrl(path){calls.push({bucket,signed:path});return {data:{signedUrl:signError?null:'https://test/avatar'},error:signError?{}:null};}})}};
-  const queries=load('src/lib/profile/edit-queries.ts',{'../supabase/client':{supabase:client},'../discovery/request-cache':load('src/lib/discovery/request-cache.ts',{}),'../create/id':{randomUUID:()=>uuid},'../create/photo-device':{readPreparedPhoto:async()=>bytes},'../create/photo-model':{MAX_PHOTO_BYTES:15*1024*1024,MAX_PHOTO_SIDE:2048},'./edit-model':model});
-  return {queries,calls,bytes,setRow:v=>row=v,setViewer:v=>viewer=v,setUpdateError:v=>updateError=v,setUploadError:v=>uploadError=v,setSignError:v=>signError=v,setTransport:v=>transport=v,setMissing:v=>missing=v};
+  const memory=load('src/lib/profile/account-memory.ts',{'../media/image-cache-key':load('src/lib/media/image-cache-key.ts',{})});
+  const queries=load('src/lib/profile/edit-queries.ts',{'../supabase/client':{supabase:client},'../discovery/request-cache':load('src/lib/discovery/request-cache.ts',{}),'../create/id':{randomUUID:()=>uuid},'../create/photo-device':{readPreparedPhoto:async()=>bytes},'../create/photo-model':{MAX_PHOTO_BYTES:15*1024*1024,MAX_PHOTO_SIDE:2048},'./edit-model':model,'./account-memory':memory});
+  return {queries,memory,calls,bytes,setRow:v=>row=v,setViewer:v=>viewer=v,setUpdateError:v=>updateError=v,setUploadError:v=>uploadError=v,setSignError:v=>signError=v,setTransport:v=>transport=v,setMissing:v=>missing=v};
 }
 test('owner profile prefill preserves nullable values/raw avatar path and safely resolves a preview',async()=>{
   const h=apiHarness();h.setRow({id:uid,display_name:null,username:null,bio:null,avatar_path:'profile-avatars/'+uid+'/old.jpg'});
@@ -103,4 +104,10 @@ test('terms gate on Edit profile: typed text survives, and nothing is uploaded o
   h.termsRef.current.allowed=()=>false;tree=h.render();all(tree,'Action').find(n=>n.props.label==='Save Changes').props.onPress();await new Promise(setImmediate);
   assert.equal(h.uploads(),0);assert.equal(h.updates(),0);assert.equal(all(h.render(),'TextInput')[0].props.value,'Updated name');
   h.termsRef.current.allowed=()=>true;all(h.render(),'Action').find(n=>n.props.label==='Save Changes').props.onPress();await new Promise(setImmediate);assert.equal(h.updates(),1);
+});
+test('a saved edit is what Account shows next; a failed or unconfirmed save forgets the old details',async()=>{
+  const h=apiHarness();h.memory.rememberAccount(uid,{profile:{id:uid,displayName:'Original'}});
+  await h.queries.updateOwnProfile(fields,uid,signal());assert.equal(h.memory.recallAccount(uid).profile.displayName,'Real name');assert.equal(h.memory.recallAccount(uid).profile.hasPhoto,false);
+  h.setTransport(true);await assert.rejects(()=>h.queries.updateOwnProfile(fields,uid,signal()));assert.deepEqual(h.memory.recallAccount(uid),{});
+  h.memory.rememberAccount(uid,{profile:{id:uid}});h.queries.clearOwnProfileCache();assert.deepEqual(h.memory.recallAccount(uid),{},'Sign-out clears them');
 });
