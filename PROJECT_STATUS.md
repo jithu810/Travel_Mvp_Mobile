@@ -1,3 +1,9 @@
+## Profile with a route cover and running Buddy - 2027-01-01
+
+Local on feature/profile-route-cover from origin/develop (owner chose design B). Profile and Account lose the bordered box and the dashed circles: a drawn route cover with Buddy running on it, the photo over its edge, centred name, level and bio, one row of counts (the owner's includes Following) and one row of buttons. On someone else's profile the menu replaces the settings button. Buddy stops when the cover is scrolled away, the page or app is left, and after three laps (src/components/profile/route-cover.tsx). The Following and Buddies lists (Requests and Sent too) show photos in compact rows that open the profile, with one small button each and a helpful empty message; removing a buddy there now asks once. No backend, data or dependency change.
+
+Checks: full suite (1,574 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: a visitor profile, Account, Buddy running both ways, his name label, scrolling, and the Following and Buddies lists. Not checked on a phone: reduced motion, Buddy off, large text, small screens, TalkBack, a blocked or signed-out profile, the Message button (off in this build). No independent review.
+
 ## Add buddy in one tap, short menus as pop-ups - 2027-01-01
 
 On feature/quick-buddy-menus from origin/develop (owner request, P113 and P114). Add buddy sends the request at once; a line under the buttons then says what a buddy is and that tapping Request sent cancels it. Sign in to connect, Buddy request, Buddies (remove), report/block and Chat options use the small pop-up instead of a full screen. The pop-up moves above the keyboard, and a tap outside does not close it while a report is being written. The Buddies and Following lists stay full screen. No backend, data or dependency change: the server already skips the push of a cancelled request and a repeat within 24 hours.

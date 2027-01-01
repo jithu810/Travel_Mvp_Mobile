@@ -18,9 +18,9 @@ type Dialog = 'respond' | 'remove' | 'signin' | null;
 // Buddy notifications have their own screen (src/app/notifications.tsx).
 const collectionNames: Record<ConnectionCollection, string> = { friends: 'Buddies', following: 'Following', incoming: 'Requests', outgoing: 'Sent', inbox: 'Notifications' };
 
-// Renders the counts row (Journeys · Buddies · Followers) and the stamp actions. The controller lives here, so the owner's
-// tappable Buddies count can open the Buddies sheet without lifting the controller up to the screens.
-// Owner stamps: Edit / Following. Visitor stamps: Follow / Add buddy / Message. "Buddies" = `friends` in code and backend.
+// Renders the counts row and the buttons under it. The controller lives here, so the owner's tappable Buddies and Following
+// counts can open their lists without lifting the controller up to the screens.
+// Owner button: Edit profile. Visitor buttons: Add buddy / Follow / Message. "Buddies" = `friends` in code and backend.
 export function ProfileConnections({ targetId, name = 'this traveler', compact = false, onChanged, stats, onReminder }: { targetId: string; name?: string; compact?: boolean; onChanged?: () => void; stats?: ProfileIdentityStats; onReminder?: () => void }) {
   const connections = useProfileConnections(targetId), router = useRouter();
   const { controller, summary, collection } = connections;
@@ -45,7 +45,7 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
   }
   const blocked = !summary || connections.loading || !!connections.busy || connections.uncertain;
   const friendList = collection === 'friends' || collection === 'incoming' || collection === 'outgoing';
-  // On the profile card the stamps show the result (filled / "Request sent"); only errors are written out.
+  // The buttons show the result ("Following" / "Request sent"); only errors are written out.
   // Success messages are still announced to screen readers.
   const cardFeedback = connections.error ? <View style={s.feedback}><Text accessibilityRole="alert" style={s.note}>{connections.error}</Text>
     <Control label="Retry connections" disabled={connections.loading || !!connections.busy} onPress={() => { void controller.load(); }} /></View> : null;
@@ -62,11 +62,11 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
     else if (summary.requestId && summary.requestRevision !== null)
       act(targetId, { action: 'cancel', requestId: summary.requestId, expectedRevision: summary.requestRevision });
   }
-  const statsRow = stats ? <ProfileStatsRow stats={stats} onOpenBuddies={connections.owner ? () => controller.select('friends') : undefined} buddiesDisabled={blocked} /> : null;
+  const statsRow = stats ? <ProfileStatsRow stats={stats} owner={connections.owner ? { following: summary?.followingCount ?? null, onOpen: list => controller.select(list) } : undefined} disabled={blocked} /> : null;
   if (connections.auth.loading) return <View style={s.container}>{statsRow}<Text style={s.note}>Checking connection actions…</Text></View>;
   if (!connections.auth.session || connections.auth.error) return <View style={s.container}>
     {statsRow}
-    <View style={s.stampRow}><StampAction icon="compass" label="Follow" onPress={() => setDialog('signin')} /><StampAction icon="user-plus" label="Add buddy" accessibilityLabel="Add buddy" onPress={() => setDialog('signin')} /></View>
+    <View style={s.actionRow}><ProfileAction icon="user-plus" label="Add buddy" primary onPress={() => setDialog('signin')} /><ProfileAction icon="compass" label="Follow" onPress={() => setDialog('signin')} /></View>
     <Text style={s.note}>{connections.auth.error ? 'Your session is unavailable. Sign in again to use connections.' : 'Sign in to add buddies or follow public journeys.'}</Text>
     <PopupSheet visible={dialog === 'signin'} title="Sign in to connect" buddyLine="Sign in, then come back here and tap Follow or Add buddy." onClose={() => setDialog(null)}>
       <Text style={s.note}>Nothing is sent automatically.</Text>
@@ -76,16 +76,16 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
   const friendLabel = summary?.friendStatus === 'incoming' ? 'Respond' : summary?.friendStatus === 'outgoing' ? 'Request sent' : summary?.friendStatus === 'friends' ? 'Buddies' : 'Add buddy';
   return <View style={compact ? s.compactContainer : s.container}>
     {statsRow}
-    {connections.owner ? <View style={s.stampRow}>
-      <StampAction icon="edit-2" label="Edit" accessibilityLabel="Edit profile" onPress={() => router.push('/profile/edit')} />
-      <StampAction icon="compass" label={'Following · ' + (summary?.followingCount ?? '—')} accessibilityLabel={'Following, ' + (summary ? summary.followingCount : 'count unavailable')} disabled={blocked} onPress={() => controller.select('following')} />
-    </View> : <View style={s.stampRow}>
-      <StampAction icon="compass" label={summary?.following ? 'Following' : 'Follow'} accessibilityLabel={(summary?.following ? 'Unfollow ' : 'Follow ') + name} active={summary?.following ?? false} disabled={blocked}
-        onPress={() => { if (summary) act(targetId, { action: 'follow', enabled: !summary.following, expectedRevision: summary.followRevision }); }} />
-      <StampAction icon={summary?.friendStatus === 'friends' || summary?.friendStatus === 'outgoing' ? 'user-check' : 'user-plus'} label={friendLabel} active={summary?.friendStatus === 'friends'}
+    {connections.owner ? <View style={s.actionRow}>
+      <ProfileAction icon="edit-2" label="Edit profile" onPress={() => router.push('/profile/edit')} />
+    </View> : <View style={s.actionRow}>
+      <ProfileAction icon={summary?.friendStatus === 'friends' || summary?.friendStatus === 'outgoing' ? 'user-check' : 'user-plus'} label={friendLabel}
+        primary={summary?.friendStatus !== 'friends' && summary?.friendStatus !== 'outgoing'} active={summary?.friendStatus === 'friends'}
         accessibilityLabel={summary?.friendStatus === 'outgoing' ? 'Cancel buddy request to ' + name : friendLabel + ' ' + name} disabled={blocked} onPress={requestAction} />
+      <ProfileAction icon="compass" label={summary?.following ? 'Following' : 'Follow'} accessibilityLabel={(summary?.following ? 'Unfollow ' : 'Follow ') + name} active={summary?.following ?? false} disabled={blocked}
+        onPress={() => { if (summary) act(targetId, { action: 'follow', enabled: !summary.following, expectedRevision: summary.followRevision }); }} />
       {/* Opens the existing chat with this person, or a new one; nothing is sent until they write. */}
-      {messagesEnabled() && <StampAction icon="send" label="Message" accessibilityLabel={'Message ' + name}
+      {messagesEnabled() && <ProfileAction icon="send" label="Message" iconOnly accessibilityLabel={'Message ' + name}
         onPress={() => router.push({ pathname: '/chat/[id]', params: { id: 'new', target: targetId, name } })} />}
     </View>}
     {!collection && !dialog && cardFeedback}
@@ -93,7 +93,7 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
     {justRequested && summary?.friendStatus === 'outgoing' && <Text style={s.note}>Buddies can be invited to your journeys. Changed your mind? Tap Request sent to cancel.</Text>}
     {justRequested && summary?.friendStatus !== 'none' && <PushReminder userId={connections.auth.session.user.id} onShow={onReminder} />}
     <StorySheet visible={collection !== null} title={collection ? friendList ? 'Buddies' : collectionNames[collection] : 'Connections'} onClose={() => controller.close()} scrollable={false}>
-      {friendList && <View accessibilityRole="tablist" style={s.row}>
+      {friendList && <View accessibilityRole="tablist" style={s.tabs}>
         {(['friends', 'incoming', 'outgoing'] as const).map(value => <Control key={value} label={collectionNames[value]} selected={collection === value} disabled={!!connections.busy} tab onPress={() => controller.select(value)} />)}
       </View>}
       <ConnectionList connections={connections} act={act} onLeave={() => controller.close()} />
@@ -111,25 +111,27 @@ export function ProfileConnections({ targetId, name = 'this traveler', compact =
   </View>;
 }
 
-// Passport-stamp action: dashed ring + icon with the label under it. Filled with the accent when active. Labels are visual only.
-function StampAction({ icon, label, accessibilityLabel, disabled = false, active = false, onPress }: {
-  icon: ComponentProps<typeof Feather>['name']; label: string; accessibilityLabel?: string; disabled?: boolean; active?: boolean; onPress: () => void;
+// One button in the row. `active` (following, already buddies) keeps an accent outline; `iconOnly` drops the written label.
+function ProfileAction({ icon, label, accessibilityLabel, disabled = false, active = false, primary = false, iconOnly = false, onPress }: {
+  icon: ComponentProps<typeof Feather>['name']; label: string; accessibilityLabel?: string; disabled?: boolean; active?: boolean; primary?: boolean; iconOnly?: boolean; onPress: () => void;
 }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || label} accessibilityState={{ disabled, selected: active }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [s.stampButton, disabled && s.disabled, pressed && s.stampPressed]}>
-    <View style={[s.stamp, active && s.stampActive]}><Feather name={icon} size={18} accessible={false} color={active ? '#FFFFFF' : theme.accent} /></View>
-    <Text accessible={false} numberOfLines={1} style={s.stampLabel}>{label}</Text>
+    style={({ pressed }) => [s.action, iconOnly && s.actionIcon, primary && s.actionPrimary, active && s.actionActive, disabled && s.disabled, pressed && s.actionPressed]}>
+    <Feather name={icon} size={18} accessible={false} color={active ? theme.accent : theme.text} />
+    {!iconOnly && <Text accessible={false} numberOfLines={1} maxFontSizeMultiplier={1.3} style={s.actionLabel}>{label}</Text>}
   </Pressable>;
 }
 const s = darkPilotStyles(StyleSheet.create({
-  container: { marginTop: 6, gap: 4 },
-  compactContainer: { marginTop: 2, gap: 2 },
+  container: { alignSelf: 'stretch', marginTop: 6, gap: 12 },
+  compactContainer: { alignSelf: 'stretch', gap: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  stampRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-start', gap: 4 },
-  stampButton: { flex: 1, minWidth: 64, minHeight: 48, alignItems: 'center', gap: 2 },
-  stamp: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderColor: theme.accent },
-  stampActive: { ...primaryControl, borderRadius: 22, borderStyle: 'solid', borderWidth: 2 },
-  stampLabel: { color: theme.text, fontSize: 11, lineHeight: 14, fontWeight: '600', textAlign: 'center' },
-  stampPressed: { opacity: 0.7, transform: [{ scale: 0.95 }] },
+  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 17, backgroundColor: theme.surface },
+  actionRow: { flexDirection: 'row', gap: 8 },
+  action: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  actionIcon: { flex: 0, width: 48, paddingHorizontal: 0 },
+  actionPrimary: { ...primaryControl, borderRadius: 16 },
+  actionActive: { borderColor: theme.accent },
+  actionLabel: { flexShrink: 1, color: theme.text, fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  actionPressed: { opacity: 0.7 },
   disabled: { opacity: 0.55 }, feedback: { gap: 5 }, note: { color: theme.muted, fontSize: 12, lineHeight: 18 },
 }));

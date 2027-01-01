@@ -10,12 +10,15 @@ import { JourneyArt } from '@/components/art/journey-art';
 import { artSeed } from '@/lib/art/journey-art';
 import { journeyFacts } from '@/lib/discovery/model';
 import { profileUIStyles as s } from './profile-styles';
+import { RouteCover } from './route-cover';
 import type { PublicJourney } from '@/types/journey';
 import { draftRemixCredit, type RemixSource } from '@/lib/remix/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 export { profileStyles } from './profile-styles';
 
-export function ProfileHeader({ onSettings, onMore }: { onSettings: () => void; onMore?: () => void }) {
+// `cover`: the page below starts with the route cover, so the bar takes its colour and drops the app name.
+// On someone else's profile the menu takes the place of settings (Account is in the bottom bar).
+export function ProfileHeader({ onSettings, onMore, cover = false }: { onSettings: () => void; onMore?: () => void; cover?: boolean }) {
   const router = useRouter();
   useFocusEffect(useCallback(() => {
     if (Platform.OS === 'web') return;
@@ -23,57 +26,45 @@ export function ProfileHeader({ onSettings, onMore }: { onSettings: () => void; 
     return () => StatusBar.popStackEntry(entry);
   }, []));
   const protection = useBuddyProtectedBounds();
-  return <SafeAreaView edges={['top']} style={s.headerSafe}><View {...protection} style={s.toolbar}>
+  return <SafeAreaView edges={['top']} style={[s.headerSafe, cover && s.headerCover]}><View {...protection} style={s.toolbar}>
     <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.canGoBack() ? router.back() : router.replace('/discover')} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.back}>‹</Text></Pressable>
-    <Image source={require('../../../assets/journey-creator-logo.png')} accessible={false} style={s.logo} />
-    <Text numberOfLines={1} style={s.brand}>Journey Buddy</Text>
-    {onMore && <Pressable accessibilityRole="button" accessibilityLabel="Report or block this person" onPress={onMore} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.gear}>⋯</Text></Pressable>}
-    <Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={onSettings} style={({ pressed }) => [s.tool, s.settingsTool, pressed && s.pressed]}><Text style={s.gear}>⚙</Text></Pressable>
+    {cover ? <View style={s.brand} /> : <><Image source={require('../../../assets/journey-creator-logo.png')} accessible={false} style={s.logo} />
+      <Text numberOfLines={1} style={s.brand}>Journey Buddy</Text></>}
+    {onMore ? <Pressable accessibilityRole="button" accessibilityLabel="Report or block this person" onPress={onMore} style={({ pressed }) => [s.tool, pressed && s.pressed]}><Text style={s.gear}>⋯</Text></Pressable>
+      : <Pressable accessibilityRole="button" accessibilityLabel="Account settings" onPress={onSettings} style={({ pressed }) => [s.tool, !cover && s.settingsTool, pressed && s.pressed]}><Text style={s.gear}>⚙</Text></Pressable>}
   </View></SafeAreaView>;
-}
-
-// Native Views only: a static atlas motif, with no map, timer, location or network work.
-function AtlasDecoration() {
-  return <View pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.atlas}>
-    <View style={s.orbit} />
-    <View style={s.globe}>
-      <View style={s.meridian} /><View style={s.equator} /><View style={s.latitudeNorth} /><View style={s.latitudeSouth} />
-    </View>
-    <View style={s.routeDot} /><View style={s.routeEnd} />
-  </View>;
 }
 
 export type { ProfileIdentityStats } from './profile-stats-row';
 export type ProfileBadge = { label: string; level: 1 | 2 | 3 | 4 };
 
-// Card order: avatar + name + handle + level, then `connections` (counts row + stamp actions, owned by ProfileConnections), then bio.
-export function ProfileIdentity({ name, username, bio, avatar, count = null, connections, badge }: {
-  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; connections?: ReactNode; badge?: ProfileBadge | null;
+// Order: route cover, photo over its edge, name, handle + level, bio, then `connections` (counts row + buttons, owned by ProfileConnections).
+// `coverActive` is false while the cover is scrolled away.
+export function ProfileIdentity({ name, username, bio, avatar, count = null, connections, badge, coverActive = true }: {
+  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; connections?: ReactNode; badge?: ProfileBadge | null; coverActive?: boolean;
 }) {
   const { width } = useWindowDimensions();
-  const size = width < 360 ? 48 : 52;
+  const size = width < 360 ? 84 : 92;
   const [expandedBio, setExpandedBio] = useState<string | null>(null);
   const bioExpanded = expandedBio === bio;
   const protection = useBuddyProtectedBounds();
   return <View {...protection} style={s.identity}>
-    <AtlasDecoration />
-    <View style={s.identityRow}>
-      <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-        {avatar ? <JourneyPhoto uri={avatar} ratio={1} thumbnail label={name + ' avatar'} /> : <Text accessibilityLabel={name + ' avatar placeholder'} style={s.initial}>{name.slice(0, 1).toUpperCase()}</Text>}
-      </View>
-      <View style={s.identityCopy}>
-        <Text accessibilityRole="header" accessibilityLabel={name} numberOfLines={2} style={s.name}>{name}</Text>
+    <View style={s.cover}><RouteCover active={coverActive} /></View>
+    <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+      {avatar ? <JourneyPhoto uri={avatar} ratio={1} thumbnail label={name + ' avatar'} /> : <Text accessibilityLabel={name + ' avatar placeholder'} style={s.initial}>{name.slice(0, 1).toUpperCase()}</Text>}
+    </View>
+    <View style={s.identityCopy}>
+      <Text accessibilityRole="header" accessibilityLabel={name} numberOfLines={2} style={s.name}>{name}</Text>
+      <View style={s.handleRow}>
         {username && <Text style={s.handle}>@{username}</Text>}
         {badge && <View accessible accessibilityLabel={'Traveller level: ' + badge.label} style={s.badge}>
-          <Feather name="award" size={11} accessible={false} style={s.badgeIcon} /><Text accessible={false} style={s.badgeText}>{badge.label}</Text>
+          <Feather name="award" size={13} accessible={false} style={s.badgeIcon} /><Text accessible={false} style={s.badgeText}>{badge.label}</Text>
         </View>}
       </View>
     </View>
+    {bio && <Text numberOfLines={bio.length > 90 && !bioExpanded ? 2 : undefined} style={s.bio}>{bio}</Text>}
+    {bio && bio.length > 90 && <Pressable accessibilityRole="button" accessibilityLabel={bioExpanded ? 'Show less biography' : 'Read full biography'} accessibilityState={{ expanded: bioExpanded }} onPress={() => setExpandedBio(bioExpanded ? null : bio)} style={({ pressed }) => [s.bioToggle, pressed && s.pressed]}><Text style={s.bioToggleText}>{bioExpanded ? 'Less' : 'More'}</Text></Pressable>}
     {connections}
-    {bio && (bio.length > 90 ? <View style={s.bioRow}>
-      <Text numberOfLines={bioExpanded ? undefined : 2} style={[s.bio, s.bioCopy]}>{bio}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={bioExpanded ? 'Show less biography' : 'Read full biography'} accessibilityState={{ expanded: bioExpanded }} onPress={() => setExpandedBio(bioExpanded ? null : bio)} style={({ pressed }) => [s.bioToggle, pressed && s.pressed]}><Text style={s.bioToggleText}>{bioExpanded ? 'Less' : 'More'}</Text></Pressable>
-    </View> : <Text style={s.bio}>{bio}</Text>)}
     {count !== null && <Text style={s.count}>{count} public {count === 1 ? 'journey' : 'journeys'}</Text>}
   </View>;
 }

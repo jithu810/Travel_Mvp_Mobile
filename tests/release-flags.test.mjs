@@ -94,7 +94,7 @@ test('Every Messages entry point checks the flag; chat routes redirect home when
   const share = readFileSync('src/components/journey/social-actions.tsx', 'utf8');
   assert.match(share, /if \(messagesEnabled\(\) && social\.auth\.session && chatUrl\) setChatSheet\(true\); else shareOutside\(\);/);
   const profile = readFileSync('src/components/profile/profile-connections.tsx', 'utf8');
-  assert.match(profile, /\{messagesEnabled\(\) && <StampAction icon="send" label="Message"/);
+  assert.match(profile, /\{messagesEnabled\(\) && <ProfileAction icon="send" label="Message"/);
   for (const file of ['src/app/messages.tsx', 'src/app/chat/[id].tsx']) {
     const source = readFileSync(file, 'utf8');
     assert.match(source, /return messagesEnabled\(\) \? <\w+Screen \/> : <Redirect href="\/" \/>;/, file);

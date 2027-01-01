@@ -359,7 +359,7 @@ test('Account draft card shows the direct-source credit only for remixes', () =>
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' }, 'react-native': { ...native, Image: 'Image', Platform: { OS: 'android' }, StatusBar: {}, useWindowDimensions: () => ({ width: 360 }) },
     'expo-router': { useFocusEffect() {}, useRouter: () => ({ push() {} }) }, '@/lib/remix/model': remix,
     '@/components/discovery/journey-photo': { JourneyPhoto: 'JourneyPhoto' }, '@/components/discovery/thumbnail-photo': { ThumbnailPhoto: 'ThumbnailPhoto' },
-    '@/lib/discovery/model': { journeyFacts: () => '' }, './profile-styles': { profileUIStyles: {} },
+    '@/lib/discovery/model': { journeyFacts: () => '' }, './profile-styles': { profileUIStyles: {} }, './route-cover': { RouteCover: 'RouteCover' },
     '@/components/delete-draft-action': { DeleteDraftAction: 'DeleteDraftAction' }, '@/hooks/use-buddy-geometry': buddyGeometryStub,
     '@/components/art/journey-art': { JourneyArt: 'JourneyArt' }, '@/lib/art/journey-art': { artSeed: () => 'seed' },
     '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },

@@ -28,8 +28,10 @@ function uiHarness(patch = {}) {
   let state = { summary: summary(), owner: false, auth: { loading: false, session: { user: { id: viewer } } }, loading: false, busy: null, uncertain: false, error: null, message: null, collection: null, items: [], nextCursor: null, listLoading: false, listError: null, ...patch, controller };
   const native = Object.fromEntries(['View', 'Text', 'Pressable', 'ActivityIndicator', 'FlatList'].map(name => [name, name]));native.StyleSheet = { create: value => value };native.AccessibilityInfo = { announceForAccessibility: text => announced.push(text) };
   const { ProfileStatsRow } = load('src/components/profile/profile-stats-row.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, './profile-styles': { profileUIStyles: {} } });
-  const theme = { '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' } } };
-  const list = load('src/components/profile/connection-list.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) }, ...theme });
+  const theme = { '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' }, primaryControl: { backgroundColor: '#64c' } } };
+  let removing = null;
+  const list = load('src/components/profile/connection-list.tsx', { react: { useState: () => [removing, value => { removing = value; }] }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' }, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) }, ...theme,
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/components/discovery/journey-photo': { JourneyPhoto: 'JourneyPhoto' } });
   const { ProfileConnections } = load('src/components/profile/profile-connections.tsx', {
     '@/components/profile/connection-list': list,
     '@/components/notifications/push-cards': { PushReminder: 'PushReminder' },
@@ -45,48 +47,41 @@ function uiHarness(patch = {}) {
 }
 const button = (tree, label) => nodes(tree).find(node => node.type === 'Pressable' && node.props.accessibilityLabel === label);
 
-test('compact owner stamps keep Following sheet access and block unavailable or uncertain reads; Edit needs no connection state', () => {
-  const h = uiHarness({ owner: true });
-  for (const [label, collection] of [['Following, 4', 'following']]) {
-    const control = button(h.render(true), label);
-    assert.ok(control);assert.equal(control.props.disabled, false);control.props.onPress();
-    assert.deepEqual(h.calls.at(-1), ['select', collection]);
-  }
+const counts = { journeys: 6, friends: 3, followers: 24 };
+test('the owner Following count opens its list and is blocked while reads are missing or uncertain; Edit needs no connection state', () => {
+  const h = uiHarness({ owner: true }), render = () => h.render(true, undefined, counts);
+  const control = button(render(), '4 following');
+  assert.ok(control);assert.equal(control.props.disabled, false);control.props.onPress();
+  assert.deepEqual(h.calls.at(-1), ['select', 'following']);
   h.set({ summary: null, collection: null });
-  assert.equal(button(h.render(true), 'Following, count unavailable').props.disabled, true);
-  assert.equal(button(h.render(true), 'Edit profile').props.disabled, false, 'Edit does not depend on the connections read');
+  assert.equal(button(render(), 'Following, count unavailable').props.disabled, true);
+  assert.equal(button(render(), 'Edit profile').props.disabled, false, 'Edit does not depend on the connections read');
+  assert.ok(nodes(render()).some(node => node.type === 'Text' && node.props.children === '—'), 'Unknown count is a dash');
   h.set({ summary: summary({ followingCount: 0 }), uncertain: true });
-  assert.equal(button(h.render(true), 'Following, 0').props.disabled, true);
+  assert.equal(button(render(), '0 following').props.disabled, true);
 });
 
-test('owner stamps are Edit / Following: Edit routes to /profile/edit, no big buttons; notifications live in the bottom bar', () => {
-  const h = uiHarness({ owner: true });
-  const stamps = tree => nodes(tree).filter(node => node.type === 'Pressable');
-  const labels = tree => stamps(tree).map(s => nodes(s).filter(n => n.type === 'Text')[0].props.children);
-  const icons = tree => stamps(tree).map(s => nodes(s).find(n => n.type === 'Feather').props.name);
-  assert.deepEqual(labels(h.render(true)), ['Edit', 'Following · 4']);
-  assert.deepEqual(icons(h.render(true)), ['edit-2', 'compass']);
-  assert.ok(stamps(h.render(true)).every(s => s.props.accessibilityRole === 'button'));
-  const texts = nodes(h.render(true)).filter(n => n.type === 'Text').map(n => n.props.children);
-  assert.ok(!texts.includes('Edit profile') && !texts.includes('New journey') && !texts.includes('Buddies · 2'), 'No big buttons or Buddies stamp');
-  button(h.render(true), 'Edit profile').props.onPress();assert.deepEqual(h.routes.at(-1), '/profile/edit');
-  h.set({ summary: null });
-  assert.ok(nodes(h.render(true)).some(node => node.type === 'Text' && node.props.children === 'Following · —'), 'Unknown count is a dash');
+test('the owner has one button, Edit profile; notifications live in the bottom bar', () => {
+  const h = uiHarness({ owner: true }), tree = h.render(true);
+  const buttons = nodes(tree).filter(node => node.type === 'Pressable');
+  assert.deepEqual(buttons.map(b => nodes(b).find(n => n.type === 'Text').props.children), ['Edit profile']);
+  assert.deepEqual(buttons.map(b => nodes(b).find(n => n.type === 'Feather').props.name), ['edit-2']);
+  assert.ok(buttons.every(b => b.props.accessibilityRole === 'button'));
+  button(tree, 'Edit profile').props.onPress();assert.deepEqual(h.routes.at(-1), '/profile/edit');
 });
 
-test('stats row: Journeys · Buddies · Followers, no Following; owner Buddies opens the buddies sheet; visitor counts are display-only', () => {
+test('stats row: Journeys · Buddies · Followers, plus Following for the owner; owner Buddies opens the buddies sheet; visitor counts are display-only', () => {
   const stats = { journeys: 6, friends: 3, followers: 24 };
   const row = tree => nodes(tree).filter(n => n.type === 'Text').map(n => n.props.children);
   const owner = uiHarness({ owner: true });let tree = owner.render(true, undefined, stats);
-  assert.deepEqual(row(tree).filter(t => ['Journeys', 'Buddies', 'Followers', 'Following'].includes(t)), ['Journeys', 'Buddies', 'Followers']);
-  assert.ok(!nodes(tree).some(n => n.props?.accessibilityLabel === '4 following'), 'No Following count in the row');
+  assert.deepEqual(row(tree).filter(t => ['Journeys', 'Buddies', 'Followers', 'Following'].includes(t)), ['Journeys', 'Buddies', 'Followers', 'Following']);
   const buddies = button(tree, '3 buddies');assert.ok(buddies);assert.equal(buddies.props.accessibilityRole, 'button');assert.equal(buddies.props.disabled, false);
   buddies.props.onPress();assert.deepEqual(owner.calls.at(-1), ['select', 'friends']);
   assert.equal(button(tree, '24 followers'), undefined, 'Followers is display-only');assert.equal(button(tree, '6 journeys'), undefined, 'Journeys is display-only');
   assert.ok(nodes(tree).some(n => n.type === 'View' && n.props.accessibilityLabel === '24 followers'));
   owner.set({ summary: null });assert.equal(button(owner.render(true, undefined, stats), '3 buddies').props.disabled, true, 'Blocked until connections load');
   const visitor = uiHarness();tree = visitor.render(true, undefined, stats);
-  assert.equal(button(tree, '3 buddies'), undefined, 'Visitor Buddies is display-only');
+  assert.equal(button(tree, '3 buddies'), undefined, 'Visitor Buddies is display-only');assert.ok(!row(tree).includes('Following'), 'Visitors see three counts');
   assert.ok(nodes(tree).some(n => n.type === 'View' && n.props.accessibilityLabel === '3 buddies'));
   tree = visitor.render(true, undefined, { journeys: 1, friends: 1, followers: null });
   assert.ok(nodes(tree).some(n => n.props?.accessibilityLabel === '1 buddy'));assert.ok(nodes(tree).some(n => n.props?.accessibilityLabel === 'Followers, count unavailable'));
@@ -95,27 +90,25 @@ test('stats row: Journeys · Buddies · Followers, no Following; owner Buddies o
   assert.equal(nodes(visitor.render(true)).some(n => n.props?.children === 'Buddies' && n.type === 'Text'), false, 'No stats prop, no row');
 });
 
-test('profile actions are passport stamps (44dp ring): Follow, Add buddy, Message; dashed ring, icon, label, filled when active', () => {
-  const stamps = tree => nodes(tree).filter(node => node.type === 'Pressable');
-  const icon = stamp => nodes(stamp).find(node => node.type === 'Feather').props;
-  const ring = stamp => nodes(stamp).find(node => node.type === 'View').props.style;
+test('visitor buttons: Add buddy first and filled, Follow, and Message as an icon; the state shows in label, icon and outline', () => {
+  const buttons = tree => nodes(tree).filter(node => node.type === 'Pressable');
+  const icon = item => nodes(item).find(node => node.type === 'Feather').props, label = item => nodes(item).find(node => node.type === 'Text')?.props.children;
+  const style = (item, pressed = false) => Object.assign({}, ...item.props.style({ pressed }).filter(Boolean));
   const h = uiHarness();let tree = h.render(true);
-  assert.equal(stamps(tree).length, 3);
-  assert.deepEqual(stamps(tree).map(s => icon(s).name), ['compass', 'user-plus', 'send']);
-  assert.deepEqual(stamps(tree).map(s => nodes(s).filter(n => n.type === 'Text')[0].props.children), ['Follow', 'Add buddy', 'Message']);
-  assert.ok(stamps(tree).every(s => icon(s).size === 18));
-  assert.equal(ring(stamps(tree)[0])[0].borderStyle, 'dashed');assert.equal(ring(stamps(tree)[0])[0].width, 44);assert.equal(ring(stamps(tree)[0])[1], false, 'Inactive is not filled');
-  assert.ok(stamps(tree)[0].props.style({ pressed: false })[0].minHeight >= 48, 'Touch target stays at least 48dp');
+  assert.deepEqual(buttons(tree).map(b => icon(b).name), ['user-plus', 'compass', 'send']);
+  assert.deepEqual(buttons(tree).map(label), ['Add buddy', 'Follow', undefined]);
+  assert.equal(buttons(tree)[2].props.accessibilityLabel, 'Message Traveler', 'The icon button keeps its spoken name');
+  assert.ok(buttons(tree).every(b => style(b).minHeight >= 48), 'Touch target stays at least 48dp');assert.equal(style(buttons(tree)[2]).width, 48);
+  assert.equal(style(buttons(tree)[0]).backgroundColor, '#64c');assert.notEqual(style(buttons(tree)[1]).backgroundColor, '#64c');
   h.set({ summary: summary({ following: true, followRevision: 1, friendStatus: 'friends', requestId, requestRevision: 1 }) });tree = h.render(true);
-  assert.equal(ring(stamps(tree)[0])[1].borderStyle, 'solid');assert.equal(ring(stamps(tree)[0])[1].backgroundColor, '#64c');assert.equal(icon(stamps(tree)[0]).color, '#FFFFFF');
-  assert.equal(icon(stamps(tree)[1]).name, 'user-check');assert.equal(nodes(stamps(tree)[0]).filter(n => n.type === 'Text')[0].props.children, 'Following');
-  assert.equal(nodes(stamps(tree)[1]).filter(n => n.type === 'Text')[0].props.children, 'Buddies');
-  assert.equal(stamps(tree)[0].props.accessibilityLabel, 'Unfollow Traveler');assert.equal(stamps(tree)[0].props.accessibilityState.selected, true);
+  assert.deepEqual(buttons(tree).map(label), ['Buddies', 'Following', undefined]);assert.equal(icon(buttons(tree)[0]).name, 'user-check');
+  for (const item of buttons(tree).slice(0, 2)) { assert.equal(style(item).borderColor, '#a0f');assert.notEqual(style(item).backgroundColor, '#64c');assert.equal(item.props.accessibilityState.selected, true); }
+  assert.equal(buttons(tree)[1].props.accessibilityLabel, 'Unfollow Traveler');
   h.set({ summary: summary({ friendStatus: 'outgoing', requestId, requestRevision: 1 }) });tree = h.render(true);
-  assert.equal(nodes(stamps(tree)[1]).filter(n => n.type === 'Text')[0].props.children, 'Request sent');assert.equal(icon(stamps(tree)[1]).name, 'user-check');
+  assert.equal(label(buttons(tree)[0]), 'Request sent');assert.equal(icon(buttons(tree)[0]).name, 'user-check');assert.notEqual(style(buttons(tree)[0]).backgroundColor, '#64c');
   h.set({ summary: summary({ friendStatus: 'incoming', requestId, requestRevision: 1 }) });tree = h.render(true);
-  assert.equal(nodes(stamps(tree)[1]).filter(n => n.type === 'Text')[0].props.children, 'Respond');
-  assert.equal(stamps(h.render(true))[0].props.style({ pressed: true }).at(-1).opacity < 1, true, 'Pressed feedback');
+  assert.equal(label(buttons(tree)[0]), 'Respond');assert.equal(style(buttons(tree)[0]).backgroundColor, '#64c', 'A waiting request stands out');
+  assert.ok(style(buttons(tree)[0], true).opacity < 1, 'Pressed feedback');
 });
 
 test('onChanged fires after any confirmed connection write (follow, cancel/accept/remove buddy), never unconfirmed', async () => {
@@ -188,13 +181,37 @@ test('own counts use verified numbers, requests can be answered from the sheet a
   button(tree, 'Requests').props.onPress();assert.deepEqual(h.calls.at(-1), ['select', 'incoming']);
   h.set({ collection: 'incoming', items: [inboxItem({ kind: null, person: { ...inboxItem().person, displayName: '😀 Traveler' } })] });tree = h.render();
   const list = nodes(tree).find(node => node.type === 'FlatList');const row = list.props.renderItem({ item: h.state().items[0] });
-  assert.equal(nodes(row).some(node => node.type === 'Image'), false, 'Initials do not interpret raw avatar paths');
+  assert.equal(nodes(row).some(node => node.type === 'JourneyPhoto'), false, 'Initials do not interpret raw avatar paths');
   assert.ok(nodes(row).some(node => node.type === 'Text' && node.props.children === '😀'), 'An emoji initial is not cut in half');
-  button(row, 'Accept').props.onPress();assert.deepEqual(h.calls.at(-1), [peer, { action: 'accept', requestId, expectedRevision: 3 }]);
-  button(row, 'View profile').props.onPress();assert.deepEqual(h.routes.at(-1), { pathname: '/profile/[username]', params: { username: 'traveler' } });
+  button(row, 'Accept request from 😀 Traveler').props.onPress();assert.deepEqual(h.calls.at(-1), [peer, { action: 'accept', requestId, expectedRevision: 3 }]);
+  button(row, 'View profile of 😀 Traveler').props.onPress();assert.deepEqual(h.routes.at(-1), { pathname: '/profile/[username]', params: { username: 'traveler' } });
   h.set({ collection: 'incoming', items: [inboxItem({ kind: null, status: 'cancelled' })] });const stale = nodes(h.render()).find(node => node.type === 'FlatList').props.renderItem({ item: h.state().items[0] });
-  assert.equal(button(stale, 'Accept'), undefined);assert.equal(button(stale, 'Decline'), undefined);
+  assert.deepEqual(nodes(stale).filter(node => node.type === 'Pressable').map(node => node.props.accessibilityLabel), ['View profile of Traveler'], 'A closed request cannot be answered');
   assert.equal(nodes(h.render()).find(node => node.type === 'FlatList').props.renderItem({ item: { id: requestId, person: null, kind: 'welcome' } }), null, 'app notifications are not people');
+});
+
+test('list rows show the photo, open the profile and keep one exact action per list; empty lists say what to do', () => {
+  const person = { ...inboxItem().person, avatar: 'https://test/signed.jpg' };
+  const h = uiHarness({ owner: true, collection: 'following', items: [inboxItem({ kind: null, requestId: null, person })] });
+  const list = () => nodes(h.render()).find(node => node.type === 'FlatList'), row = () => list().props.renderItem({ item: h.state().items[0] });
+  const labels = () => nodes(row()).filter(node => node.type === 'Pressable').map(node => node.props.accessibilityLabel);
+  assert.equal(nodes(row()).find(node => node.type === 'JourneyPhoto').props.uri, 'https://test/signed.jpg');
+  for (const [collection, status, label, command] of [['following', null, 'Unfollow Traveler', { action: 'follow', enabled: false, expectedRevision: 3 }],
+    ['friends', 'accepted', 'Remove buddy Traveler', { action: 'remove', requestId }], ['outgoing', 'pending', 'Cancel request to Traveler', { action: 'cancel', requestId, expectedRevision: 3 }]]) {
+    h.set({ collection, items: [inboxItem({ kind: null, status, person })], listLoading: false });
+    assert.deepEqual(labels(), ['View profile of Traveler', label]);button(row(), label).props.onPress();
+    if (collection === 'friends') {
+      assert.notDeepEqual(h.calls.at(-1), [peer, command], 'Asks first');button(h.render(), 'Keep buddy').props.onPress();
+      assert.equal(button(h.render(), 'Remove buddy'), undefined);assert.notDeepEqual(h.calls.at(-1), [peer, command], 'Keeping changes nothing');
+      button(row(), label).props.onPress();button(h.render(), 'Remove buddy').props.onPress();assert.equal(button(h.render(), 'Remove buddy'), undefined, 'The question closes');
+    }
+    assert.deepEqual(h.calls.at(-1), [peer, command]);
+    h.set({ listLoading: true });assert.equal(button(row(), label).props.disabled, true, 'No writes while the list loads');
+  }
+  h.set({ collection: 'outgoing', listLoading: false, items: [inboxItem({ kind: null, person: { ...person, username: null } })] });assert.deepEqual(labels(), ['Cancel request to Traveler'], 'No profile to open');
+  for (const [collection, text] of [['friends', /Add buddy/], ['following', /tap Follow/], ['incoming', /waiting for you/], ['outgoing', /waiting for an answer/]]) {
+    h.set({ collection, items: [] });assert.ok(nodes(list().props.ListEmptyComponent).some(node => node.type === 'Text' && text.test(node.props.children)), collection);
+  }
 });
 
 function hookHarness() {
