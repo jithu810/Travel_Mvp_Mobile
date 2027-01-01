@@ -39,7 +39,7 @@ function harness(runEffects = true) {
   };
 }
 function load(path, modules, hooks = harness(false).hooks, timers = globalThis) {
-  modules={'@/components/safety/journey-safety':{JourneySafety:'JourneySafety'},'@/components/safety/terms-gate':{useTermsGate:()=>({require:run=>run(),cancel(){},sheet:null,open:false})},'@/lib/journey/customized-travel':{customizedTravel:()=>null},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...modules};
+  modules={'@/components/popup-sheet':{PopupSheet:'PopupSheet'},'@expo/vector-icons/MaterialCommunityIcons':'MaterialCommunityIcons','@/components/safety/journey-safety':{JourneySafety:'JourneySafety'},'@/components/safety/terms-gate':{useTermsGate:()=>({require:run=>run(),cancel(){},sheet:null,open:false})},'@/lib/journey/customized-travel':{customizedTravel:()=>null},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...modules};
   const source = ts.transpileModule(readFileSync(path, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
@@ -1838,9 +1838,9 @@ test('rail JourneyOptions explains Customize vs Remix in one choice sheet and pr
       'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
     }, h.hooks);
     const props = { id: journeyId, onUse: () => uses++, presentation:'rail', onAbout:()=>about++ };
-    const sheet = (t, title) => all(t,'StorySheet').find(n => n.props.title === title);
+    const sheet = (t, title) => [...all(t,'PopupSheet'),...all(t,'StorySheet')].find(n => n.props.title === title);
     const button = (t, label) => all(t,'Pressable').find(n => n.props.accessibilityLabel === label);
-    const sheetButtons = t => all(t,'StorySheet').flatMap(n => all(n,'Pressable'));
+    const sheetButtons = t => [...all(t,'PopupSheet'),...all(t,'StorySheet')].flatMap(n => all(n,'Pressable'));
     const railLabels = t => all(t,'Pressable').filter(n => !sheetButtons(t).includes(n)).map(n => n.props.accessibilityLabel);
     let tree = h.render(component.JourneyOptions, props);
     if (mode === 'resume') {
@@ -1852,24 +1852,25 @@ test('rail JourneyOptions explains Customize vs Remix in one choice sheet and pr
     // Remix and Customize are no longer separate rail buttons: one choice sheet explains both.
     assert.deepEqual(railLabels(tree), ['Make it yours', 'About this journey', ...(mode === 'blocked' ? ['Check your drafts'] : [])]);
     button(tree,'About this journey').props.onPress();assert.equal(about,1);
-    assert.equal(sheet(tree,'Make this journey yours').props.visible,false);
+    assert.equal(sheet(tree,'Make it yours').props.visible,false);
     button(tree,'Make it yours').props.onPress();tree=h.render(component.JourneyOptions, props);
-    const choice = sheet(tree,'Make this journey yours');assert.equal(choice.props.visible,true);
+    const choice = sheet(tree,'Make it yours');assert.equal(choice.props.visible,true);
+    assert.equal(choice.type,'PopupSheet','A short choice does not fill the screen');assert.match(choice.props.buddyLine,/Pick your stops.*Save a copy/);
     const copyText = JSON.stringify(all(choice,'Text').map(n => n.props.children));
-    assert.match(copyText,/Nothing is saved/,'Customize explains it is temporary');
-    assert.match(copyText,mode === 'existing' ? /already have a private draft/ : /private draft in your account/,'Remix explains it saves a draft');
+    assert.match(copyText,/Nothing saved/,'Customize explains it is temporary');
+    assert.match(copyText,mode === 'existing' ? /Your private draft to edit/ : /private draft you can edit/,'Remix explains it saves a draft');
     assert.equal(/Requires sign-in/.test(copyText), mode === 'anonymous','Sign-in is mentioned only to signed-out viewers');
     // Screen-reader labels match the visible titles (label in name).
-    all(choice,'Pressable').find(n => n.props.accessibilityLabel === 'Pick stops for this trip').props.onPress();assert.deepEqual(routes.pop(),{pathname:'/customize/[id]',params:{id:journeyId}});
-    tree=h.render(component.JourneyOptions, props);assert.equal(sheet(tree,'Make this journey yours').props.visible,false,'Choosing closes the sheet');
+    all(choice,'Pressable').find(n => n.props.accessibilityLabel === 'Pick stops').props.onPress();assert.deepEqual(routes.pop(),{pathname:'/customize/[id]',params:{id:journeyId}});
+    tree=h.render(component.JourneyOptions, props);assert.equal(sheet(tree,'Make it yours').props.visible,false,'Choosing closes the sheet');
     button(tree,'Make it yours').props.onPress();tree=h.render(component.JourneyOptions, props);
-    const remix = all(sheet(tree,'Make this journey yours'),'Pressable').find(n => n.props.accessibilityLabel === (mode === 'existing' ? 'Open my editable copy' : 'Save an editable copy'));
+    const remix = all(sheet(tree,'Make it yours'),'Pressable').find(n => n.props.accessibilityLabel === (mode === 'existing' ? 'Open my copy' : 'Save a copy'));
     assert.equal(remix.props.accessibilityHint.startsWith('Requires sign-in'), mode === 'anonymous');
     if (mode === 'blocked') {
       assert.equal(remix.props.disabled, true); assert.equal(remix.props.accessibilityState.disabled, true);
-      all(sheet(tree,'Make this journey yours'),'Action')[0].props.onPress();assert.deepEqual(routes.at(-1), { pathname: '/account', params: { collection: 'drafts' } },'In-sheet recovery opens Account drafts');
-      button(tree,'Check your drafts').props.onPress();tree=h.render(component.JourneyOptions,props);assert.equal(sheet(tree,'Save an editable copy').props.visible,true);
-      all(sheet(tree,'Save an editable copy'),'Action')[0].props.onPress();
+      all(sheet(tree,'Make it yours'),'Action')[0].props.onPress();assert.deepEqual(routes.at(-1), { pathname: '/account', params: { collection: 'drafts' } },'In-sheet recovery opens Account drafts');
+      button(tree,'Check your drafts').props.onPress();tree=h.render(component.JourneyOptions,props);assert.equal(sheet(tree,'Save a copy').props.visible,true);
+      all(sheet(tree,'Save a copy'),'Action')[0].props.onPress();
       assert.deepEqual(routes.at(-1), { pathname: '/account', params: { collection: 'drafts' } });
     } else {
       remix.props.onPress(); await new Promise(resolve => setImmediate(resolve));
@@ -1877,7 +1878,7 @@ test('rail JourneyOptions explains Customize vs Remix in one choice sheet and pr
       else assert.deepEqual(routes.at(-1), { pathname: '/create', params: { draft: mode === 'existing' ? 'private-copy' : 'new-copy' } });
       assert.equal(copies.length, mode === 'signed-in' ? 1 : 0);
       tree=h.render(component.JourneyOptions, props);
-      assert.equal(sheet(tree,'Make this journey yours').props.visible,false);assert.equal(sheet(tree,'Save an editable copy').props.visible,false);
+      assert.equal(sheet(tree,'Make it yours').props.visible,false);assert.equal(sheet(tree,'Save a copy').props.visible,false);
     }
   }
 });
@@ -1894,7 +1895,7 @@ test('rail Make it yours announces a copy in progress and disables the copy choi
   const tree = h.render(component.JourneyOptions, { id: journeyId, onUse() {}, presentation: 'rail', onAbout() {} });
   const rail = all(tree,'Pressable').find(n => n.props.accessibilityLabel === 'Make it yours');
   assert.equal(rail.props.accessibilityState.busy, true); assert.ok(all(rail,'ActivityIndicator').length);
-  const save = all(tree,'Pressable').find(n => n.props.accessibilityLabel === 'Save an editable copy');
+  const save = all(tree,'Pressable').find(n => n.props.accessibilityLabel === 'Save a copy');
   assert.equal(save.props.disabled, true); assert.equal(save.props.accessibilityState.busy, true);
 });
 test('StorySheet respects motion changes, ignores stale queries and cleans up on unmount', async () => {

@@ -1,6 +1,7 @@
 import type { JourneyStop } from '../../types/journey';
 import { coordinates, requestRoadRoute, type RoadRoute } from '../journey/navigation';
-export type Selection = { decisions: Record<string, boolean>; cursor: number; history: { id: string; previous: boolean | undefined; cursor: number }[] };
+export type Selection = { decisions: Record<string, boolean>; cursor: number; // `before` marks one step that decided several stops: Undo puts all of them back.
+  history: { id: string; previous: boolean | undefined; cursor: number; before?: Record<string, boolean> }[] };
 export const emptySelection = (): Selection => ({ decisions: {}, cursor: 0, history: [] });
 export function orderedStops(stops: readonly JourneyStop[]) { return [...stops].sort((a, b) => a.sequence - b.sequence); }
 export function decide(state: Selection, stops: readonly JourneyStop[], keep: boolean): Selection {
@@ -9,9 +10,17 @@ export function decide(state: Selection, stops: readonly JourneyStop[], keep: bo
   return { decisions: { ...state.decisions, [stop.id]: keep }, cursor: state.cursor + 1,
     history: [...state.history, { id: stop.id, previous: state.decisions[stop.id], cursor: state.cursor }] };
 }
+/** Keeps every stop not decided yet, as one step. */
+export function keepRest(state: Selection, stops: readonly JourneyStop[]): Selection {
+  const rest = orderedStops(stops).slice(state.cursor);
+  if (!rest.length) return state;
+  return { decisions: { ...state.decisions, ...Object.fromEntries(rest.map(stop => [stop.id, true])) }, cursor: state.cursor + rest.length,
+    history: [...state.history, { id: rest[0].id, previous: state.decisions[rest[0].id], cursor: state.cursor, before: state.decisions }] };
+}
 export function undoSelection(state: Selection): Selection {
   const last = state.history.at(-1);
   if (!last) return state;
+  if (last.before) return { decisions: last.before, cursor: last.cursor, history: state.history.slice(0, -1) };
   const decisions = { ...state.decisions };
   if (last.previous === undefined) delete decisions[last.id]; else decisions[last.id] = last.previous;
   return { decisions, cursor: last.cursor, history: state.history.slice(0, -1) };

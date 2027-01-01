@@ -11,6 +11,8 @@ export type StopDeckHandle = {
   play: (keep: boolean) => boolean;
   /** Arms stop `id` to return from its pile when it is next on top; false while locked or animating (caller must not undo). */
   restore: (fromHand: boolean, id: string) => boolean;
+  /** False while locked, animating or waiting for the last decision to land. */
+  idle: () => boolean;
 };
 const TOP = 6, SIDE = 12, TRAY = 88, SLOT = 68, MINI_W = 40, MINI_H = 56, FLIGHT = 300, RETURN = 280;
 const KEEP_SPIN = 14, DISCARD_SPIN = -24, FAN_MAX = 6;
@@ -96,7 +98,7 @@ export function StopDeck({ ref, stops, cursor, decisions, disabled, active = tru
     if (!live() || busy.current) return false;
     endIntro(); returning.current = { fromHand, id }; speak('undo'); return true;
   }, [live, endIntro, speak]);
-  useImperativeHandle(ref, () => ({ play, restore }), [play, restore]);
+  useImperativeHandle(ref, () => ({ play, restore, idle: canAct }), [play, restore, canAct]);
   useLayoutEffect(() => {
     generation.current++; busy.current = false; reported.current = null; clearTimeout(fallback.current); zero();
     const armed = returning.current, c = current.current; returning.current = null;

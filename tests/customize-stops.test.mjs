@@ -163,3 +163,37 @@ test('active or paused customized trip keeps its reachable token and blocks chan
     h.click('View selected journey');assert.equal(h.writes.length,1,'Existing trip remains reachable');
   }
 });
+test('Keep the rest keeps every undecided stop as one step, and one Undo brings them back',()=>{
+  let selection=model.decide(model.emptySelection(),stops,false);const before=selection;
+  selection=model.keepRest(selection,[...stops].reverse());
+  assert.equal(selection.cursor,3);assert.deepEqual(model.selectedStops(stops,selection).map(v=>v.name),['Middle','Last']);
+  assert.equal(model.keepRest(selection,stops),selection,'Nothing left to keep');
+  assert.deepEqual(model.undoSelection(selection),before,'One Undo restores the whole step and keeps the discard');
+  assert.equal(model.undoSelection(model.undoSelection(selection)).cursor,0);
+});
+test('Pick stops offers Keep the rest, respects a card in flight and a running trip, and hides it on the last stop',()=>{
+  const h=harness();h.render();
+  const keep=()=>all(h.tree(),'Pressable').find(n=>/^Keep /.test(n.props.accessibilityLabel??''));
+  const deck=()=>all(h.tree(),'StopDeck')[0].props;
+  assert.equal(keep().props.accessibilityLabel,'Keep all 3 stops');
+  h.click('Discard');assert.equal(keep().props.accessibilityLabel,'Keep the other 2 stops');
+  deck().ref.current={idle:()=>false};keep().props.onPress();h.render();assert.equal(deck().cursor,1,'A flying card settles first');
+  deck().ref.current=null;
+  h.trip({status:'active'});h.render();assert.equal(keep().props.disabled,true);keep().props.onPress();h.render();assert.equal(deck().cursor,1);
+  h.trip({status:'ready'});h.render();keep().props.onPress();h.render();assert.equal(deck().cursor,3);assert.equal(keep(),undefined);
+  h.click('View selected journey');assert.deepEqual(h.writes,[['local',sourceId,[stops[1].id,stops[2].id]]]);
+  h.render();h.click('Undo');assert.equal(deck().cursor,1);
+  h.click('Select');assert.equal(keep(),undefined,'The last stop only needs Select');
+});
+test('the pop-up closes from the button, the backdrop and Back, and quiets the floating Buddy only while open',()=>{
+  const blocked=[],jsx=(type,props)=>({type,props});let closed=0;
+  const {PopupSheet}=load('src/components/popup-sheet.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},
+    'react-native':{...Object.fromEntries(['Modal','Pressable','ScrollView','Text','View'].map(v=>[v,v])),StyleSheet:{create:value=>value}},
+    'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/buddy/buddy-sprite':{BuddySprite:'BuddySprite'},'@/hooks/use-journey-buddy':{useBuddySuppression:value=>blocked.push(value)}});
+  const props={visible:true,title:'Make it yours',buddyLine:'Hello',onClose:()=>closed++,children:'Choices'};
+  const tree=PopupSheet(props);assert.equal(tree.props.transparent,true,'The screen behind stays visible');
+  const buttons=all(tree,'Pressable');buttons.find(n=>n.props.testID==='popup-backdrop').props.onPress();
+  buttons.find(n=>n.props.accessibilityLabel==='Close Make it yours').props.onPress();tree.props.onRequestClose();assert.equal(closed,3);
+  assert.equal(all(tree,'BuddySprite').length,1);assert.equal(all(PopupSheet({...props,buddyLine:undefined}),'BuddySprite').length,0);
+  PopupSheet({...props,visible:false});assert.deepEqual(blocked,[true,true,false]);
+});

@@ -1,4 +1,5 @@
 import { usePilotColor, darkPilotStyles } from '@/theme/dark-pilot';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { JourneyActionIcon } from './journey-action-icon';
 import { primaryControl } from '@/theme/mobile-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { useSessionState } from '@/hooks/session-context';
 import { useActionIntent } from '@/hooks/action-intent';
 import { remixStore } from '@/lib/remix/model';
 import { StorySheet } from './story-sheet';
+import { PopupSheet } from '@/components/popup-sheet';
 import { useTermsGate } from '@/components/safety/terms-gate';
 import { remixJourney } from '@/lib/remix/queries';
 export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, menu, presentation, onAbout, onOverlayChange }: { id: string; creatorId?: string; onUse: () => void; inlineFeedback?: boolean; presentation?: 'rail'; onAbout?: () => void; onOverlayChange?: (open: boolean) => void; menu?: { visible: boolean; onClose: () => void; onAbout: () => void } }) {
@@ -65,20 +67,22 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
     <Pressable accessibilityRole="button" accessibilityLabel="About this journey" onPress={onAbout} style={styles.railButton}><JourneyActionIcon name="info" /><Text style={styles.railLabel}>About</Text></Pressable>
     {/* A rail item of its own, so it never covers the only route to Pick stops. */}
     {(state.error || state.blocked) && <Pressable accessibilityRole="button" accessibilityLabel={state.error || 'Check your Account drafts before saving another copy'} onPress={() => setFeedbackOpen(true)} style={styles.railFeedback}><Text accessibilityLiveRegion="polite" style={styles.remixLabel}>!</Text></Pressable>}
-    <StorySheet visible={choiceOpen} title="Make this journey yours" onClose={() => setChoiceOpen(false)}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Pick stops for this trip" accessibilityHint="Choose stops for this trip. No draft is created." onPress={() => { setChoiceOpen(false); router.push({ pathname: '/customize/[id]', params: { id } }); }} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.7 }]}>
-        <JourneyActionIcon name="route" />
-        <View style={styles.choiceText}><Text style={styles.choiceTitle}>Pick stops for this trip</Text><Text style={ui.body}>Choose which stops to visit now. Nothing is saved; your selection lasts for this trip.</Text></View>
+    <PopupSheet visible={choiceOpen} title="Make it yours" buddyLine="Going now? Pick your stops. Planning for later? Save a copy." onClose={() => setChoiceOpen(false)}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Pick stops" accessibilityHint="Choose stops for this trip. No draft is created." onPress={() => { setChoiceOpen(false); router.push({ pathname: '/customize/[id]', params: { id } }); }} style={({ pressed }) => [styles.choice, pressed && { opacity: 0.7 }]}>
+        <View style={[styles.choiceIcon, styles.pickIcon]}><MaterialCommunityIcons name="map-marker-check" size={26} accessible={false} color="#FFFFFF" /></View>
+        <View style={styles.choiceText}><Text style={styles.choiceTitle}>Pick stops</Text><Text style={ui.body}>For this trip. Nothing saved.</Text></View>
+        <MaterialCommunityIcons name="chevron-right" size={22} accessible={false} color={pilotColor(colors.muted)} />
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={state.copyId ? 'Open my editable copy' : 'Save an editable copy'} accessibilityHint={(userId ? '' : 'Requires sign-in. ') + 'Creates or opens your private draft.'} disabled={remixDisabled} accessibilityState={{ disabled: remixDisabled, busy: busy }}
+      <Pressable accessibilityRole="button" accessibilityLabel={state.copyId ? 'Open my copy' : 'Save a copy'} accessibilityHint={(userId ? '' : 'Requires sign-in. ') + 'Creates or opens your private draft.'} disabled={remixDisabled} accessibilityState={{ disabled: remixDisabled, busy: busy }}
         onPress={() => { setChoiceOpen(false); if (state.copyId) router.push({ pathname: '/create', params: { draft: state.copyId } }); else copy(); }} style={({ pressed }) => [styles.choice, (remixDisabled || pressed) && { opacity: 0.6 }]}>
-        {busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <JourneyActionIcon name="remix" />}
-        <View style={styles.choiceText}><Text style={styles.choiceTitle}>{state.copyId ? 'Open my editable copy' : 'Save an editable copy'}</Text><Text style={ui.body}>{state.copyId ? 'You already have a private draft of this journey. Open it to keep editing.' : 'Creates a private draft in your account that you can edit.' + (userId ? '' : ' Requires sign-in.')}</Text></View>
+        <View style={[styles.choiceIcon, styles.copyIcon]}>{busy ? <ActivityIndicator color="#FFFFFF" /> : <MaterialCommunityIcons name="notebook-edit" size={25} accessible={false} color="#FFFFFF" />}</View>
+        <View style={styles.choiceText}><Text style={styles.choiceTitle}>{state.copyId ? 'Open my copy' : 'Save a copy'}</Text><Text style={ui.body}>{state.copyId ? 'Your private draft to edit.' : 'A private draft you can edit.' + (userId ? '' : ' Requires sign-in.')}</Text></View>
+        <MaterialCommunityIcons name="chevron-right" size={22} accessible={false} color={pilotColor(colors.muted)} />
       </Pressable>
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
       {state.blocked && <Action label="Check Account drafts" onPress={() => { setChoiceOpen(false); router.push({ pathname: '/account', params: { collection: 'drafts' } }); }} />}
-    </StorySheet>
-    <StorySheet visible={feedbackOpen} title="Save an editable copy" onClose={() => setFeedbackOpen(false)}>
+    </PopupSheet>
+    <StorySheet visible={feedbackOpen} title="Save a copy" onClose={() => setFeedbackOpen(false)}>
       {state.error && <Text accessibilityRole="alert" style={ui.body}>{state.error}</Text>}
       {state.blocked && <Action label="Check Account drafts" onPress={() => { setFeedbackOpen(false); router.push({ pathname: '/account', params: { collection: 'drafts' } }); }} />}
     </StorySheet>
@@ -122,7 +126,10 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
 
 const lightStyles_styles = darkPilotStyles(StyleSheet.create({
   rail: { gap: 3, flexDirection: 'row' }, railLabel: { color: colors.ink, fontSize: 10, lineHeight: 14, fontWeight: '600', textAlign: 'center' }, railButton: { minWidth: 56, minHeight: 54, paddingHorizontal: 3, borderRadius: 14, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' }, railFeedback: { alignSelf: 'center', width: 48, minHeight: 48, borderRadius: 22, backgroundColor: colors.pale, alignItems: 'center', justifyContent: 'center' },
-  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, minHeight: 48, padding: 16, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  choiceIcon: { width: 50, height: 50, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  pickIcon: { backgroundColor: '#6546CD', experimental_backgroundImage: 'linear-gradient(135deg, #9344C8 0%, #4F55D6 100%)' },
+  copyIcon: { backgroundColor: '#0F7B78', experimental_backgroundImage: 'linear-gradient(135deg, #0F7F72 0%, #1B6A98 100%)' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 48, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
   choiceText: { flex: 1, minWidth: 0, gap: 4 }, choiceTitle: { color: colors.ink, fontSize: 15, lineHeight: 21, fontWeight: '700' },
   menuOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
   menuBackdrop: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
