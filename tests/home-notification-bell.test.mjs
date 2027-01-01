@@ -67,6 +67,17 @@ test('unread count: a newer count from the screen beats an older read, and anoth
   const before = h.reads.length; h.focus(); assert.equal(h.reads.length, before, 'signed out reads nothing');
 });
 
+test('all read is reported once when the count becomes 0, also at the first read, and never for a failed read', async () => {
+  const h = unreadHarness(); let calls = 0;
+  const stop = h.hook.onInboxAllRead(() => { calls++; });
+  h.focus(); h.reads[0].reject(Error('offline')); await settle(); assert.equal(calls, 0);
+  h.tick(); h.reads[1].resolve(0); await settle(); assert.equal(calls, 1, 'first read after a start');
+  h.tick(); h.reads[2].resolve(0); await settle(); assert.equal(calls, 1, 'still 0: nothing new');
+  h.hook.setInboxUnread('a', 2); h.hook.setInboxUnread('a', 1); assert.equal(calls, 1, 'some are still unread');
+  h.hook.setInboxUnread('a', 0); assert.equal(calls, 2);
+  stop(); h.hook.setInboxUnread('a', 1); h.hook.setInboxUnread('a', 0); assert.equal(calls, 2);
+});
+
 test('the unread hook is read-only: it only reads the combined unread count', () => {
   const source = readFileSync('src/hooks/use-inbox-unread.ts', 'utf8');
   assert.ok(source.includes('.unread(controller.signal)'));

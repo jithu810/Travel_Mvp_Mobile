@@ -105,6 +105,7 @@ function boot(phone) {
     getExpoPushTokenAsync: async () => { await step('expo-token'); return { data: 'ExponentPushToken[synthetic-' + phone.deviceToken + ']' }; },
     setAutoServerRegistrationEnabledAsync: async () => {},
     unregisterForNotificationsAsync: async () => { await step('local-unregister'); },
+    dismissAllNotificationsAsync: async () => { phone.cleared = (phone.cleared ?? 0) + 1; if (phone.clearFails) throw new Error('no manager'); },
     addPushTokenListener: sub('token'), addNotificationReceivedListener: sub('received'), addNotificationResponseReceivedListener: sub('response'),
     setNotificationHandler: handler => { listeners.handler = handler; },
     getLastNotificationResponse: () => phone.lastResponse,
@@ -151,7 +152,7 @@ function boot(phone) {
   const session = { useSessionState: () => auth };
   const router = { navigate: route => routes.push(route) };
   const links = load('src/lib/notifications/links.ts', { 'expo-constants': { __esModule: true, default: {} } });
-  const marks = [];
+  const marks = [], allRead = new Set();
   const connections = { connectionPort: (targetId, userId) => {
     if (phone.noBackend) throw new Error('Sign in to use connections.');
     return { write: async (id, command) => { marks.push([targetId, userId, id, command]); await step('mark-read'); } };
@@ -161,7 +162,7 @@ function boot(phone) {
     react, 'react-native': reactNative,
     'expo-router': { useFocusEffect: fn => react.useEffect(fn, [fn]), useRootNavigationState: () => ({ key: 'root' }), useRouter: () => router },
     '@/lib/notifications/model': model, '@/lib/notifications/push': push,
-    './use-inbox-unread': { refreshInboxUnread: () => unreadRefreshes.push(1) }, './session-context': session,
+    './use-inbox-unread': { refreshInboxUnread: () => unreadRefreshes.push(1), onInboxAllRead: listener => { allRead.add(listener); return () => allRead.delete(listener); } }, './session-context': session,
   });
   const common = { react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': reactNative, '@/hooks/use-push': hooks, '@/lib/notifications/model': model, '@/lib/notifications/push': push };
   const prompt = load('src/components/notifications/push-prompt.tsx', {
@@ -174,7 +175,7 @@ function boot(phone) {
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: {}, primaryControl: {} },
   });
   const app = {
-    phone, push, model, hooks, routes, listeners, unreadRefreshes, marks, auth, buddy, mount, react,
+    phone, push, model, hooks, routes, listeners, unreadRefreshes, marks, allRead, auth, buddy, mount, react,
     runtime: null,
     async start(userId = null) {
       phone.account = userId ?? phone.account;
@@ -210,6 +211,17 @@ test('old build without the native module (and iOS): every entry point is quiet,
     assert.equal(phone.store.size, 0);
     assert.deepEqual(app.routes, []);
   }
+});
+
+test('once all is read the waiting notifications go, and the icon number with them; a failure is quiet', async () => {
+  const phone = makePhone(), app = await boot(phone).start('a');
+  const before = phone.cleared ?? 0;
+  assert.equal(app.allRead.size, 1);
+  app.allRead.forEach(fn => fn()); await settle(); assert.equal(phone.cleared, before + 1);
+  phone.clearFails = true; app.allRead.forEach(fn => fn()); await settle(); assert.equal(phone.cleared, before + 2);
+  app.runtime.unmount(); assert.equal(app.allRead.size, 0);
+  const old = makePhone({ modules: false }), quiet = await boot(old).start('a');
+  quiet.allRead.forEach(fn => fn()); await settle(); assert.equal(old.cleared, undefined, 'nothing without the native module');
 });
 
 test('ask screen: the decided words, once per account, two accounts on one phone, Back counts as Not now', async () => {
