@@ -47,6 +47,8 @@ test('Share tap freezes the visible memory and compact Like shows zero and autho
  const railButtons=all(tree,'Pressable').filter(n=>['Unlike journey','Save journey','Share public journey'].includes(n.props.accessibilityLabel));assert.equal(railButtons.length,3);
  for(const b of railButtons){const style=Object.assign({},...b.props.style({pressed:false}).filter(Boolean));assert.ok(style.width>=48);assert.ok(style.minHeight>=48);}
  assert.equal(all(tree,'JourneyActionIcon').length,3);assert.ok(all(tree,'JourneyActionIcon').some(n=>n.props.name==='bookmark'));assert.equal(all(tree,'Text').some(n=>String(n.props.children).includes('Share')),false);
+ // A successful Like shows on the heart only; the "!" is for errors.
+ social.message='Journey liked.';tree=render();assert.ok(!all(tree,'Pressable').some(n=>n.props.accessibilityLabel?.startsWith('View journey action feedback')));
  social.error='Offline';tree=render();all(tree,'Pressable').find(n=>n.props.accessibilityLabel?.startsWith('View journey action feedback')).props.onPress();tree=render();assert.equal(all(tree,'StorySheet')[0].props.visible,true);
  social.busy='save';tree=render();assert.equal(all(tree,'Pressable').find(n=>n.props.accessibilityLabel==='Save journey').props.disabled,true);
  social.state=null;tree=render();assert.ok(!label().includes('Like · 1'));
