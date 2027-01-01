@@ -10,6 +10,10 @@ export const isOff = (state: PushState) => state.available && state.loaded && !s
 export const canAsk = (state: PushState, view: { userId: string | null; homeReady: boolean; introPending: boolean }) =>
   isOff(state) && state.canAskAgain && !!view.userId && view.homeReady && !view.introPending;
 
+/** The icon number tip: after notifications are allowed, only on phones where that number starts switched off. */
+export const canTipIconNumber = (state: PushState, startsOff: boolean, view: { userId: string | null; homeReady: boolean; introPending: boolean }) =>
+  startsOff && state.available && state.loaded && state.granted && !!view.userId && view.homeReady && !view.introPending;
+
 export function cardPaused(closedAt: string | null, now: number) {
   const value = Number(closedAt);
   // A time in the future (a changed clock) does not hide the card for good.
@@ -34,6 +38,8 @@ export function createPromptMemory(storage: PushStorage, now: () => number = Dat
     async lastTap() { try { return await storage.getItem('push:tap'); } catch { return null; } },
     async saveTap(id: string) { try { await storage.setItem('push:tap', id); } catch { /* It may open once more. */ } },
     claimAsk: (userId: string) => claim('push:ask:' + userId),
+    /** Once per phone, not per account: the switch belongs to the phone. */
+    claimIconNumber: () => claim('push:icon-number'),
     claimReminder: (userId: string) => claim('push:reminder:' + userId),
     async cardHidden(userId: string) {
       try { return cardPaused(await storage.getItem('push:card:' + userId), now()); }

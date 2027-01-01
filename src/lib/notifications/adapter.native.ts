@@ -8,6 +8,14 @@ import type { PushAdapter, PushPermission } from './types';
 const available = Platform.OS === 'android' && ['ExpoPushTokenManager', 'ExpoNotificationPermissionsModule', 'ExpoNotificationChannelManager',
   'ExpoNotificationsEmitter', 'ExpoNotificationsHandlerModule'].every(name => !!requireOptionalNativeModule(name));
 
+// Only brands where this was seen on a real phone.
+const ICON_NUMBER_OFF_BRANDS = ['oppo'];
+function iconNumberStartsOff() {
+  if (!available || Platform.OS !== 'android') return false;
+  const { Brand, Manufacturer } = Platform.constants;
+  return [Brand, Manufacturer].some(name => ICON_NUMBER_OFF_BRANDS.includes(String(name).toLowerCase()));
+}
+
 function load() {
   if (!available) throw new Error('Notifications are unavailable.');
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- only after the native module is found
@@ -20,6 +28,7 @@ let device: string | undefined;
 
 export const pushAdapter: PushAdapter = {
   available,
+  iconNumberStartsOff: iconNumberStartsOff(),
   permission: async () => read(await load().getPermissionsAsync()),
   request: async () => read(await load().requestPermissionsAsync()),
   async openSettings() {

@@ -261,7 +261,7 @@ function nativeAdapter({ modules = true, os = 'android' } = {}) {
   new Function('require', 'exports', code)(name => {
     if (name === 'expo') return { requireOptionalNativeModule: () => modules ? {} : null };
     if (name === 'expo-constants') return { __esModule: true, default: { expoConfig: { android: { package: 'site.example.app' }, extra: { eas: { projectId: 'project' } } } } };
-    if (name === 'react-native') return { Platform: { OS: os }, Linking: {} };
+    if (name === 'react-native') return { Platform: { OS: os, constants: { Brand: 'google', Manufacturer: 'Google' } }, Linking: {} };
     if (name === 'expo-notifications') { requiredPackage.push(name); return notifications; }
     throw new Error(name);
   }, exports);

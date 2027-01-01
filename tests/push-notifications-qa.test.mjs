@@ -112,7 +112,7 @@ function boot(phone) {
     clearLastNotificationResponse: () => { phone.lastResponse = null; },
   };
   const reactNative = {
-    Platform: { OS: phone.os }, Linking: { sendIntent: async () => { phone.log.push('settings'); }, openSettings: async () => {} },
+    Platform: { OS: phone.os, constants: { Brand: phone.brand ?? 'google', Manufacturer: phone.brand ?? 'Google' } }, Linking: { sendIntent: async () => { phone.log.push('settings'); }, openSettings: async () => {} },
     AppState: { currentState: 'active', addEventListener: (_type, fn) => { appState.add(fn); return { remove: () => appState.delete(fn) }; } },
     Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: value => value },
   };
@@ -265,6 +265,50 @@ test('ask screen: not above an intro or sheet, not off Home, not signed out, not
     assert.equal(open(await (await boot(other).start('a')).home()), false, JSON.stringify(patch));
   }
   assert.equal(open(await (await boot(makePhone({ granted: false })).start()).home()), false, 'signed out');
+});
+
+test('icon number: right after allowing on an Oppo phone, once per phone, and Turn on opens the phone settings', async () => {
+  const phone = makePhone({ granted: false, brand: 'OPPO' });
+  let app = await boot(phone).start('a');
+  const view = await app.home();
+  assert.equal(texts(view)[0], 'Never miss a buddy request', 'notifications first');
+  press(view, 'Turn on'); await settle();
+  assert.deepEqual(texts(view), ['Show a number on the app icon?', 'See at a glance when a buddy request is waiting. In the next screen, tick App icon badges.', 'Turn on', 'Not now', 'You can find this later in Account settings.']);
+  assert.equal(phone.count('settings'), 0, 'settings open only on Turn on');
+  press(view, 'Turn on'); await settle();
+  assert.equal(phone.count('settings'), 1);
+  assert.equal(open(view), false);
+  app = await boot(phone).start('b');
+  assert.equal(open(await app.home()), false, 'not again, also for another account');
+});
+
+test('icon number: not on other brands, after a refusal, signed out or above an intro; Back counts as Not now', async () => {
+  const claimed = phone => phone.store.has('push:icon-number');
+  const other = makePhone({ granted: true, brand: 'samsung' });
+  assert.equal(open(await (await boot(other).start('a')).home()), false); assert.equal(claimed(other), false);
+  const refused = makePhone({ granted: false, answer: false, brand: 'OPPO' });
+  const no = await (await boot(refused).start('a')).home();
+  press(no, 'Turn on'); await settle();
+  assert.equal(open(no), false); assert.equal(claimed(refused), false);
+  const out = makePhone({ granted: true, brand: 'OPPO' });
+  assert.equal(open(await (await boot(out).start()).home()), false); assert.equal(claimed(out), false);
+  const phone = makePhone({ granted: true, brand: 'OPPO' }), app = await boot(phone).start('a');
+  app.buddy.visible = true;
+  const view = await app.home();
+  assert.equal(open(view), false); assert.equal(claimed(phone), false, 'not used up while it cannot show');
+  app.buddy.visible = false; view.update(); await settle();
+  assert.ok(open(view));
+  nodes(view.tree).find(n => n.type === 'Modal').props.onRequestClose();
+  assert.equal(open(view), false); assert.equal(phone.count('settings'), 0);
+  assert.equal(open(await app.home()), false);
+});
+
+test('Notification settings row: opens the phone settings; hidden in a build without notifications', async () => {
+  const row = adapter => load('src/components/notifications/notification-settings-row.tsx', { 'react/jsx-runtime': { jsx, jsxs: jsx }, '@/components/profile/settings-list': { SettingsRow: 'SettingsRow' }, '@/lib/notifications/push': { pushAdapter: adapter } }).NotificationSettingsRow();
+  let opened = 0;
+  row({ available: true, openSettings: async () => { opened++; } }).props.onPress();
+  assert.equal(opened, 1);
+  assert.equal(row({ available: false }), null);
 });
 
 test('Turn on: allowed registers at once; denied then shows Open settings and settings changes are read on return', async () => {
