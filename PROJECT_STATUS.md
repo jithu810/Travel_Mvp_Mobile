@@ -2,7 +2,7 @@
 
 On bug/tab-pages-pile-up from origin/develop. Every bottom-bar tap used to add a new page on top, so old pages, each Home with its own globe, stayed mounted and Explore reloaded each time. A tap now returns to the page that is already open and adds one only if there is none (src/lib/tab-navigation.ts). Create always opens a fresh form. While Create or Edit profile has unsaved work, taps still open on top, so nothing typed is removed. After tapping Explore, Back no longer walks through earlier tabs. No layout, backend, data or dependency change.
 
-Checks: affected tests, typecheck and lint pass; the full suite has not been run on this change yet. Seen on one Android phone (CPH2813) in the development app: about 440 views after each of three Explore/Search rounds (before: growing each round, past 7,000), Explore without a loader, and an unsaved Create choice kept after Search and Back. Not checked on a phone: Edit profile with unsaved changes, opening Create again after publishing. No independent review.
+Checks: full suite (1,563 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: about 440 views after each of three Explore/Search rounds (before: growing each round, past 7,000), Explore without a loader, and an unsaved Create choice kept after Search and Back. Not checked on a phone: Edit profile with unsaved changes, opening Create again after publishing. No independent review.
 
 ## One bottom bar and no false "!" after a like - 2027-01-01
 
