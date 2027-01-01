@@ -62,7 +62,7 @@
         {
           "icon": "./assets/notification-icon.png",
           "color": "#06275B",
-          "defaultChannel": "news-updates"
+          "defaultChannel": "news"
         }
       ]
     ],

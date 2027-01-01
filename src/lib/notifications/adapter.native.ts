@@ -29,11 +29,13 @@ export const pushAdapter: PushAdapter = {
       await Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [{ 'key': 'android.provider.extra.APP_PACKAGE', value: appId }]);
     } catch { await Linking.openSettings(); }
   },
-  // The ids are part of the sender's contract and never change.
+  // The ids are part of the sender's contract. Both types drop down as a banner (high importance). The app cannot raise a
+  // channel that is already on the phone, so a new importance needs a new id: 'news' replaced 'news-updates'.
   async setChannels() {
     const Notifications = load();
     await Notifications.setNotificationChannelAsync('buddy-requests', { name: 'Buddy requests', importance: Notifications.AndroidImportance.HIGH });
-    await Notifications.setNotificationChannelAsync('news-updates', { name: 'News and updates', importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync('news', { name: 'News and updates', importance: Notifications.AndroidImportance.HIGH });
+    await Notifications.deleteNotificationChannelAsync('news-updates');
   },
   async token() {
     const Notifications = load();

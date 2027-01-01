@@ -248,6 +248,7 @@ function nativeAdapter({ modules = true, os = 'android' } = {}) {
   const notifications = {
     AndroidImportance: { HIGH: 6, DEFAULT: 5 },
     setNotificationChannelAsync: async (id, channel) => { calls.push([id, channel.name, channel.importance]); },
+    deleteNotificationChannelAsync: async id => { calls.push(['delete', id]); },
     getDevicePushTokenAsync: async () => ({ data: 'device-1' }),
     getExpoPushTokenAsync: async options => { calls.push(['expo-token', options.projectId, options.devicePushToken.data]); return { data: 'ExponentPushToken[synthetic-native]' }; },
     addPushTokenListener: sub('token'), addNotificationReceivedListener: sub('received'), addNotificationResponseReceivedListener: sub('response'),
@@ -281,7 +282,7 @@ test('native adapter: the sender\'s channel ids, one token change per new device
   const h = nativeAdapter();
   assert.deepEqual(h.requiredPackage, [], 'loaded only when used');
   await h.adapter.setChannels();
-  assert.deepEqual(h.calls, [['buddy-requests', 'Buddy requests', 6], ['news-updates', 'News and updates', 5]]);
+  assert.deepEqual(h.calls, [['buddy-requests', 'Buddy requests', 6], ['news', 'News and updates', 6], ['delete', 'news-updates']]);
   let changes = 0; h.adapter.onTokenChange(() => { changes++; });
   h.listeners.token({ data: 'device-1' }); assert.equal(changes, 0, 'nothing registered yet');
   assert.equal(await h.adapter.token(), 'ExponentPushToken[synthetic-native]');
@@ -359,7 +360,7 @@ test('config: the Firebase file is ignored by git, added only when there is one,
     assert.equal(config({ config: base }).android.googleServicesFile, existsSync('google-services.json') ? './google-services.json' : undefined);
   } finally { if (before === undefined) delete process.env.GOOGLE_SERVICES_JSON; else process.env.GOOGLE_SERVICES_JSON = before; }
   const plugin = base.plugins.find(entry => Array.isArray(entry) && entry[0] === 'expo-notifications')[1];
-  assert.equal(plugin.defaultChannel, 'news-updates');
+  assert.equal(plugin.defaultChannel, 'news');
   const png = readFileSync(plugin.icon);
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [96, 96, 6], '96x96 with transparency');
 });
