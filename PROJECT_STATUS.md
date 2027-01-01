@@ -1,8 +1,14 @@
+## Fewer steps in "Make it yours" - 2027-01-01
+
+On feature/quick-choices from origin/develop (owner request). "Make it yours" opens a small pop-up over the journey instead of a full screen: Buddy explains the choice, then Pick stops or Save a copy (src/components/popup-sheet.tsx). Pick stops has a "Keep the other N stops" button that keeps every stop not decided yet as one step; one Undo brings them back. It replaces the "swiping is optional" line, so the card is slightly shorter. No backend, data or dependency change.
+
+Checks: see the pull request. Seen on one Android phone (CPH2813) in the development app: the pop-up, closing it by tapping outside, discarding one stop, keeping the other three, and one Undo. Not checked on a phone: Save a copy (it creates a live draft), large text, short screens. No independent review.
+
 ## Tabs no longer pile up pages - 2027-01-01
 
 On bug/tab-pages-pile-up from origin/develop. Every bottom-bar tap used to add a new page on top, so old pages, each Home with its own globe, stayed mounted and Explore reloaded each time. A tap now returns to the page that is already open and adds one only if there is none (src/lib/tab-navigation.ts). Create always opens a fresh form. While Create or Edit profile has unsaved work, taps still open on top, so nothing typed is removed. After tapping Explore, Back no longer walks through earlier tabs. No layout, backend, data or dependency change.
 
-Checks: full suite (1,563 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: about 440 views after each of three Explore/Search rounds (before: growing each round, past 7,000), Explore without a loader, and an unsaved Create choice kept after Search and Back. Not checked on a phone: Edit profile with unsaved changes, opening Create again after publishing. No independent review.
+Checks: full suite (1,563 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: about 440 views after each of three Explore/Search rounds (before: growing each round, past 7,000), Explore without a loader, and an unsaved Create choice kept after Search and Back. An unsaved display name in Edit profile was also kept after Search and Back, and after Explore and Back. Not checked on a phone: opening Create again after publishing. No independent review.
 
 ## One bottom bar and no false "!" after a like - 2027-01-01
 

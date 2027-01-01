@@ -54,7 +54,7 @@ function optionsHarness(user = owner, creatorId = owner, terms = {require:run=>r
     '@/components/safety/terms-gate':{useTermsGate:()=>terms},
     '@/hooks/session-context':{useSessionState:()=>({loading,session:currentUser?{user:{id:currentUser}}:null})},
     '@/hooks/action-intent':{useActionIntent:()=>({pending:null,begin:()=>true})},'@/lib/remix/model':{remixStore:store},
-    './story-sheet':{StorySheet:'StorySheet'},'@/lib/remix/queries':{remixJourney(){throw Error('Edit cannot call Remix');}},
+    './story-sheet':{StorySheet:'StorySheet'},'@/components/popup-sheet':{PopupSheet:'PopupSheet'},'@expo/vector-icons/MaterialCommunityIcons':'MaterialCommunityIcons','@/lib/remix/queries':{remixJourney(){throw Error('Edit cannot call Remix');}},
   });
   return {routes,render:()=>{cursor=0;return JourneyOptions({id,creatorId,presentation:'rail',onUse(){}});},
     setUser:value=>{currentUser=value;},setLoading:value=>{loading=value;},blur:()=>effects.forEach(effect=>effect.cleanup?.())};
@@ -68,7 +68,7 @@ test('the owner gets Edit in the same rail; other users and signed-out visitors 
     assert.equal(buttons[1].props.accessibilityLabel,'About this journey');
     buttons[0].props.onPress();
     if(user===owner)assert.deepEqual(h.routes,[{pathname:'/create',params:{editPublished:id}}]);
-    else {assert.equal(h.routes.length,0);assert.equal(nodes(h.render(),'StorySheet')[0].props.visible,true);}
+    else {assert.equal(h.routes.length,0);assert.equal(nodes(h.render(),'PopupSheet')[0].props.visible,true);}
   }
   const unavailable=optionsHarness(owner,null); // Missing public creator identity fails closed.
   assert.equal(nodes(unavailable.render(),'Pressable')[0].props.accessibilityLabel,'Make it yours');
@@ -230,7 +230,7 @@ test('remix: busy while the terms check runs, and leaving the screen cancels it'
   let cancelled=0;
   const h=optionsHarness(other,owner,{require(){},cancel:()=>{cancelled++;},sheet:null,open:true});
   nodes(h.render(),'Pressable')[0].props.onPress();
-  const button=nodes(h.render(),'Pressable').find(n=>n.props.accessibilityLabel==='Save an editable copy');
+  const button=nodes(h.render(),'Pressable').find(n=>n.props.accessibilityLabel==='Save a copy');
   assert.equal(button.props.disabled,true,'No second copy while the terms are being checked');
   h.blur();assert.equal(cancelled,1);
 });

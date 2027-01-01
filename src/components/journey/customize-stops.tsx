@@ -8,7 +8,7 @@ import { JourneyPhoto } from '../discovery/journey-photo';
 import { StopArt } from '@/components/art/journey-art';
 import { artSeed } from '@/lib/art/journey-art';
 import { StopDeck, type StopDeckHandle } from '@/components/remix/stop-deck';
-import { decide, emptySelection, orderedStops, selectedStops, undoSelection } from '@/lib/remix/customize';
+import { decide, emptySelection, keepRest, orderedStops, selectedStops, undoSelection } from '@/lib/remix/customize';
 import { createCustomizedTravel, customizedTravel, customizedTravelIssue } from '@/lib/journey/customized-travel';
 import { useTripSnapshot } from '@/hooks/use-trip-session';
 import type { PublicJourney } from '@/types/journey';
@@ -40,6 +40,11 @@ export function CustomizeStops({ journey }: { journey: PublicJourney }) {
   const stop = ordered[selection.cursor];
   const skipped = ordered.filter(item => selection.decisions[item.id] === false);
   function choose(keep: boolean) { if (locked || opening.current || !stop) return; if (deck.current) deck.current.play(keep); else commit(keep, stop.id); }
+  // Waits for a card in flight, so a stop just discarded is never kept by mistake.
+  function keepRemaining() {
+    if (locked || opening.current || !focused.current || !stop || (deck.current && !deck.current.idle())) return;
+    setSelection(previous => keepRest(previous, ordered)); setError(null);
+  }
   function undo() {
     const last = selection.history.at(-1);
     if (locked || opening.current || !last) return;
@@ -57,6 +62,8 @@ export function CustomizeStops({ journey }: { journey: PublicJourney }) {
       router.push({ pathname: '/customized/[id]', params: { id: preview.current.id } });
     } catch (cause) { opening.current = false; setError(cause instanceof Error ? cause.message : 'Unable to open your selected stops.'); }
   }
+  const left = ordered.length - selection.cursor;
+  const keepLabel = left === ordered.length ? 'Keep all ' + left + ' stops' : 'Keep the other ' + left + ' stops';
   const undoAction = <Action label="Undo" compact disabled={locked || !selection.history.length} secondary onPress={undo} />;
   return <>
     <View style={[ui.header, ui.compactHeader]}>
@@ -87,10 +94,11 @@ export function CustomizeStops({ journey }: { journey: PublicJourney }) {
     <View style={styles.dock}>
       {stop ? <>
         <Text style={styles.direction}>Swipe down to discard · Swipe up to select</Text>
-        {!tight && <Text style={styles.optional}>Or tap a button — swiping is optional.</Text>}
         <View style={styles.actions}><View style={styles.actionCell}><Action label="Discard" disabled={locked} accessibilityLabel={'Discard ' + stop.name} secondary onPress={() => choose(false)} /></View>
           {undoAction}
           <View style={styles.actionCell}><Action label="Select" disabled={locked} accessibilityLabel={'Select ' + stop.name} onPress={() => choose(true)} /></View></View>
+        {/* The last stop only needs Select; the space stays so the card does not resize. */}
+        {left < 2 ? <View style={styles.keepRest} /> : <Pressable accessibilityRole="button" accessibilityLabel={keepLabel} accessibilityHint="Selects every stop you have not decided yet. Undo brings them back." disabled={locked} accessibilityState={{ disabled: locked }} onPress={keepRemaining} style={({ pressed }) => [styles.keepRest, (locked || pressed) && { opacity: 0.6 }]}><Text style={styles.keepRestText}>{keepLabel}</Text></Pressable>}
       </> : <>
         {issue && <Text accessibilityRole="alert" style={styles.notice}>{issue} Use Undo to change your choices.</Text>}
         <Action disabled={!active || !!issue} label="View selected journey" onPress={viewJourney} />
@@ -114,7 +122,7 @@ const styles = darkPilotStyles(StyleSheet.create({
   cardTitle: { color: colors.ink, fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.5 },
   dock: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 8, gap: 8, backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.line, flexShrink: 0 },
   direction: { color: colors.ink, fontSize: 12, lineHeight: 18, fontWeight: '600', textAlign: 'center' },
-  optional: { color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  keepRest: { minHeight: 44, alignItems: 'center', justifyContent: 'center' }, keepRestText: { color: theme.accent, fontSize: 14, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 }, actionCell: { flex: 1, minWidth: 0 },
   summary: { flexDirection: 'row', backgroundColor: theme.lavender, borderRadius: 22, padding: 16, alignItems: 'center' },
   summaryCell: { flex: 1, alignItems: 'center', gap: 3 },
