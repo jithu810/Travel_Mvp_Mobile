@@ -9,7 +9,7 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_STORED_THUMBNAILS_ENABLED": "true",
-        "EXPO_PUBLIC_MESSAGES_ENABLED": "true"
+        "EXPO_PUBLIC_MESSAGES_ENABLED": "false"
       }
     },
     "preview": {
