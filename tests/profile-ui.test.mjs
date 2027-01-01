@@ -23,7 +23,7 @@ function hooks(){let slots=[],cursor=0,effects=[];return {
 };}
 function load(path,modules={},react=hooks().react){
   modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/lib/profile/badge':realBadge,...modules};
-  modules={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},...modules};
+  modules={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'./route-cover':{RouteCover:'RouteCover'},'@/lib/profile/route-cover':{coverOverlap:46},'@/hooks/use-cover-scroll':{useCoverScroll:onScroll=>({onCoverScroll:onScroll,coverShown:true})},...modules};
   modules={'@/components/notifications/push-cards':{PushReminderBar:'PushReminderBar'},'@/components/BuddyChatPanel':{BuddyChatPanel:'BuddyChatPanel'},'@/lib/chat/outbox-store':{clearChatOutbox:async()=>{}},'@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},'@/components/profile/settings-list':{SettingsGroup:'SettingsGroup',SettingsInfo:'SettingsInfo',SettingsRow:'SettingsRow'},'@/components/safety/policy-links':{PolicyRows:'PolicyRows'},'@/components/journey/story-sheet':{StorySheet:'StorySheet'},'@/components/buddy/travel-preferences-settings':{TravelPreferencesSettings:'TravelPreferencesSettings'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async()=>{}}},...modules};const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   modules={'@/hooks/use-journey-buddy':{useBuddyScreen(state){buddyScreens.push(state);},useBuddyGreetingsReset:()=>()=>{},useBuddyPreference:()=>({loaded:true,enabled:false,error:null,setEnabled(){}})},...modules};
   new Function('require','exports','__DEV__',code)(name=>{ if (name === '@/lib/media/photo-cache') return { clearPhotoCache: async () => {} }; if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/components/safety/safety-settings') return { BlockedPeopleRow: 'BlockedPeopleRow' }; if (name === '@/hooks/use-blocked-creators') return { useBlockedCreators: () => noneBlocked, useBlockedHold: () => false }; if (name === '@/lib/safety/blocked-list') return { forgetBlocked: async () => {} }; if (name === '@/components/safety/profile-safety') return { useProfileSafety: () => ({ blocked: false, onMore: undefined, sheet: null, notice: null }) }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };  if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme; return name==='@/theme/mobile-theme'?mobileTheme:name==='@/components/discovery/thumbnail-photo'?{ThumbnailPhoto:'JourneyPhoto'}:name==='./profile-styles'?load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}):name==='react'?react:name==='@/components/delete-draft-action'?{DeleteDraftAction:'DeleteDraftAction'}:name==='@/lib/remix/model'?{draftRemixCredit:source=>source===undefined?'Remix of another journey':source===null?'Remixed from an original journey that is currently unavailable.':'Remix of '+source.title+' · by '+source.creatorName}:name==='@/components/branded-loading'?{BrandedLoading:'BrandedLoading'}:name==='@/components/art/journey-art'?{JourneyArt:'JourneyArt',StopArt:'StopArt'}:name==='@/lib/art/journey-art'?{artSeed:(id,stops)=>'seed:'+id+':'+(stops||[]).length}:name==='react/jsx-runtime'?{jsx,jsxs:jsx,Fragment:'Fragment'}:name==='react-native'?native:name.endsWith('.png')?1:name in modules?modules[name]:(()=>{throw Error(name);})(); },exports,false);return exports;}
@@ -31,15 +31,15 @@ function all(tree,type){if(!tree||typeof tree!=='object')return [];return [...(t
 const uid='22222222-2222-4222-8222-222222222222';const journey={id:'real',title:'Hill journey',destination:'Ponmudi',cover:'https://test/cover.jpg',durationDays:1,stops:[{},{}]};
 function shared(routes=[]){return load('src/components/profile/profile-ui.tsx',{'expo-router':{useFocusEffect:()=>{},useRouter:()=>({canGoBack:()=>true,back:()=>routes.push('back'),push:r=>routes.push(r)})},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/discovery/journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/lib/discovery/model':{journeyFacts:j=>j.durationDays+' day · '+j.stops.length+' stops'}});}
 
-test('reference profile composition retains real identity/avatar, a compact avatar, and no big owner buttons (Edit lives in the stamp row)',()=>{
+test('reference profile composition retains real identity/avatar, a compact avatar, and no owner buttons (Edit profile lives with the connections)',()=>{
   const routes=[],components=shared(routes);
   for(width of [320,360,393,412]){
     const tree=components.ProfileIdentity({name:'Real traveler',username:'real_user',bio:'Real bio',avatar:'https://test/avatar',count:1,owner:true});
-    assert.equal(tree.props.style.overflow,'hidden');assert.equal(all(tree,'DiscoveryGlobe').length,0);assert.equal(all(tree,'JourneyPhoto')[0].props.uri,'https://test/avatar');
+    assert.equal(tree.props.style.borderWidth,undefined,'No box around the identity');assert.equal(all(tree,'RouteCover')[0].props.active,true);assert.equal(all(tree,'DiscoveryGlobe').length,0);assert.equal(all(tree,'JourneyPhoto')[0].props.uri,'https://test/avatar');
     assert.ok(all(tree,'Text').some(n=>n.props.children==='Real bio'));assert.ok(all(tree,'Text').some(n=>[n.props.children].flat().join('')==='@real_user'));
     assert.equal(all(tree,'Pressable').length,0,'No Edit profile / New journey buttons on the card');
     assert.ok(!all(tree,'Text').some(n=>['Edit profile','New journey'].includes(n.props.children)));assert.deepEqual(routes,[]);
-    const avatar=all(tree,'View').find(n=>Array.isArray(n.props.style)&&n.props.style[1]?.width);assert.equal(avatar.props.style[1].width,width<360?48:52);
+    const avatar=all(tree,'View').find(n=>Array.isArray(n.props.style)&&n.props.style[1]?.width);assert.equal(avatar.props.style[1].width,width<360?84:92);
   }
   const visitor=components.ProfileIdentity({name:'Visitor',count:0});assert.equal(all(visitor,'Pressable').length,0);assert.equal(all(visitor,'JourneyPhoto').length,0);
 });
@@ -57,6 +57,8 @@ test('profile journey and draft cards retain their routes, truthful facts and ph
   assert.equal(all(draft,'JourneyPhoto').length,0,'No fabricated cover for title-only draft projection');
   const header=components.ProfileHeader({onSettings:()=>routes.push('settings')});all(header,'Pressable')[0].props.onPress();assert.equal(routes.at(-1),'back');all(header,'Pressable')[1].props.onPress();assert.equal(routes.at(-1),'settings');
   assert.equal(all(header,'Pressable').length,2,'Header only exposes working back and settings actions');
+  const visitor=components.ProfileHeader({onSettings(){},onMore:()=>routes.push('more'),cover:true});assert.deepEqual(all(visitor,'Pressable').map(n=>n.props.accessibilityLabel),['Go back','Report or block this person']);
+  all(visitor,'Pressable')[1].props.onPress();assert.equal(routes.at(-1),'more');assert.equal(all(visitor,'Image').length,0,'The cover bar has no app name');assert.equal(all(header,'Image').length,1);
 });
 
 const buddyScreens=[];
@@ -303,17 +305,17 @@ test('Saved profile tab loads lazily, isolates token/accounts, aborts stale read
   } finally {blur?.();assert.equal(foreground,null);h.dispose();native.AppState=previousAppState;}
 });
 
-test('identity card order: badge pill under the handle, then the connections slot (counts + stamps), then bio',()=>{
+test('identity order: cover, photo, name with handle and level, bio, then the connections slot (counts + buttons)',()=>{
   const components=shared(),connections={type:'ProfileConnections',props:{}};
   const tree=components.ProfileIdentity({name:'Real traveler',username:'real_user',bio:'Real bio',badge:{label:'Trailblazer',level:3},connections});
   const kids=[tree.props.children].flat(Infinity).filter(Boolean);
   const at=pred=>kids.findIndex(pred);
   const connAt=at(n=>n===connections),bioAt=at(n=>n.type==='Text'&&n.props.children==='Real bio');
-  assert.ok(connAt>0&&bioAt===connAt+1,'identity row, connections (counts + stamps), bio');
+  assert.equal(all(kids[0],'RouteCover').length,1);assert.ok(bioAt>1&&connAt===bioAt+1,'bio, then connections (counts + buttons)');
   const labels=all(tree,'View').map(n=>n.props.accessibilityLabel).filter(Boolean);
   assert.ok(labels.includes('Traveller level: Trailblazer'));
   assert.equal(all(tree,'Text').some(t=>['Followers','Following','Buddies','Journeys'].includes(t.props.children)),false,'Counts are rendered by ProfileConnections, not the identity');
-  const row=all(tree,'View')[1];assert.ok(all(row,'Text').some(t=>[t.props.children].flat().join('')==='@real_user'));assert.ok(all(row,'Text').some(t=>t.props.children==='Trailblazer'),'Pill sits in the name column');
+  const row=kids[2];assert.ok(all(row,'Text').some(t=>[t.props.children].flat().join('')==='@real_user'));assert.ok(all(row,'Text').some(t=>t.props.children==='Trailblazer'),'Level sits beside the handle');
   assert.deepEqual(all(row,'Feather').map(n=>n.props.name),['award']);
   assert.equal(all(components.ProfileIdentity({name:'N',badge:null}),'Feather').length,0,'No badge while journeys are loading');
 });

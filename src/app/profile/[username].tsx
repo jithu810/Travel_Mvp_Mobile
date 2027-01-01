@@ -1,6 +1,7 @@
 import { BrandedLoading } from '@/components/branded-loading';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyScroll } from '@/hooks/use-buddy-geometry';
+import { useCoverScroll } from '@/hooks/use-cover-scroll';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, View } from 'react-native';
@@ -35,11 +36,11 @@ export default function CreatorProfileScreen() {
     return profileId ? loadProfileStats(profileId, signal) : Promise.resolve(null);
   }, [profileId, safety.blocked]);
   const stats = useLoad(statsLoader), refreshStats = stats.refresh;
-  const scroll = useBuddyScroll(true, 'published');
+  const scroll = useBuddyScroll(true, 'published'), { onCoverScroll, coverShown } = useCoverScroll(scroll.onScroll);
   // The push reminder floats over this screen; leaving the profile removes it.
   const [reminderFor, setReminderFor] = useState<string | null>(null);
   const closeReminder = useCallback(() => setReminderFor(null), []);
-  // Buddy stays off profiles.
+  // The floating Buddy stays off profiles; the one on the cover is artwork.
   useBuddyScreen({ floating: true, suppressed: true });
   useFocusEffect(useCallback(() => { refresh(); refreshStats(); return closeReminder; }, [refresh, refreshStats, closeReminder]));
   const refreshAll = () => { state.refresh(); refreshStats(); };
@@ -57,19 +58,19 @@ export default function CreatorProfileScreen() {
   };
   const name = value ? value.profile.displayName || value.profile.username : '';
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><View style={ui.page}>
-    <ProfileHeader onSettings={() => router.push('/account')} onMore={safety.onMore} />
+    <ProfileHeader onSettings={() => router.push('/account')} onMore={safety.onMore} cover={Boolean(value) && !state.loading} />
     <View style={{ flex: 1, minHeight: 0 }}>
     {state.loading ? <BrandedLoading message="Opening this travel journal…" /> : !value
       ? <View style={s.content}><Message title={state.error ? 'A small detour' : 'Creator unavailable'} body={state.error || 'This public creator profile could not be found.'} retry={state.retry} /></View>
-      : <FlatList {...scroll} key="journey-grid-3" numColumns={3} columnWrapperStyle={s.seamlessGridRow} data={safety.blocked ? [] : value.journeys} keyExtractor={journey => journey.id}
+      : <FlatList {...scroll} onScroll={onCoverScroll} key="journey-grid-3" numColumns={3} columnWrapperStyle={s.seamlessGridRow} data={safety.blocked ? [] : value.journeys} keyExtractor={journey => journey.id}
         contentContainerStyle={s.accountGridContent} showsVerticalScrollIndicator={false}
         renderItem={({ item, index }) => <JourneyCard journey={item} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.id)} />}
         refreshControl={<RefreshControl refreshing={state.refreshing} onRefresh={refreshAll} tintColor={colors.ink} />}
         ListHeaderComponent={<View style={[s.accountInset, !owner && { paddingBottom: 12 }]}>
-          {state.error && <Message title="Couldn’t refresh this profile" body={state.error} retry={state.refresh} />}
-          <ProfileIdentity name={name} username={value.profile.username} bio={value.profile.bio} avatar={value.profile.avatar} badge={travellerLevel(value.journeys)}
+          <ProfileIdentity coverActive={coverShown} name={name} username={value.profile.username} bio={value.profile.bio} avatar={value.profile.avatar} badge={travellerLevel(value.journeys)}
             connections={safety.blocked ? undefined : <ProfileConnections key={value.profile.id} targetId={value.profile.id} name={name} compact onChanged={refreshStats} onReminder={() => setReminderFor(value.profile.id)}
               stats={{ journeys: value.journeys.length, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} />} />
+          {state.error && <Message title="Couldn’t refresh this profile" body={state.error} retry={state.refresh} />}
           {!safety.blocked && <ProfileCollections items={owner ? ownerCollections : visitorCollections} publishedCount={value.journeys.length} draftCount={null} selected="published" onSelect={selectCollection} />}
         </View>}
         ListEmptyComponent={safety.blocked ? <View style={s.accountInset}>{safety.notice}</View>

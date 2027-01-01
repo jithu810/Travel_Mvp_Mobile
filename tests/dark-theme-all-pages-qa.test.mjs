@@ -21,7 +21,7 @@ function styles(file, name) {
   for (const statement of ast.statements) if (ts.isVariableStatement(statement)) {
     for (const declaration of statement.declarationList.declarations) if (ts.isIdentifier(declaration.name) && declaration.initializer) declarations.set(declaration.name.text, declaration.initializer);
   }
-  const scope = { ...tokens, ...adapter, colors, Platform: { OS: 'android' }, StyleSheet: { create: x => x, flatten: x => x } };
+  const scope = { ...tokens, ...adapter, colors, coverOverlap: 46, Platform: { OS: 'android' }, StyleSheet: { create: x => x, flatten: x => x } };
   function resolve(name) {
     if (name in scope) return scope[name];
     assert.ok(declarations.has(name), file + ' declares ' + name);

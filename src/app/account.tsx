@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, AppState, FlatList, Modal, Pressable, RefreshControl, ScrollView, Switch, Text, View } from 'react-native';
 import { useBuddyGreetingsReset, useBuddyPreference, useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyProtectedBounds, useBuddyScroll } from '@/hooks/use-buddy-geometry';
+import { useCoverScroll } from '@/hooks/use-cover-scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, colors, Message, ui } from '@/components/discovery/ui';
 import { ProfileCollections, ProfileDraftCard, ProfileHeader, ProfileIdentity, ProfileJourneyCard, type ProfileCollection, profileStyles as s } from '@/components/profile/profile-ui';
@@ -85,6 +86,7 @@ export default function AccountScreen() {
   const buddy = useBuddyPreference();
   const resetBuddyGreetings = useBuddyGreetingsReset();
   const scroll = useBuddyScroll(true, tab), footerProtection = useBuddyProtectedBounds();
+  const { onCoverScroll, coverShown } = useCoverScroll(scroll.onScroll, tab === 'drafts' ? 'drafts' : 'grid');
   // Only a loaded draft is offered; nothing is written and no copy is made from here.
   // A failed or running refresh may hold a deleted draft in the last-known list, so offer only a settled, successful load.
   const resumeDraft = drafts.error || drafts.refreshing ? undefined : drafts.data?.[0];
@@ -136,19 +138,19 @@ export default function AccountScreen() {
           : tab === 'saved' ? <Message title="No saved journeys yet" body="Save a journey you love and find it here when you are ready to explore." retry={() => router.push('/search')} action="Explore journeys" />
             : <Message title={tab === 'drafts' ? 'No private drafts yet' : 'No public journeys yet'} body={tab === 'drafts' ? 'Start with a place and a title, then save your journey privately. You can return here to add stops and memories before publishing.' : 'Journeys you choose to publish will appear here. You can start a private draft and share it when you are ready.'} retry={() => router.push('/create')} action="Start a journey" />;
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={ui.safe}><View style={ui.page}>
-    <ProfileHeader onSettings={() => setSettings(true)} />
+    <ProfileHeader onSettings={() => setSettings(true)} cover={!auth.loading && Boolean(auth.session)} />
     <View style={{ flex: 1, minHeight: 0 }}>
     {auth.loading ? <ActivityIndicator color={appTheme.accent} accessibilityLabel="Loading account" /> : !auth.session ? <View style={s.content}><Message title="Your next chapter" body="Sign in to Like, Save, and create private journey copies." retry={() => router.push('/auth')} action="Sign in or register" />{auth.error && <Text accessibilityRole="alert" style={ui.body}>{auth.error}</Text>}</View>
-      : <FlatList {...scroll} key={tab === 'drafts' ? 'draft-list' : 'journey-grid-3'} numColumns={tab === 'drafts' ? 1 : 3} columnWrapperStyle={grid ? s.seamlessGridRow : undefined}
+      : <FlatList {...scroll} onScroll={onCoverScroll} key={tab === 'drafts' ? 'draft-list' : 'journey-grid-3'} numColumns={tab === 'drafts' ? 1 : 3} columnWrapperStyle={grid ? s.seamlessGridRow : undefined}
         data={rows} keyExtractor={row => row.kind + ':' + (row.kind === 'draft' ? row.draft.id : row.journey.id)} contentContainerStyle={grid ? s.accountGridContent : s.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={collection.refreshing} onRefresh={refresh} tintColor={colors.ink} />}
         renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
         ListHeaderComponent={<View style={grid ? s.accountInset : undefined}>
-          {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
-          <ProfileIdentity name={name} username={profile?.username || null} bio={bio} avatar={avatar}
+          <ProfileIdentity coverActive={coverShown} name={name} username={profile?.username || null} bio={bio} avatar={avatar}
             badge={published.data ? travellerLevel(published.data.journeys) : null}
             connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats}
               stats={{ journeys: published.data ? published.data.journeys.length : null, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} /> : null} />
+          {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
           <ProfileCollections publishedCount={published.data ? published.data.journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
           {tab !== 'published' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
           {(error || auth.error) && <Text accessibilityRole="alert" style={ui.body}>{error || auth.error}</Text>}

@@ -2,6 +2,10 @@ import { darkPilotStyles } from '@/theme/dark-pilot';
 import { theme } from '@/theme/mobile-theme';
 import { StyleSheet } from 'react-native';
 import { colors } from '@/components/discovery/ui';
+import { coverOverlap } from '@/lib/profile/route-cover';
+
+// Shared by the top bar and the route cover, so they read as one picture.
+export const coverColor = '#1B2A55';
 
 export const profileStyles = darkPilotStyles(StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 16 },
@@ -19,7 +23,7 @@ export const profileStyles = darkPilotStyles(StyleSheet.create({
   close: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 }));
 export const profileUIStyles = darkPilotStyles(StyleSheet.create({
-  headerSafe: { backgroundColor: colors.paper },
+  headerSafe: { backgroundColor: colors.paper }, headerCover: { backgroundColor: coverColor },
   toolbar: { minHeight: 52, paddingHorizontal: 10, paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 6 },
   tool: { minWidth: 48, minHeight: 48, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   settingsTool: { backgroundColor: theme.lavender, borderWidth: 1, borderColor: '#FFFFFF' },
@@ -27,30 +31,22 @@ export const profileUIStyles = darkPilotStyles(StyleSheet.create({
   brand: { flex: 1, color: colors.ink, fontSize: 16, fontWeight: '700', letterSpacing: -0.4 },
   back: { color: colors.ink, fontSize: 30, lineHeight: 34 }, gear: { color: colors.ink, fontSize: 25 },
   pressed: { opacity: 0.65 },
-  identity: { padding: 12, gap: 5, borderRadius: 24, backgroundColor: theme.surface, experimental_backgroundImage: theme.backgroundGradient, borderWidth: 1, borderColor: theme.white, overflow: 'hidden', boxShadow: '0 5px 12px rgba(20, 48, 50, 0.16)' },
-  identityRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  avatar: { overflow: 'hidden', backgroundColor: theme.lavender, borderWidth: 2, borderColor: theme.border, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  initial: { color: colors.ink, fontSize: 22, fontWeight: '600' }, identityCopy: { flex: 1, minWidth: 0, gap: 1 },
-  name: { color: theme.text, fontSize: 18, lineHeight: 22, letterSpacing: -0.4, fontWeight: '700' },
-  handle: { color: theme.muted, fontSize: 12, lineHeight: 16 }, bio: { color: theme.muted, fontSize: 12, lineHeight: 17 },
-  bioRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' }, bioCopy: { flex: 1, minWidth: 0 },
-  bioToggle: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  bioToggleText: { color: theme.accent, fontSize: 12, lineHeight: 18, fontWeight: '600' },
+  // Full width: cancels the list's 16dp side inset and 6dp top space.
+  identity: { alignItems: 'center', gap: 10 },
+  cover: { alignSelf: 'stretch', marginHorizontal: -16, marginTop: -6 },
+  avatar: { marginTop: -coverOverlap - 10, overflow: 'hidden', backgroundColor: theme.lavender, borderWidth: 3, borderColor: colors.paper, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  initial: { color: colors.ink, fontSize: 34, fontWeight: '600' }, identityCopy: { alignSelf: 'stretch', alignItems: 'center', gap: 2 },
+  name: { color: theme.text, fontSize: 22, lineHeight: 28, letterSpacing: -0.4, fontWeight: '700', textAlign: 'center' },
+  handleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 10 },
+  handle: { color: theme.muted, fontSize: 13, lineHeight: 18 }, bio: { color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  bioToggle: { minWidth: 64, minHeight: 48, marginVertical: -12, alignItems: 'center', justifyContent: 'center' },
+  bioToggleText: { color: theme.accent, fontSize: 13, lineHeight: 18, fontWeight: '600' },
   count: { color: theme.muted, fontSize: 12, lineHeight: 18 },
-  badge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 1, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 10, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.lavender },
-  badgeIcon: { color: theme.accent }, badgeText: { color: theme.text, fontSize: 10, lineHeight: 14, fontWeight: '600' },
-  statsRow: { flexDirection: 'row' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  badgeIcon: { color: theme.accent }, badgeText: { color: theme.accent, fontSize: 12, lineHeight: 18, fontWeight: '600' },
+  statsRow: { flexDirection: 'row', alignSelf: 'stretch' },
   stat: { flex: 1, minWidth: 0, minHeight: 40, alignItems: 'center', justifyContent: 'center', gap: 0 }, statDisabled: { opacity: 0.55 },
-  statValue: { color: theme.text, fontSize: 18, lineHeight: 22, fontWeight: '700' }, statLabel: { color: theme.muted, fontSize: 11, lineHeight: 14 },
-  atlas: { position: 'absolute', top: -30, right: -44, width: 230, height: 230, opacity: 0.23, transform: [{ rotate: '-22deg' }] },
-  globe: { position: 'absolute', top: 16, left: 12, width: 192, height: 192, borderRadius: 96, borderWidth: 1, borderColor: theme.accent, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#7BBFA014' },
-  meridian: { position: 'absolute', width: 90, height: 192, borderRadius: 96, borderWidth: 1, borderColor: theme.accent },
-  equator: { position: 'absolute', width: 192, height: 70, borderRadius: 96, borderWidth: 1, borderColor: theme.accent },
-  latitudeNorth: { position: 'absolute', top: 33, width: 192, height: 60, borderRadius: 96, borderWidth: 1, borderColor: theme.accent },
-  latitudeSouth: { position: 'absolute', bottom: 33, width: 192, height: 60, borderRadius: 96, borderWidth: 1, borderColor: theme.accent },
-  orbit: { position: 'absolute', left: -12, top: 90, width: 240, height: 52, borderWidth: 1.5, borderColor: theme.accent, borderRadius: 120, transform: [{ rotate: '-28deg' }] },
-  routeDot: { position: 'absolute', top: 133, left: 7, width: 7, height: 7, borderRadius: 4, backgroundColor: theme.accent },
-  routeEnd: { position: 'absolute', top: 69, right: 14, width: 5, height: 5, borderRadius: 3, backgroundColor: theme.accent },
+  statValue: { color: theme.text, fontSize: 18, lineHeight: 22, fontWeight: '700' }, statLabel: { color: theme.muted, fontSize: 12, lineHeight: 16 },
   collections: { flexDirection: 'row', marginTop: 14, borderBottomWidth: 1, borderColor: theme.border },
   collection: { flex: 1, minWidth: 0, minHeight: 52, paddingHorizontal: 4, paddingVertical: 9, gap: 2, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderColor: 'transparent' },
   selectedCollection: { borderColor: theme.accent },
