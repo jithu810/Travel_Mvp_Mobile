@@ -1,25 +1,28 @@
 import { darkPilotStyles } from '@/theme/dark-pilot';
 import { theme } from '@/theme/mobile-theme';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BuddySprite } from '@/components/buddy/buddy-sprite';
 import { useBuddySuppression } from '@/hooks/use-journey-buddy';
 
-/** A short choice over the current screen, as tall as its content. Use StorySheet when the content needs the whole screen. */
-export function PopupSheet({ visible, title, buddyLine, onClose, children }: { visible: boolean; title: string; buddyLine?: string; onClose: () => void; children: ReactNode }) {
+/**
+ * A short choice over the current screen, as tall as its content. Use StorySheet when the content needs the whole screen.
+ * keepOpen: a tap outside does nothing, for steps with typed text. The close button and Back still close it.
+ */
+export function PopupSheet({ visible, title, buddyLine, keepOpen = false, onClose, children }: { visible: boolean; title: string; buddyLine?: string; keepOpen?: boolean; onClose: () => void; children: ReactNode }) {
   // The Buddy in here replaces the floating one.
   useBuddySuppression(visible);
   return <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
-    <View style={s.overlay}>
+    <KeyboardAvoidingView behavior="padding" style={s.overlay}>
       {/* Screen readers use the labelled close button instead. */}
-      <Pressable testID="popup-backdrop" accessible={false} importantForAccessibility="no" onPress={onClose} style={s.backdrop} />
+      <Pressable testID="popup-backdrop" accessible={false} importantForAccessibility="no" onPress={keepOpen ? undefined : onClose} style={s.backdrop} />
       <SafeAreaView edges={['bottom', 'left', 'right']} style={s.panel} accessibilityViewIsModal>
         <View style={s.header}>
           <Text accessibilityRole="header" style={s.title}>{title}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={'Close ' + title} onPress={onClose} style={s.close}><Text style={s.closeText}>×</Text></Pressable>
         </View>
-        <ScrollView style={s.scroll} contentContainerStyle={s.content}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={s.scroll} contentContainerStyle={s.content}>
           {!!buddyLine && <View style={s.buddy}>
             <BuddySprite animate={false} />
             <View style={s.bubble}><Text style={s.line}>{buddyLine}</Text></View>
@@ -27,7 +30,7 @@ export function PopupSheet({ visible, title, buddyLine, onClose, children }: { v
           {children}
         </ScrollView>
       </SafeAreaView>
-    </View>
+    </KeyboardAvoidingView>
   </Modal>;
 }
 // Same light values as the publish sheet, so the dark adapter treats both alike.

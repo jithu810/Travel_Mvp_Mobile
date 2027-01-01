@@ -188,7 +188,7 @@ test('Pick stops offers Keep the rest, respects a card in flight and a running t
 test('the pop-up closes from the button, the backdrop and Back, and quiets the floating Buddy only while open',()=>{
   const blocked=[],jsx=(type,props)=>({type,props});let closed=0;
   const {PopupSheet}=load('src/components/popup-sheet.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},
-    'react-native':{...Object.fromEntries(['Modal','Pressable','ScrollView','Text','View'].map(v=>[v,v])),StyleSheet:{create:value=>value}},
+    'react-native':{...Object.fromEntries(['KeyboardAvoidingView','Modal','Pressable','ScrollView','Text','View'].map(v=>[v,v])),StyleSheet:{create:value=>value}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/buddy/buddy-sprite':{BuddySprite:'BuddySprite'},'@/hooks/use-journey-buddy':{useBuddySuppression:value=>blocked.push(value)}});
   const props={visible:true,title:'Make it yours',buddyLine:'Hello',onClose:()=>closed++,children:'Choices'};
   const tree=PopupSheet(props);assert.equal(tree.props.transparent,true,'The screen behind stays visible');
@@ -196,4 +196,6 @@ test('the pop-up closes from the button, the backdrop and Back, and quiets the f
   buttons.find(n=>n.props.accessibilityLabel==='Close Make it yours').props.onPress();tree.props.onRequestClose();assert.equal(closed,3);
   assert.equal(all(tree,'BuddySprite').length,1);assert.equal(all(PopupSheet({...props,buddyLine:undefined}),'BuddySprite').length,0);
   PopupSheet({...props,visible:false});assert.deepEqual(blocked,[true,true,false]);
+  const typing=PopupSheet({...props,keepOpen:true});assert.equal(all(typing,'Pressable').find(n=>n.props.testID==='popup-backdrop').props.onPress,undefined,'A tap outside cannot lose typed text');
+  typing.props.onRequestClose();assert.equal(closed,4,'Back still closes it');
 });

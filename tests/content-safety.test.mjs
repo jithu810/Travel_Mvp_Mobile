@@ -197,7 +197,7 @@ function gate(port, storage = memory()) {
   };
   const { TermsGate } = load('src/components/safety/terms-gate.tsx', {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': { ActivityIndicator: 'ActivityIndicator', Text: 'Text', View: 'View' },
-    'expo-router': {}, '@react-native-async-storage/async-storage': storage, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
+    'expo-router': {}, '@react-native-async-storage/async-storage': storage, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' },
     '@/lib/safety/queries': { safetyPort: () => port }, '@/lib/safety/terms': termsModule(), '@/theme/mobile-theme': { theme: {} },
     './parts': { Option: 'Option', safetyStyles: {} }, './policy-links': { PolicyLinks: 'PolicyLinks' },
   });

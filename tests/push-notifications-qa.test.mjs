@@ -335,7 +335,7 @@ test('profile: the reminder mounts only after the server confirms the request as
       react: { ...react, useRef: value => react.useState({ current: value })[0] }, 'react/jsx-runtime': { jsx, jsxs: jsx },
       'react-native': { AccessibilityInfo: { announceForAccessibility() {} }, Pressable: 'Pressable', StyleSheet: { create: value => value }, Text: 'Text', View: 'View' },
       '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, 'expo-router': { useRouter: () => ({ push() {} }) },
-      '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/notifications/push-cards': { PushReminder: 'PushReminder' },
+      '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' }, '@/components/notifications/push-cards': { PushReminder: 'PushReminder' },
       '@/components/profile/connection-list': { ConnectionFeedback: 'Feedback', ConnectionList: 'List', Control: 'Control' },
       '@/hooks/use-profile-connections': { useProfileConnections: () => ({ summary: summary(), owner: false, auth: { loading: false, session: { user: { id: 'a' } } }, loading: false, busy: null, uncertain: false, error: null, message: null, collection: null, items: [], controller }) },
       '@/hooks/use-blocked-creators': { useBlockedCreators: () => blockList }, '@/lib/release-flags': { messagesEnabled: () => false },
@@ -346,7 +346,7 @@ test('profile: the reminder mounts only after the server confirms the request as
     const flat = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.props?.children].flat(Infinity).flatMap(flat)];
     const reminder = () => flat(view.tree).some(n => n.type === 'PushReminder');
     assert.equal(reminder(), false);
-    flat(view.tree).find(n => n.props?.label === 'Send buddy request').props.onPress();
+    flat(view.tree).find(n => n.props?.accessibilityLabel === 'Add buddy Traveler' || n.props?.label === 'Add buddy').props.onPress();
     await settle(); view.update();
     assert.equal(reminder(), expected, `${result} ${status}`);
   }

@@ -11,7 +11,7 @@ function load(path, modules) {
   return exports;
 }
 function nodes(tree) {
-  if (!tree || typeof tree !== 'object' || (tree.type === 'StorySheet' && !tree.props.visible)) return [];
+  if (!tree || typeof tree !== 'object' || (['StorySheet', 'PopupSheet'].includes(tree.type) && !tree.props.visible)) return [];
   if (typeof tree.type === 'function') return nodes(tree.type(tree.props));
   return [tree, ...[tree.props?.children].flat(Infinity).flatMap(nodes)];
 }
@@ -37,7 +37,7 @@ function uiHarness(patch = {}) {
     '@/hooks/use-blocked-creators': { useBlockedCreators: () => ({ ...blockList }) },
     'react/jsx-runtime': { jsx, jsxs: jsx }, react: { useState: initial => { const index = cursor++;slots[index] ??= initial;return [slots[index], value => { slots[index] = value; }]; }, useEffect: fn => { fn(); }, useRef: value => { const index = cursor++;slots[index] ??= { current: value };return slots[index]; } },
     'react-native': native, 'expo-router': { useRouter: () => ({ push: route => routes.push(route) }) },
-    '@/hooks/use-profile-connections': { useProfileConnections: () => state }, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
+    '@/hooks/use-profile-connections': { useProfileConnections: () => state }, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' },
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: { text: '#fff', muted: '#ccc', accent: '#a0f' }, primaryControl: { backgroundColor: '#64c' } }, '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
   });
   const render = (compact = false, onChanged, stats) => { cursor = 0;return ProfileConnections({ targetId: state.owner ? viewer : peer, name: 'Traveler', compact, onChanged, stats }); };
@@ -129,17 +129,20 @@ test('onChanged fires after any confirmed connection write (follow, cancel/accep
   button(h.render(false, onChanged), 'Cancel buddy request to Traveler').props.onPress();await tick();assert.equal(changed, 2, 'Buddy count refreshes after a confirmed cancel');
 });
 
-test('Add buddy opens a confirmation sheet; only "Send buddy request" calls requestFriend, "Not now" sends nothing', () => {
-  const h = uiHarness();let tree = h.render();
-  button(tree, 'Add buddy Traveler').props.onPress();assert.deepEqual(h.calls, [], 'Tapping the stamp sends nothing');
-  tree = h.render();
-  const sheet = nodes(tree).find(n => n.type === 'StorySheet' && n.props.visible);assert.ok(sheet);assert.equal(sheet.props.title, 'Add Traveler as a travel buddy?');
-  assert.ok(nodes(tree).some(n => n.type === 'Text' && n.props.children === 'Buddies can be invited to collaborate on your journeys. Followers just see your public journeys.'));
-  button(tree, 'Not now').props.onPress();assert.deepEqual(h.calls, [], 'Not now sends nothing');
-  tree = h.render();assert.equal(nodes(tree).some(n => n.type === 'StorySheet' && n.props.visible), false, 'Sheet closed');
-  button(tree, 'Add buddy Traveler').props.onPress();tree = h.render();
-  button(tree, 'Send buddy request').props.onPress();assert.deepEqual(h.calls, [['request']]);
-  tree = h.render();assert.equal(nodes(tree).some(n => n.type === 'StorySheet' && n.props.visible), false, 'Sheet closes after sending');
+test('Add buddy sends in one tap, explains it only after a confirmed send, and Request sent takes it back', async () => {
+  const h = uiHarness(), hint = () => nodes(h.render()).some(n => n.type === 'Text' && String(n.props.children).includes('Tap Request sent to cancel'));
+  let confirmed = false;
+  h.state().controller.requestFriend = async () => { h.calls.push(['request']); return confirmed; };
+  h.state().controller.getSnapshot = () => ({ summary: h.state().summary });
+  button(h.render(), 'Add buddy Traveler').props.onPress();await new Promise(setImmediate);
+  assert.deepEqual(h.calls, [['request']]);assert.equal(hint(), false, 'An unconfirmed send explains nothing');
+  assert.equal(nodes(h.render()).some(n => n.type === 'PopupSheet' || n.type === 'StorySheet'), false, 'No question first');
+  confirmed = true;
+  button(h.render(), 'Add buddy Traveler').props.onPress();
+  h.set({ summary: summary({ friendStatus: 'outgoing', requestId, requestRevision: 1 }) });await new Promise(setImmediate);
+  assert.equal(hint(), true);
+  button(h.render(), 'Cancel buddy request to Traveler').props.onPress();assert.deepEqual(h.calls.at(-1), [peer, { action: 'cancel', requestId, expectedRevision: 1 }]);
+  h.set({ summary: summary() });assert.equal(hint(), false);
   h.set({ uncertain: true });assert.equal(button(h.render(), 'Add buddy Traveler').props.disabled, true, 'Blocked while a write is uncertain');
 });
 
@@ -148,7 +151,7 @@ test('the notification reminder belongs to the account that sent the request, al
   h.state().controller.requestFriend = async () => true;
   h.state().controller.getSnapshot = () => ({ summary: summary({ friendStatus: 'outgoing' }) });
   button(h.render(), 'Add buddy Traveler').props.onPress();
-  button(h.render(), 'Send buddy request').props.onPress(); await new Promise(setImmediate);
+  await new Promise(setImmediate);
   h.set({ summary: summary({ friendStatus: 'outgoing', requestId, requestRevision: 1 }) });
   assert.equal(reminder()?.props.userId, viewer);
   h.set({ auth: { loading: false, session: { user: { id: '44444444-4444-4444-8444-444444444444' } } }, summary: null });
@@ -170,7 +173,7 @@ test('public profile buddies and Follow are independent and confirmed incoming/o
 
 test('anonymous sign-in explicitly requires a later tap; missing schema, loading and uncertainty never fabricate an enabled action', () => {
   const guest = uiHarness({ auth: { session: null, loading: false }, summary: null });let tree = guest.render();
-  button(tree, 'Add buddy').props.onPress();tree = guest.render();assert.ok(nodes(tree).some(node => node.type === 'Text' && String(node.props.children).includes('No request will be sent automatically')));
+  button(tree, 'Add buddy').props.onPress();tree = guest.render();assert.ok(nodes(tree).some(node => node.type === 'Text' && String(node.props.children).includes('Nothing is sent automatically')));
   button(tree, 'Sign in').props.onPress();assert.deepEqual(guest.routes, ['/auth']);assert.deepEqual(guest.calls, []);
   const h = uiHarness({ summary: null, error: 'Connections are not available in this build yet.' });tree = h.render();
   assert.equal(button(tree, 'Add buddy Traveler').props.disabled, true);assert.equal(button(tree, 'Follow Traveler').props.disabled, true);

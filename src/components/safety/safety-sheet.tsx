@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { StorySheet } from '@/components/journey/story-sheet';
+import { PopupSheet } from '@/components/popup-sheet';
 import { setUserBlocked } from '@/lib/safety/blocked-list';
 import { safetyPort } from '@/lib/safety/queries';
 import type { BlockedUser, ReportKind, ReportReason } from '@/lib/safety/types';
@@ -41,7 +41,7 @@ export function SafetySheet({ userId, initial, kind, targetId, name, person, onC
   // onBlocked also runs when this sheet was removed by the list updating, so the screen can still leave.
   const block = () => { if (person) void run(() => setUserBlocked(userId, person, true), () => { onClose(); onBlocked?.(); }); };
   const title = step === 'report' || step === 'reported' ? (kind === 'journey' ? 'Report journey' : 'Report ' + name) : step === 'block' ? 'Block ' + name : 'Options';
-  return <StorySheet visible title={title} keyboardShouldPersistTaps={step === 'report' ? 'handled' : undefined} onClose={() => { if (!lock.current) onClose(); }}>
+  return <PopupSheet visible title={title} keepOpen={step === 'report'} onClose={() => { if (!lock.current) onClose(); }}>
     {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {step === 'menu' && <View style={s.list}>
       <Option label={'Report ' + name} onPress={() => setStep('report')} />
@@ -54,5 +54,5 @@ export function SafetySheet({ userId, initial, kind, targetId, name, person, onC
       <Text accessibilityLiveRegion="polite" style={s.body}>Thanks. Your report was sent.</Text>
       <Option label="Done" onPress={onClose} />
     </View>}
-  </StorySheet>;
+  </PopupSheet>;
 }
