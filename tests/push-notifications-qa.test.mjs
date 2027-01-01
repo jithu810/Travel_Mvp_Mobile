@@ -100,6 +100,7 @@ function boot(phone) {
     getPermissionsAsync: async () => { await step('permission'); return { status: phone.granted ? 'granted' : 'denied', canAskAgain: phone.canAskAgain }; },
     requestPermissionsAsync: async () => { await step('request'); phone.granted = phone.answer; if (!phone.answer) phone.canAskAgain = false; return { status: phone.granted ? 'granted' : 'denied', canAskAgain: phone.canAskAgain }; },
     setNotificationChannelAsync: async id => { await step('channel:' + id); },
+    deleteNotificationChannelAsync: async id => { await step('delete-channel:' + id); },
     getDevicePushTokenAsync: async () => { await step('device-token'); return { data: phone.deviceToken }; },
     getExpoPushTokenAsync: async () => { await step('expo-token'); return { data: 'ExponentPushToken[synthetic-' + phone.deviceToken + ']' }; },
     setAutoServerRegistrationEnabledAsync: async () => {},
@@ -344,7 +345,7 @@ test('registration: channels, then token, then RPC; one in flight through resume
   phone.fail.register_push_device = () => hung.promise;
   const app = await boot(phone).start('a');
   const order = phone.log.filter(name => name !== 'permission');
-  assert.ok(order.indexOf('channel:news-updates') < order.indexOf('expo-token') && order.indexOf('expo-token') < order.indexOf('register_push_device'), order.join());
+  assert.ok(order.indexOf('channel:news') < order.indexOf('expo-token') && order.indexOf('expo-token') < order.indexOf('register_push_device'), order.join());
   await app.resume(); await app.resume();
   phone.deviceToken = 'device-2'; app.listeners.token({ data: 'device-2' }); await settle();
   assert.equal(phone.count('register_push_device'), 1, 'one in flight');
