@@ -59,7 +59,9 @@ function NavigationIcon({ name, selected }: { name: Exclude<Destination, null>; 
   if (name === 'notifications') return <View><Feather name="bell" size={21} accessible={false} style={styles.bell} /><NotificationsBadge /></View>;
   return <View style={[styles.globe, !selected && styles.globeIdle]}><View style={[styles.meridian, !selected && styles.globeIdle]} /><View style={[styles.equator, !selected && styles.equatorIdle]} /></View>;
 }
-export function FloatingNavigation({ active, onHeight }: { active: Destination; onHeight?: (height: number) => void }) {
+// The bar's slot never changes height, so screens can reserve room for it without measuring.
+export const navigationHeight = 58;
+export function FloatingNavigation({ active }: { active: Destination }) {
   const styles = lightStyles_styles;
   const protection = useBuddyProtectedBounds();
   const router = useRouter();
@@ -81,7 +83,7 @@ export function FloatingNavigation({ active, onHeight }: { active: Destination; 
   // Release flag: store builds without Messages show five tabs (the badge's chat reads never start).
   const items = messagesEnabled() ? allItems : allItems.filter(item => item.key !== 'messages');
   return <View {...protection} pointerEvents="box-none" style={[styles.slot, { bottom: Math.max(0, insets.bottom) + 8, left, right }]}
-    onLayout={event => { protection.onLayout(); setMeasuredWidth(event.nativeEvent.layout.width); onHeight?.(event.nativeEvent.layout.height); }}>
+    onLayout={event => { protection.onLayout(); setMeasuredWidth(event.nativeEvent.layout.width); }}>
     <Animated.View testID={compact ? 'navigation-compact' : 'navigation-expanded'} style={[styles.bar, { left: inset, right: inset }]} onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}>
     {items.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.accessible}
       accessibilityState={{ selected: active === item.key }} onPress={() => { if (active !== item.key) router.navigate(item.route); }}
@@ -93,28 +95,36 @@ export function FloatingNavigation({ active, onHeight }: { active: Destination; 
   </View>;
 }
 
-// Home owns sheet clearance; other main pages reserve a measured bottom slot.
+// Room for the bar belongs to each screen, not to the frame around the stack: changing the frame
+// resized the screen that was still leaving, so Home visibly stretched on every tab change.
+// Home draws behind the bar and owns its sheet clearance.
+const reservedRoutes = new Set(['search', 'create', 'account', 'messages', 'notifications', 'journey/[id]', 'journey-feed', 'customized/[id]', 'profile/edit', 'profile/[username]']);
+export function screenContentStyle(route: string) {
+  return { backgroundColor: theme.background, experimental_backgroundImage: theme.backgroundGradient, ...(reservedRoutes.has(route) ? { paddingBottom: navigationHeight + 16 } : {}) };
+}
+
+// One bar for every main page, Home included, so it stays still while screens change.
 // Native Story modals remain above this shell. Travel/auth/private editing stay unchanged.
 export function MainNavigationFrame({ children }: { children: ReactNode }) {
   const styles = lightStyles_styles;
   const path = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
-  const [height, setHeight] = useState(56);
-  const visible = path === '/search' || path === '/create' || path === '/account' || path === '/messages' || path === '/notifications' || (path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/') || path.startsWith('/profile/');
+  const home = path === '/' || path === '/discover';
+  const visible = home || path === '/search' || path === '/create' || path === '/account' || path === '/messages' || path === '/notifications' || (path.startsWith('/journey/') || path === '/journey-feed') || path.startsWith('/customized/') || path.startsWith('/profile/');
   // Journey pages highlight no tab (owner decision 2026-11-28: Story tab became Messages).
-  const active: Destination = path === '/search' ? 'search' : path === '/create' ? 'create' : path === '/account' ? 'account' : path === '/messages' ? 'messages' : path === '/notifications' ? 'notifications' : null;
+  const active: Destination = home ? 'explore' : path === '/search' ? 'search' : path === '/create' ? 'create' : path === '/account' ? 'account' : path === '/messages' ? 'messages' : path === '/notifications' ? 'notifications' : null;
   const routeKey = path + ':' + (view || '');
   const [navigation, setNavigation] = useState({ routeKey, compact: false });
   const setCompact = useCallback((compact: boolean) => setNavigation(previous => previous.routeKey === routeKey && previous.compact === compact ? previous : { routeKey, compact }), [routeKey]);
   return <NavigationControlContext.Provider value={setCompact}><NavigationCompactContext.Provider value={navigation.routeKey === routeKey && navigation.compact}><View style={[styles.frame, styles.backdrop]}>
-    <View style={[styles.frame, visible && { paddingBottom: height + 16 }]}>{children}</View>
-    {visible && <FloatingNavigation active={active} onHeight={setHeight} />}
+    <View style={styles.frame}>{children}</View>
+    {visible && <FloatingNavigation active={active} />}
   </View></NavigationCompactContext.Provider></NavigationControlContext.Provider>;
 }
 const lightStyles_styles = darkPilotStyles(StyleSheet.create({
   frame: { flex: 1 },
   backdrop: { backgroundColor: theme.background, experimental_backgroundImage: theme.backgroundGradient },
-  slot: { position: 'absolute', height: 58, zIndex: 20 },
+  slot: { position: 'absolute', height: navigationHeight, zIndex: 20 },
   bar: { position: 'absolute', bottom: 0, zIndex: 20, elevation: 5, alignSelf: 'center',
     flexDirection: 'row', alignItems: 'stretch', gap: 3, padding: 4, borderRadius: 32,
     backgroundColor: 'rgba(242, 246, 255, 0.97)', borderWidth: 1, borderColor: '#DCE6F5',

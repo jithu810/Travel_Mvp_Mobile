@@ -4,7 +4,7 @@ import { BrandedLoading } from '@/components/branded-loading';
 import { PlacePicker } from '@/components/create/place-picker';
 import type { Place } from '@/lib/create/model';
 import { useNavigationAnimation } from '@/hooks/use-navigation-scroll';
-import { FloatingNavigation } from '@/components/floating-navigation';
+import { navigationHeight } from '@/components/floating-navigation';
 import { useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
@@ -81,9 +81,8 @@ export default function DiscoverScreen() {
   const [headerHeight, setHeaderHeight] = useState(56);
   const headerTop = Math.max(0, insets.top || 0) + 4;
   const headerClearance = headerTop + headerHeight + 8;
-  const [navHeight, setNavHeight] = useState(56);
   const navBottom = Math.max(0, insets.bottom) + 8;
-  const navClearance = navBottom + navHeight + 12;
+  const navClearance = navBottom + navigationHeight + 12;
   const [bannerHeight, setBannerHeight] = useState(54);
   // A device-only copy of the signed-in user's unfinished trip; Resume opens its Travel Mode.
   const trip = useUnfinishedTrip(viewer.pending ? null : viewer.id);
@@ -134,7 +133,6 @@ export default function DiscoverScreen() {
         <View style={[s.bannerAction, compact && s.compactBannerAction]}>{compact ? <Feather name="plus" size={26} color={theme.white} /> : <Text style={s.bannerActionText}>Create Journey ↗</Text>}</View>
       </Pressable></View>
       <View pointerEvents="none" testID="home-status-shade" style={[s.statusShade, { height: headerTop + 12 }]} />
-      <FloatingNavigation active="explore" onHeight={setNavHeight} />
       {trip && <View {...tripProtection} testID="home-unfinished-trip" onLayout={event => { tripProtection.onLayout(); setTripHeight(event.nativeEvent.layout.height); }} style={[s.banner, { bottom: navClearance + bannerHeight + 8 }]}>
         <View style={s.bannerCopy}><Text numberOfLines={1} style={s.bannerTitle}>Unfinished trip: {trip.title}</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel={'Resume unfinished trip: ' + trip.title} onPress={() => router.push({ pathname: '/travel/[id]', params: trip.customized ? { id: trip.journeyId, customized: '1' } : { id: trip.journeyId } })} style={s.bannerAction}><Text style={s.bannerActionText}>Resume</Text></Pressable>

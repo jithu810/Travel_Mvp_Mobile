@@ -66,6 +66,8 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
   const overlayOpen = !!artwork || feedbackOpen || sharing || chatSheet;
   useEffect(() => { onOverlayChange?.(overlayOpen); return () => onOverlayChange?.(false); }, [overlayOpen, onOverlayChange]);
   const likes = social.state?.likes;
+  // A finished Like or Save already shows on its icon; the "!" is only for something the user must read.
+  const notice = social.error || social.auth.error || (!social.auth.session && social.message) || shareMessage;
   const feedback = <View style={styles.feedback}>
     {(social.busy === 'load' || social.auth.loading) && <Text style={styles.note}>Checking your account actions…</Text>}
     {social.auth.error && <Text accessibilityRole="alert" style={styles.note}>Your session couldn’t be restored. Reopen the app to retry. Public browsing and sharing remain available.</Text>}
@@ -94,7 +96,7 @@ export function SocialActions({ journey, compact = false, selectedMemoryId, layo
         style={({ pressed }) => [styles.button, compact && styles.compactButton, rail && styles.railButton, pressed && styles.pressed]}>
         {sharing ? <ActivityIndicator color={rail ? '#FFFFFF' : pilotColor(colors.ink)} /> : rail ? <JourneyActionIcon name="share" color="#FFFFFF" /> : <Text style={[styles.label, compact && styles.compactLabel]}>{compact ? 'Share' : 'Share ↗'}</Text>}
       </Pressable>
-      {overlayFeedback && (social.error || social.auth.error || social.message || shareMessage) && <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={'View journey action feedback: ' + (social.error || social.auth.error || social.message || shareMessage || '')} onPress={() => setFeedbackOpen(true)} style={[styles.status, rail && styles.railStatus]}><Text style={styles.label}>!</Text></Pressable>}
+      {overlayFeedback && notice && <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={'View journey action feedback: ' + notice} onPress={() => setFeedbackOpen(true)} style={[styles.status, rail && styles.railStatus]}><Text style={styles.label}>!</Text></Pressable>}
     </View>
     {chatSheet && <ShareToChatSheet visible onClose={() => setChatSheet(false)}
       onPick={chat => { setChatSheet(false); const draft = journeyShareDraft(journey.title, chatUrl);

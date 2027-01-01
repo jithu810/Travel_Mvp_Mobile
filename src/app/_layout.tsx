@@ -1,5 +1,5 @@
 import { theme } from '@/theme/mobile-theme';
-import { MainNavigationFrame } from '@/components/floating-navigation';
+import { MainNavigationFrame, screenContentStyle } from '@/components/floating-navigation';
 import { StartupLoading } from '@/components/startup-loading';
 import { View } from 'react-native';
 import { Stack } from 'expo-router';
@@ -17,7 +17,7 @@ export default function RootLayout() {
   return (
     <SessionProvider><ActionIntentProvider><BlockedListSync /><PushRuntime /><JourneyBuddyProvider>
       <StatusBar style="light" />
-      <View style={{ flex: 1 }}><BuddyTouchBoundary><MainNavigationFrame><Stack screenOptions={{ headerShown: false, statusBarStyle: 'light', contentStyle: { backgroundColor: theme.background } }}>
+      <View style={{ flex: 1 }}><BuddyTouchBoundary><MainNavigationFrame><Stack screenOptions={({ route }) => ({ headerShown: false, statusBarStyle: 'light', contentStyle: screenContentStyle(route.name) })}>
         <Stack.Screen name="index" options={{ freezeOnBlur: true }} />
         <Stack.Screen name="discover" options={{ freezeOnBlur: true }} />
         <Stack.Screen name="create" /><Stack.Screen name="search" /><Stack.Screen name="auth" options={{ contentStyle: { backgroundColor: theme.background } }} /><Stack.Screen name="account" /><Stack.Screen name="notifications" /><Stack.Screen name="messages" /><Stack.Screen name="chat/[id]" /><Stack.Screen name="draft/[id]" />

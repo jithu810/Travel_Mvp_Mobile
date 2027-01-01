@@ -254,7 +254,7 @@ function homeScreen({ mountedFocused = true } = {}) {
     '@/theme/dark-pilot': lightPilotTheme, '@/theme/mobile-theme': appMobileTheme, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' },
     '@/components/create/place-picker': { PlacePicker: 'PlacePicker' },
     '@/hooks/use-navigation-scroll': { useNavigationAnimation: () => ({ compact: false, progress: { interpolate: () => 0 } }) },
-    '@/components/floating-navigation': { FloatingNavigation: 'Navigation' }, '@/hooks/use-journey-buddy': { useBuddyScreen() {} }, '@/hooks/use-buddy-geometry': buddyGeometryStub,
+    '@/components/floating-navigation': { navigationHeight: 58 }, '@/hooks/use-journey-buddy': { useBuddyScreen() {} }, '@/hooks/use-buddy-geometry': buddyGeometryStub,
     'expo-router': { Stack: { Screen: 'StackScreen' }, useFocusEffect: fn => { focusFns[index++] = fn; }, useLocalSearchParams: () => ({}), useNavigation: () => ({ isFocused: () => mountedFocused }), useRouter: () => ({ push() {}, setParams() {} }) },
     '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
     'react-native': { ...nativeStubs, AppState: { addEventListener: (_n, fn) => { foreground = fn; return { remove() {} }; } } },
