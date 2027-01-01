@@ -5,6 +5,7 @@ import { BrandedLoading } from '@/components/branded-loading';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
+import { useUnsavedPage } from '@/hooks/use-tab-navigation';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, colors, Message, ui } from '@/components/discovery/ui';
@@ -43,7 +44,9 @@ export function ProfileEditor({ profile, ownerId, onReload, termsRef }: { termsR
   }, [ownerId]);
   const dirty = JSON.stringify(form) !== JSON.stringify(fields(baseline)) || !!candidate;
   const disabled = busy || photos.busyKey !== null || uncertain;
-  usePreventRemove(dirty || busy || photos.busyKey !== null, ({ data }) => {
+  const unsaved = dirty || busy || photos.busyKey !== null;
+  useUnsavedPage(unsaved);
+  usePreventRemove(unsaved, ({ data }) => {
     if (lock.current || photos.isBusy()) { Alert.alert('Please wait', 'Wait for the current save or photo preparation to finish.'); return; }
     Alert.alert('Discard unsaved profile changes?', 'Your last saved profile stays unchanged. Local photo previews will be removed.', [
       { text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => { if (alive.current && !lock.current && !photos.isBusy()) navigation.dispatch(data.action); } },

@@ -3,7 +3,7 @@ import { darkPilotStyles } from '@/theme/dark-pilot';
 import { theme } from '@/theme/mobile-theme';
 import type { ReactNode } from 'react';
 import { useCallback, useRef, useState } from 'react';
-import { useFocusEffect, useGlobalSearchParams, useNavigation, usePathname, useRouter } from 'expo-router';
+import { useFocusEffect, useGlobalSearchParams, useNavigation, usePathname } from 'expo-router';
 import { Animated, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSessionState } from '@/hooks/session-context';
@@ -12,6 +12,7 @@ import { loadOwnProfileCached } from '@/lib/profile/edit-queries';
 import { safePhoto } from '@/lib/discovery/model';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 import { useChatSummary } from '@/hooks/use-chat';
+import { useOpenTab } from '@/hooks/use-tab-navigation';
 import { useInboxUnread } from '@/hooks/use-inbox-unread';
 import { messagesEnabled } from '@/lib/release-flags';
 
@@ -64,7 +65,7 @@ export const navigationHeight = 58;
 export function FloatingNavigation({ active }: { active: Destination }) {
   const styles = lightStyles_styles;
   const protection = useBuddyProtectedBounds();
-  const router = useRouter();
+  const openTab = useOpenTab();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { compact, progress } = useNavigationAnimation();
@@ -86,7 +87,7 @@ export function FloatingNavigation({ active }: { active: Destination }) {
     onLayout={event => { protection.onLayout(); setMeasuredWidth(event.nativeEvent.layout.width); }}>
     <Animated.View testID={compact ? 'navigation-compact' : 'navigation-expanded'} style={[styles.bar, { left: inset, right: inset }]} onStartShouldSetResponder={() => true} onResponderTerminationRequest={() => false}>
     {items.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityLabel={item.accessible}
-      accessibilityState={{ selected: active === item.key }} onPress={() => { if (active !== item.key) router.navigate(item.route); }}
+      accessibilityState={{ selected: active === item.key }} onPress={() => { if (active !== item.key) openTab(item.route); }}
       style={({ pressed }) => [styles.item, active === item.key && styles.selected, pressed && styles.pressed]}>
       <View accessible={false} importantForAccessibility="no-hide-descendants" style={styles.iconSlot}><NavigationIcon name={item.key} selected={active === item.key} /></View>
       <Animated.View style={{ height: progress.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }), opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), overflow: 'hidden' }}><Text numberOfLines={1} maxFontSizeMultiplier={1.2} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.label, active === item.key && styles.active]}>{item.label}</Text></Animated.View>

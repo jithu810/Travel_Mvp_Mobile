@@ -1,3 +1,9 @@
+## Tabs no longer pile up pages - 2027-01-01
+
+On bug/tab-pages-pile-up from origin/develop. Every bottom-bar tap used to add a new page on top, so old pages, each Home with its own globe, stayed mounted and Explore reloaded each time. A tap now returns to the page that is already open and adds one only if there is none (src/lib/tab-navigation.ts). Create always opens a fresh form. While Create or Edit profile has unsaved work, taps still open on top, so nothing typed is removed. After tapping Explore, Back no longer walks through earlier tabs. No layout, backend, data or dependency change.
+
+Checks: full suite (1,563 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: about 440 views after each of three Explore/Search rounds (before: growing each round, past 7,000), Explore without a loader, and an unsaved Create choice kept after Search and Back. Not checked on a phone: Edit profile with unsaved changes, opening Create again after publishing. No independent review.
+
 ## One bottom bar and no false "!" after a like - 2027-01-01
 
 On bug/ui-fixes-closed-test from origin/develop (owner reports). Home no longer draws its own bottom bar: the shared frame shows one bar on every main page, so it stays still while tabs change. Room for the bar is now fixed per screen (screenContentStyle) instead of padding the whole stack, which had resized the leaving screen and stretched Home. The "!" beside the heart no longer appears after a successful Like or Save; errors and share problems still show it. Positions are unchanged. No backend, data or dependency change.
