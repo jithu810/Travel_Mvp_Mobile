@@ -4,7 +4,7 @@ import { AccessibilityInfo, ActivityIndicator, Animated, AppState, PanResponder,
 
 type SwipeProps = { active: boolean; label?: string; accessibilityLabel?: string; hint?: string; accessibilityHint?: string; openingLabel?: string; resetKey?: string } & ({ onStart: () => void; onComplete?: never } | { onComplete: () => void; onStart?: never });
 // The caller owns the result. Dragging never invokes a write; only completed confirmation does.
-export function SwipeAction({ active, onStart, onComplete, label = 'Swipe to start journey', accessibilityLabel = 'Start Journey', hint = 'Begin Trip enables GPS', accessibilityHint = 'Swipe right or double tap to open Travel Mode. Begin Trip enables location tracking.', openingLabel = 'Opening Travel Mode…', resetKey }: SwipeProps) {
+export function SwipeAction({ active, onStart, onComplete, label = 'Swipe to start journey', accessibilityLabel = 'Start Journey', hint = 'Starts now · Uses your location', accessibilityHint = 'Swipe right or double tap to start the trip. Starts the timer and uses your location.', openingLabel = 'Starting your trip…', resetKey }: SwipeProps) {
   const s = lightStyles_s;
   const action = onComplete ?? onStart;
   const [width, setWidth] = useState(280);

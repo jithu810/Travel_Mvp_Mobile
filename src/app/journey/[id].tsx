@@ -25,6 +25,7 @@ import { JourneyMap } from '@/components/journey/map/journey-map';
 import { createStoryBuddyPlayback } from '@/lib/journey/story-buddy-playback';
 import { ItinerarySheet } from '@/components/journey/itinerary-sheet';
 import { MapItinerary } from '@/components/journey/map-itinerary';
+import { requestTripStart } from '@/lib/journey/trip-start-intent';
 import { canOpenTravelMode } from '@/lib/journey/travel-preview';
 import { useLoad } from '@/hooks/use-load';
 import { loadPublicJourney } from '@/lib/discovery/queries';
@@ -128,6 +129,7 @@ export function JourneyStoryContent({ journey, refresh, refreshing, error, saveF
   const openTravel = useCallback(() => {
     if (!canOpenTravelMode(journey)) return;
     setPanel(null); setFocused(false);
+    requestTripStart(journey.id);
     router.push({ pathname: '/travel/[id]', params: { id: journey.id, ...(temporary ? { customized: '1' } : {}) } });
   }, [journey, router, setPanel, setFocused, temporary]);
   const showStop = useCallback((id: string) => { select(id); setPanel('stop'); }, [select, setPanel]);
@@ -168,7 +170,7 @@ export function JourneyStoryContent({ journey, refresh, refreshing, error, saveF
         </View>
         <Text style={styles.routeNote}>{temporary ? 'Your selected stops. ' : ''}Creator’s planned connections · No live navigation or recorded GPS track.{missing ? ' ' + missing + (missing === 1 ? ' stop has' : ' stops have') + ' no coordinates and ' + (missing === 1 ? 'is' : 'are') + ' not on the map; lines break at these stops.' : ''}</Text>
         </ItinerarySheet>
-        {canOpenTravelMode(journey) && <Pressable accessibilityRole="button" accessibilityLabel="Start Journey" accessibilityHint="Opens Travel Mode. Begin Trip starts the timer and location tracking." onPress={openTravel} style={styles.start}><Text style={styles.startLabel}>Start Journey →</Text><Text style={styles.startHint}>Open Travel Mode</Text></Pressable>}
+        {canOpenTravelMode(journey) && <Pressable accessibilityRole="button" accessibilityLabel="Start Journey" accessibilityHint="Starts the trip timer and uses your location." onPress={openTravel} style={styles.start}><Text style={styles.startLabel}>Start Journey →</Text><Text style={styles.startHint}>Uses your location</Text></Pressable>}
       </> : panel === 'about' ? <>
         <Text accessibilityRole="header" style={ui.heading}>{journey.title}</Text>
         {journey.destination !== 'Destination not specified' && <Text style={ui.body}>{journey.destination}</Text>}
@@ -177,8 +179,8 @@ export function JourneyStoryContent({ journey, refresh, refreshing, error, saveF
         {journey.likes !== null && <Text style={ui.body}>{journey.likes} {journey.likes === 1 ? 'like' : 'likes'}</Text>}
         <StorySnapshot journey={journey} />
         {hasStory(journey) && <Text selectable style={ui.body}>{journey.description}</Text>}
-        {temporary ? <Text style={ui.body}>Travel through your selected stops in their original order. This selection is temporary and the original journey stays unchanged. Begin Trip enables location tracking.</Text> : <><Text style={ui.body}>Swipe to start journey follows the original route. Make it yours gives you two choices: Pick stops for this trip, which saves nothing, or Save an editable copy, which requires sign-in and creates your own private draft.</Text>
-        <Text style={ui.body}>Like and Save require sign-in. Share is available without an account. Begin Trip starts the timer and GPS updates after location permission is allowed. GPS updates stop when you pause or finish, leave Travel Mode, or put the app in the background. Returning to an active trip resumes GPS updates.</Text>
+        {temporary ? <Text style={ui.body}>Travel through your selected stops in their original order. This selection is temporary and the original journey stays unchanged. Swiping starts the timer and uses your location.</Text> : <><Text style={ui.body}>Swipe to start journey follows the original route. Make it yours gives you two choices: Pick stops for this trip, which saves nothing, or Save an editable copy, which requires sign-in and creates your own private draft.</Text>
+        <Text style={ui.body}>Like and Save require sign-in. Share is available without an account. Starting a journey starts the timer and GPS updates after location permission is allowed. GPS updates stop when you pause or finish, leave Travel Mode, or put the app in the background. Returning to an active trip resumes GPS updates.</Text>
         {error && <Text accessibilityRole="alert" style={ui.body}>Couldn’t refresh: {error}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel="Refresh journey" disabled={refreshing} accessibilityState={{ disabled: refreshing }} onPress={refresh} style={styles.textAction}>{refreshing ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <Text style={styles.link}>Refresh journey ↻</Text>}</Pressable></>}
         {!temporary && <JourneySafety journey={journey} />}
