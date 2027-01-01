@@ -1,3 +1,9 @@
+## Pop-up for the number on the app icon - 2027-01-01
+
+Local on feature/app-icon-number-tip from origin/develop (owner request, P109). On Oppo phones the number on the app icon starts switched off, and an app cannot switch it on. After notifications are allowed, Home shows a second small pop-up once per phone: Turn on opens the phone's notification settings for the app, Not now and Back close it. Phones that already allowed notifications see it once too. Account settings has a new Notification settings row. Other brands see only the row (src/components/notifications/push-prompt.tsx, adapter.native.ts). No backend or dependency change.
+
+Checks: full suite (1,584 tests), typecheck and lint pass. Seen on one Oppo phone (CPH2813): the settings link opens the page with the App icon badges box, tried with the installed Journey Buddy build; the pop-up and the row were shown by a temporary local change, because the development app there has no notifications module. Not checked on a phone: the real flow after Allow, and the buttons. No independent review.
+
 ## Profile with a route cover and running Buddy - 2027-01-01
 
 Local on feature/profile-route-cover from origin/develop (owner chose design B). Profile and Account lose the bordered box and the dashed circles: a drawn route cover with Buddy running on it, the photo over its edge, centred name, level and bio, one row of counts (the owner's includes Following) and one row of buttons. On someone else's profile the menu replaces the settings button. Buddy stops when the cover is scrolled away, the page or app is left, and after three laps (src/components/profile/route-cover.tsx). The Following and Buddies lists (Requests and Sent too) show photos in compact rows that open the profile, with one small button each and a helpful empty message; removing a buddy there now asks once. No backend, data or dependency change.

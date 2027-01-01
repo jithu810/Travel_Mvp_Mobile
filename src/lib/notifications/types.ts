@@ -6,6 +6,8 @@ export type ForegroundBehaviour = { shouldShowBanner: boolean; shouldShowList: b
 export type PushAdapter = {
   /** False on web, iOS and on builds without the native module: every other call then does nothing or rejects. */
   available: boolean;
+  /** This phone brand starts with the number on the app icon switched off. Apps cannot read or change that switch. */
+  iconNumberStartsOff: boolean;
   permission: () => Promise<PushPermission>;
   request: () => Promise<PushPermission>;
   openSettings: () => Promise<void>;

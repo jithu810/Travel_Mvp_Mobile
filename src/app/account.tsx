@@ -32,6 +32,7 @@ import { journeyFeedSessions } from '@/lib/discovery/journey-feed-session';
 import { BuddyChatPanel } from '@/components/BuddyChatPanel';
 import { buddyAiEnabled } from '@/lib/release-flags';
 import { DeleteAccountRequest } from '@/components/profile/delete-account-request';
+import { NotificationSettingsRow } from '@/components/notifications/notification-settings-row';
 import { BlockedPeopleRow } from '@/components/safety/safety-settings';
 import { PolicyRows } from '@/components/safety/policy-links';
 import { StorySheet } from '@/components/journey/story-sheet';
@@ -178,6 +179,7 @@ export default function AccountScreen() {
         {auth.session ? <SettingsGroup title="Account">
           {auth.session.user.email && <SettingsInfo first icon="mail" label={auth.session.user.email} />}
           <BlockedPeopleRow userId={auth.session.user.id} first={!auth.session.user.email} />
+          <NotificationSettingsRow />
         </SettingsGroup> : <View style={{ marginBottom: 16 }}><Action label="Sign in or register" onPress={() => { setSettings(false); router.push('/auth'); }} /></View>}
         <SettingsGroup title="Buddy">
           <SettingsInfo first icon="smile" label="Show Buddy" hint="A tiny explorer for your adventures">
