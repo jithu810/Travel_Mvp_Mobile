@@ -1,8 +1,14 @@
+## Add buddy in one tap, short menus as pop-ups - 2027-01-01
+
+On feature/quick-buddy-menus from origin/develop (owner request, P113 and P114). Add buddy sends the request at once; a line under the buttons then says what a buddy is and that tapping Request sent cancels it. Sign in to connect, Buddy request, Buddies (remove), report/block and Chat options use the small pop-up instead of a full screen. The pop-up moves above the keyboard, and a tap outside does not close it while a report is being written. The Buddies and Following lists stay full screen. No backend, data or dependency change: the server already skips the push of a cancelled request and a repeat within 24 hours.
+
+Checks: full suite (1,566 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: options, report with the keyboard open, a tap outside keeping the text, the Block question, and one buddy request sent to a test user and cancelled. Not checked on a phone: sign in, respond, remove buddy and chat pop-ups, large text, short screens. No independent review.
+
 ## Fewer steps in "Make it yours" - 2027-01-01
 
 On feature/quick-choices from origin/develop (owner request). "Make it yours" opens a small pop-up over the journey instead of a full screen: Buddy explains the choice, then Pick stops or Save a copy (src/components/popup-sheet.tsx). Pick stops has a "Keep the other N stops" button that keeps every stop not decided yet as one step; one Undo brings them back. It replaces the "swiping is optional" line, so the card is slightly shorter. No backend, data or dependency change.
 
-Checks: see the pull request. Seen on one Android phone (CPH2813) in the development app: the pop-up, closing it by tapping outside, discarding one stop, keeping the other three, and one Undo. Not checked on a phone: Save a copy (it creates a live draft), large text, short screens. No independent review.
+Checks: full suite (1,566 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: the pop-up, closing it by tapping outside, discarding one stop, keeping the other three, and one Undo. Not checked on a phone: Save a copy (it creates a live draft), large text, short screens. No independent review.
 
 ## Tabs no longer pile up pages - 2027-01-01
 

@@ -185,7 +185,7 @@ const termsLib = () => load('src/lib/safety/terms.ts', { '../supabase/client': {
 function gateFile(react, port, storage, extra = {}) {
   return load('src/components/safety/terms-gate.tsx', {
     react, ...runtime, 'react-native': { ...host, Alert: { alert: (...call) => extra.alerts?.push(call) } }, 'expo-router': extra.router ?? {}, '@react-native-async-storage/async-storage': storage,
-    '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/lib/safety/queries': { safetyPort: () => port },
+    '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' }, '@/lib/safety/queries': { safetyPort: () => port },
     '@/lib/safety/terms': termsLib(), '@/theme/mobile-theme': { theme: {} }, './parts': { Option: 'Option', safetyStyles: {} }, './policy-links': { PolicyLinks: 'PolicyLinks' },
   });
 }
@@ -449,7 +449,7 @@ function sheetHarness({ setUserBlocked = async () => {}, port = {}, initial = 'b
   const h = hooks(), events = [];
   const parts = { Option: 'Option', safetyStyles: {} };
   const { SafetySheet } = load('src/components/safety/safety-sheet.tsx', {
-    react: h.react, ...runtime, 'react-native': host, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' },
+    react: h.react, ...runtime, 'react-native': host, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' },
     '@/hooks/use-blocked-creators': {}, '@/lib/safety/blocked-list': { setUserBlocked }, '@/lib/safety/queries': { safetyPort: () => port },
     './parts': parts, './block-confirm': { BlockConfirm: 'BlockConfirm' }, './report-form': { ReportForm: 'ReportForm' },
   });
@@ -541,7 +541,7 @@ test('chat menu: same wording and flow after sharing the safety parts', async ()
   const common = { react: h.react, ...runtime, ...native };
   const parts = load('src/components/safety/parts.tsx', common);
   const { ChatMenu } = load('src/components/chat/chat-menu.tsx', {
-    ...common, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/safety/parts': parts,
+    ...common, '@/components/journey/story-sheet': { StorySheet: 'StorySheet' }, '@/components/popup-sheet': { PopupSheet: 'PopupSheet' }, '@/components/safety/parts': parts,
     '@/components/safety/block-confirm': load('src/components/safety/block-confirm.tsx', { ...common, './parts': parts }),
     '@/components/safety/report-form': load('src/components/safety/report-form.tsx', { ...common, './parts': parts }),
   });

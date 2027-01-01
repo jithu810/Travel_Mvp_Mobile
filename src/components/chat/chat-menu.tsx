@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { StorySheet } from '@/components/journey/story-sheet';
+import { PopupSheet } from '@/components/popup-sheet';
 import { BlockConfirm } from '@/components/safety/block-confirm';
 import { Option, safetyStyles } from '@/components/safety/parts';
 import { ReportForm } from '@/components/safety/report-form';
@@ -19,7 +19,7 @@ export function ChatMenu({ visible, peerName, state, busy, error, onClose, onBlo
   const [details, setDetails] = useState('');
   const close = () => { if (busy) return; setStep('menu'); setReason(null); setDetails(''); onClose(); };
   const blocked = state === 'blocked';
-  return <StorySheet visible={visible} title={step === 'report' || step === 'reported' ? 'Report chat' : 'Chat options'} keyboardShouldPersistTaps={step === 'report' ? 'handled' : undefined} onClose={close}>
+  return <PopupSheet visible={visible} title={step === 'report' || step === 'reported' ? 'Report chat' : 'Chat options'} keepOpen={step === 'report'} onClose={close}>
     {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {step === 'menu' && <View style={s.list}>
       {blocked ? <Option label={'Unblock ' + peerName} disabled={busy} onPress={() => { void onUnblock().then(done => { if (done) close(); }); }} />
@@ -34,5 +34,5 @@ export function ChatMenu({ visible, peerName, state, busy, error, onClose, onBlo
       <Text accessibilityLiveRegion="polite" style={s.body}>Thanks. Your report was sent.{blocked ? '' : ' You can also block ' + peerName + ' from Chat options.'}</Text>
       <Option label="Done" onPress={close} />
     </View>}
-  </StorySheet>;
+  </PopupSheet>;
 }
