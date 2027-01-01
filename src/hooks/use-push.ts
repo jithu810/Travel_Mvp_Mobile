@@ -5,7 +5,7 @@ import { connectionPort } from '@/lib/connections/queries';
 import { tapTarget } from '@/lib/notifications/links';
 import { createTapHandler, foregroundBehaviour } from '@/lib/notifications/model';
 import { push, pushAdapter } from '@/lib/notifications/push';
-import { refreshInboxUnread } from './use-inbox-unread';
+import { onInboxAllRead, refreshInboxUnread } from './use-inbox-unread';
 import { useSessionState } from './session-context';
 
 export function usePushState() { return useSyncExternalStore(push.subscribe, push.getSnapshot, push.getSnapshot); }
@@ -44,7 +44,10 @@ export function PushRuntime() {
     const listener = AppState.addEventListener('change', next => { if (next === 'active') void push.resume(); });
     const stopTokens = pushAdapter.onTokenChange(() => { void push.tokenChanged(); });
     const stopReceived = pushAdapter.onReceived(() => foregroundBehaviour(!!inFront), () => { refreshInboxUnread(); inFront?.(); });
-    return () => { listener.remove(); stopTokens(); stopReceived(); };
+    // Android counts the waiting notifications on the app icon. Once all are read they go, and the number with them.
+    // setBadgeCountAsync is not used: on Android its 0 never resets a number set before, so it could stay for good.
+    const stopAllRead = onInboxAllRead(() => { if (pushAdapter.available) void pushAdapter.dismiss().catch(() => {}); });
+    return () => { listener.remove(); stopTokens(); stopReceived(); stopAllRead(); };
   }, []);
   // A session still loading or in error is not a sign-out.
   useEffect(() => { if (settled) void push.setUser(userId); }, [settled, userId]);

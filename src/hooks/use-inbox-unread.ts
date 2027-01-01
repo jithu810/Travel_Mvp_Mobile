@@ -15,12 +15,17 @@ const readers = new Set<(now: boolean) => void>(), again = new Set<string>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => current;
 
+const allRead = new Set<() => void>();
+/** Called when nothing is unread any more, also at the first read after a start. */
+export function onInboxAllRead(listener: () => void) { allRead.add(listener); return () => { allRead.delete(listener); }; }
+
 /** The Notifications screen reports the count it just read, so the badge follows its actions at once. */
 export function setInboxUnread(userId: string, count: number) {
   version++;
   if (current?.userId === userId && current.count === count) return;
   current = { userId, count };
   listeners.forEach(listener => listener());
+  if (count === 0) allRead.forEach(listener => listener());
 }
 
 /** A push arrived: read the count at once. */
