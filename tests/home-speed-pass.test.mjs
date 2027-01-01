@@ -256,7 +256,7 @@ function homeScreen({ mountedFocused = true } = {}) {
     '@/hooks/use-navigation-scroll': { useNavigationAnimation: () => ({ compact: false, progress: { interpolate: () => 0 } }) },
     '@/components/floating-navigation': { navigationHeight: 58 }, '@/hooks/use-journey-buddy': { useBuddyScreen() {} }, '@/hooks/use-buddy-geometry': buddyGeometryStub,
     'expo-router': { Stack: { Screen: 'StackScreen' }, useFocusEffect: fn => { focusFns[index++] = fn; }, useLocalSearchParams: () => ({}), useNavigation: () => ({ isFocused: () => mountedFocused }), useRouter: () => ({ push() {}, setParams() {} }) },
-    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-tab-navigation': { useOpenTab: () => () => {} }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
     'react-native': { ...nativeStubs, AppState: { addEventListener: (_n, fn) => { foreground = fn; return { remove() {} }; } } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' }, '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
@@ -303,7 +303,7 @@ function navAvatar({ mountedFocused = true } = {}) {
   const own = ownProfileApi();
   const useLoad = load('src/hooks/use-load.ts', { react: h.api }).useLoad;
   const nav = load('src/components/floating-navigation.tsx', {
-    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-tab-navigation': { useOpenTab: () => () => {} }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
     react: h.api, 'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': { StyleSheet: { create: x => x }, Animated: { View: 'AnimatedView' }, Image: 'Image', Pressable: 'Pressable', Text: 'Text', View: 'View', useWindowDimensions: () => ({ width: 360, height: 780 }) },
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0 }) },

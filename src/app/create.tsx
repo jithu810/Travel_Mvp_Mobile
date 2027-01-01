@@ -28,6 +28,7 @@ import { needsRemixPhotoHint, remixPhotoHint } from '@/lib/remix/model';
 import { emptyMemory, memoryChanged, memorySnapshot, NearMemoryError, publicationIssue, type MemoryEdit } from '@/lib/create/memory';
 import { safePhoto } from '@/lib/discovery/model';
 import { usePreventRemove } from 'expo-router/react-navigation';
+import { useUnsavedPage } from '@/hooks/use-tab-navigation';
 import { CreateJourneyHeader } from '@/components/create/create-journey-header';
 import type { CreateGuide } from '@/lib/create/guide';
 import { QuickJourneySetup } from '@/components/create/quick-journey-setup';
@@ -194,7 +195,9 @@ export function NewJourneyEditor({ ownerId, initial, onReload, keyboardOpen = fa
     };
     return () => { delete control.keep; };
   });
-  usePreventRemove(dirty || memoryChanged(memoryEdit) || busy || hasLocalPhotos || photoBusy, ({ data }) => {
+  const unsaved = dirty || memoryChanged(memoryEdit) || busy || hasLocalPhotos || photoBusy;
+  useUnsavedPage(unsaved);
+  usePreventRemove(unsaved, ({ data }) => {
     if (allowExit.current) { navigation.dispatch(data.action); return; }
     if (localPhotos.isBusy()) { Alert.alert('Preparing photo', 'Wait for photo preparation to finish before leaving.'); return; }
     if (lock.current) { Alert.alert('Saving journey', 'Wait for the save result before leaving.'); return; }
@@ -474,7 +477,7 @@ export default function CreateScreen() {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true)), hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
     return () => { show.remove(); hide.remove(); };
   }, []);
-  const params = useLocalSearchParams<{ draft?: string | string[]; editPublished?: string | string[]; guide?: string }>();
+  const params = useLocalSearchParams<{ draft?: string | string[]; editPublished?: string | string[]; guide?: string; fresh?: string }>();
   const editingPublished = params.editPublished !== undefined;
   const requestedId = editingPublished ? params.editPublished : params.draft;
   const draftId = typeof requestedId === 'string' && requestedId && !(editingPublished && params.draft) ? requestedId : editingPublished || requestedId ? 'invalid' : null;
@@ -485,7 +488,7 @@ export default function CreateScreen() {
     {params.guide === 'memory' && !auth.loading && auth.session && <FirstOutcomeHint key={draftId ?? 'new'} title={draftId ? 'Add your first memory' : 'Start with the journey behind your memory'}>{draftId ? 'Add a stop to your journey. Give the moment a name or note, then save your changes when ready. A photo and location are optional.' : 'Say who is travelling and for how many days, then create a private journey. You can add your first memory next. Photos are optional; nothing is saved until you choose to save.'}</FirstOutcomeHint>}
     {auth.loading ? <ActivityIndicator color={appTheme.accent} /> : !auth.session ? <View style={ui.list}><Message title="Make your next chapter" body="Sign in to create a journey. Nothing is created until you save or publish." retry={() => router.push({ pathname: '/auth', params: { context: 'create' } })} action="Sign in to create" /></View>
       : draftId ? <DraftEditorEntry termsRef={terms} key={auth.session.user.id + ':' + draftId + ':' + editingPublished} id={draftId} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} editingPublished={editingPublished} />
-        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} onGuide={setGuide} />}
+        : !idsAvailable ? <View style={ui.list}><Message title="An app update is needed" body="Update this development client before creating journeys." /></View> : <NewJourneyEditor termsRef={terms} key={auth.session.user.id + ':' + (params.fresh ?? '')} ownerId={auth.session.user.id} keyboardOpen={keyboardOpen} onGuide={setGuide} />}
     {!auth.loading && auth.session && <ScreenTermsGate key={'terms-' + auth.session.user.id} userId={auth.session.user.id} controlRef={terms} />}
   </View></SafeAreaView>;
 }

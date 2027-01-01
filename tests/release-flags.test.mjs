@@ -59,7 +59,7 @@ function renderNavigation(enabled) {
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0 }) },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ navigate() {} }), useFocusEffect() {}, useGlobalSearchParams: () => ({}), usePathname: () => '/search' },
     '@/theme/dark-pilot': lightPilotTheme, '@/theme/mobile-theme': appMobileTheme,
-    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
+    '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' }, '@/hooks/use-tab-navigation': { useOpenTab: () => () => {} }, '@/hooks/use-inbox-unread': { useInboxUnread: () => ({ signedIn: false, unread: 0 }) },
     '@/hooks/session-context': { useSessionState: () => ({ session: null }) },
     '@/hooks/use-load': { useLoad: () => ({ data: null, refresh() {} }) },
     '@/lib/profile/edit-queries': { loadOwnProfile: async () => null, loadOwnProfileCached: async () => null },

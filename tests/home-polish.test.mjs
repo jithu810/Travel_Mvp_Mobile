@@ -20,7 +20,7 @@ const socialReads = [];
 const panelSocial = arcPanelModules({ reads: socialReads });
 function load(file, dependencies, state = null, hookOverrides = {}) {
   dependencies={'@/hooks/use-navigation-scroll': { NavigationCompactContext: { Provider: 'CompactProvider' }, NavigationControlContext: { Provider: 'ControlProvider' }, useNavigationAnimation: () => ({ compact: false, progress: { interpolate: ({outputRange}) => outputRange[0] } }) }, './explore-tile':{ExploreTile:'ExploreTile'},...dependencies};
-  dependencies={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'@/hooks/use-inbox-unread':{useInboxUnread:()=>({signedIn:false,unread:0})},...dependencies};
+  dependencies={'@/hooks/use-tab-navigation':{useOpenTab:()=>href=>dependencies['expo-router'].useRouter().navigate(href),useUnsavedPage(){}},'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'@/hooks/use-inbox-unread':{useInboxUnread:()=>({signedIn:false,unread:0})},...dependencies};
   dependencies={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/hooks/use-journey-social':{useJourneySocial:()=>({state:null})},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/hooks/use-trip-recovery':{useTripRecovery:()=>({checking:false,notice:null}),useUnfinishedTrip:()=>null},...dependencies};
   const exports = {};
   const jsx = (type, props, key) => ({ type, props, key });
