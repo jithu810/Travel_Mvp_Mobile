@@ -1,8 +1,9 @@
 import { theme as appTheme } from '@/theme/mobile-theme';
 import { darkPilotStyles } from '@/theme/dark-pilot';
+import Feather from '@expo/vector-icons/Feather';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, ui } from '@/components/auth/legacy-ui';
 import { useSessionState } from '@/hooks/session-context';
@@ -13,6 +14,9 @@ import { googleSignInSupported, isGoogleSignInPending, signInWithGoogle } from '
 import { StatusBar } from 'expo-status-bar';
 import { signupStyles as authStyles } from '@/components/auth/signup-styles';
 import { AuthTermsLine } from '@/components/safety/policy-links';
+import { PasswordStrengthMeter } from '@/components/auth/password-strength';
+import { minPasswordLength, newPasswordProblem } from '@/lib/auth/password';
+import { passwordResetUrl } from '@/lib/social/sharing';
 
 export default function AuthScreen() {
   const router = useRouter();
@@ -34,6 +38,7 @@ export default function AuthScreen() {
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const focusedInput = useRef<number | null>(null);
+  const confirmationInput = useRef<TextInput>(null);
   const [headerHeight, setHeaderHeight] = useState(52);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
@@ -52,6 +57,10 @@ export default function AuthScreen() {
   }, [viewportHeight, contentHeight, needsScroll, revealInput]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [passwordShown, setPasswordShown] = useState(false);
+  const newPassword = registration && !emailStep;
+  const matched = password.length >= minPasswordLength && password === confirmation;
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,9 +77,23 @@ export default function AuthScreen() {
     else if (creating) router.replace('/create');
     else router.replace('/account');
   }
+  function clearPassword() {
+    setPassword(''); setConfirmation(''); setPasswordShown(false);
+  }
+  async function forgotPassword() {
+    if (submitLock.current) return;
+    setError(null); setMessage(null);
+    const url = passwordResetUrl(process.env.EXPO_PUBLIC_SITE_URL);
+    if (!url) { setError('Password reset isn’t available in this build. Visit the Journey Buddy website to reset your password.'); return; }
+    const version = requestVersion.current;
+    try { await Linking.openURL(url); }
+    catch {
+      if (mounted.current && version === requestVersion.current) setError('Couldn’t open the browser. Visit this page to reset your password:\n' + url);
+    }
+  }
   function changeEmail() {
     if (submitLock.current) return;
-    setRegistrationStep('email'); setPassword(''); setError(null); setMessage(null);
+    setRegistrationStep('email'); clearPassword(); setError(null); setMessage(null);
     focusedInput.current = null;
   }
   async function continueRegistration() {
@@ -84,7 +107,7 @@ export default function AuthScreen() {
     try {
       const exists = await checkRegistrationEmail(normalizedEmail);
       if (!mounted.current || version !== requestVersion.current) return;
-      setEmail(normalizedEmail); setPassword(''); focusedInput.current = null;
+      setEmail(normalizedEmail); clearPassword(); focusedInput.current = null;
       if (exists) {
         setMode('signin'); setName(''); setRegistrationStep('email');
         setMessage('This email is already registered. Sign in.');
@@ -98,14 +121,20 @@ export default function AuthScreen() {
   async function submit() {
     if (submitLock.current) return;
     if (emailStep) { await continueRegistration(); return; }
+    // A missing name is reported first, by the controller. The confirmation never leaves this screen.
+    if (registration && name.trim()) {
+      const problem = newPasswordProblem(password, confirmation);
+      if (problem) { setMessage(null); setError(problem); return; }
+    }
     submitLock.current = true;
     setError(null); setMessage(null);
     setBusy(true);
     const version = ++requestVersion.current;
     const result = await controller.submit(mode, { email, password, name });
     if (!mounted.current || version !== requestVersion.current) return;
-    submitLock.current = false;
-    setPassword(''); setBusy(false);
+    submitLock.current = false; setBusy(false);
+    // Nothing was sent without a name, so the passwords stay for the retry.
+    if (!registration || name.trim()) clearPassword();
     if (result.kind === 'signed-in') backAfterAuth();
     else if (result.kind === 'confirmation') { setMode('signin'); setRegistrationStep('email'); setMessage('If this is a new email, check your inbox to confirm your account, then sign in. Already registered? Sign in with your existing password. You are not signed in yet.'); }
     else if (result.kind === 'error') setError(result.message);
@@ -169,9 +198,20 @@ export default function AuthScreen() {
             {(!registration || emailStep) && <View style={[styles.field, authStyles.field]}><Text style={[styles.label, authStyles.label]}>Email</Text><TextInput placeholderTextColor={appTheme.muted} keyboardAppearance="dark" accessibilityLabel="Email address" value={email} onChangeText={value => { if (!submitLock.current) setEmail(value); }} editable={!busy} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" maxLength={254} returnKeyType={emailStep ? 'next' : 'default'} onSubmitEditing={emailStep ? continueRegistration : undefined} selectionColor="#FFD18B" onFocus={event => { focusedInput.current = event.nativeEvent.target; revealInput(); }}
               onBlur={() => { focusedInput.current = null; }}
               style={[styles.input, authStyles.input]} /></View>}
-            {!emailStep && <View style={[styles.field, authStyles.field]}><Text style={[styles.label, authStyles.label]}>Password</Text><TextInput placeholderTextColor={appTheme.muted} keyboardAppearance="dark" accessibilityLabel="Password" value={password} onChangeText={setPassword} editable={!busy} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor="#FFD18B" onFocus={event => { focusedInput.current = event.nativeEvent.target; revealInput(); }}
+            {!emailStep && <View style={[styles.field, authStyles.field]}><Text style={[styles.label, authStyles.label]}>Password</Text>
+              <View><TextInput placeholderTextColor={appTheme.muted} keyboardAppearance="dark" accessibilityLabel="Password" value={password} onChangeText={setPassword} editable={!busy} secureTextEntry={!passwordShown} autoCapitalize="none" autoCorrect={false} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} returnKeyType={newPassword ? 'next' : 'go'} submitBehavior={newPassword ? 'submit' : 'blurAndSubmit'} onSubmitEditing={() => { if (newPassword) confirmationInput.current?.focus(); else void submit(); }} selectionColor="#FFD18B" onFocus={event => { focusedInput.current = event.nativeEvent.target; revealInput(); }}
+                onBlur={() => { focusedInput.current = null; }}
+                style={[styles.input, authStyles.input, authStyles.inputWithToggle]} />
+                <Pressable accessibilityRole="button" accessibilityLabel={`${passwordShown ? 'Hide' : 'Show'} ${newPassword ? 'passwords' : 'password'}`} onPress={() => setPasswordShown(!passwordShown)} style={authStyles.toggle}><Feather accessible={false} name={passwordShown ? 'eye-off' : 'eye'} size={20} color="#FFFFFF" /></Pressable>
+              </View>
+              {newPassword && <PasswordStrengthMeter password={password} />}
+              {!registration && <Pressable accessibilityRole="link" accessibilityLabel="Forgot password?" accessibilityHint="Opens the website in your browser." accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => { void forgotPassword(); }} style={[authStyles.forgot, busy && styles.disabled]}><Text style={[styles.label, authStyles.label, authStyles.forgotText]}>Forgot password?</Text></Pressable>}
+            </View>}
+            {newPassword && <View style={[styles.field, authStyles.field]}><Text style={[styles.label, authStyles.label]}>Confirm password</Text><TextInput ref={confirmationInput} placeholderTextColor={appTheme.muted} keyboardAppearance="dark" accessibilityLabel="Confirm password" value={confirmation} onChangeText={setConfirmation} editable={!busy} secureTextEntry={!passwordShown} autoCapitalize="none" autoCorrect={false} autoComplete="new-password" returnKeyType="go" onSubmitEditing={() => { void submit(); }} selectionColor="#FFD18B" onFocus={event => { focusedInput.current = event.nativeEvent.target; revealInput(); }}
               onBlur={() => { focusedInput.current = null; }}
-              style={[styles.input, authStyles.input]} /></View>}
+              style={[styles.input, authStyles.input, matched && authStyles.matchedInput]} />
+              <Text accessibilityLiveRegion="polite" style={[authStyles.matchHint, matched && authStyles.matchedHint]}>{confirmation ? password === confirmation ? '✓ Passwords match' : 'Passwords don’t match yet' : ''}</Text>
+            </View>}
             {error && <Text accessibilityRole="alert" style={[styles.feedback, authStyles.feedback]}>{error}</Text>}
             {message && <Text accessibilityLiveRegion="polite" style={[styles.feedback, authStyles.feedback]}>{message}</Text>}
             <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} onPress={() => { void submit(); }} style={[ui.action, authStyles.emailButton, busy && styles.disabled]}>
@@ -187,7 +227,7 @@ export default function AuthScreen() {
               </Pressable>
             </View>
             <AuthTermsLine style={authStyles.body} />
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => { if (submitLock.current) return; setMode(mode === 'signin' ? 'register' : 'signin'); setRegistrationStep('email'); setPassword(''); setError(null); setMessage(null); }} style={[styles.switch, authStyles.switch]}>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => { if (submitLock.current) return; setMode(mode === 'signin' ? 'register' : 'signin'); setRegistrationStep('email'); clearPassword(); setError(null); setMessage(null); }} style={[styles.switch, authStyles.switch]}>
               <Text style={[styles.label, authStyles.label]}>{mode === 'signin' ? 'New here? Create an account' : 'Already registered? Sign in'}</Text>
             </Pressable>
           </>}
