@@ -55,7 +55,9 @@ export const NativeJourneyMap = memo(function NativeJourneyMap({ data, stops, re
   const nearbyPoints = useMemo(() => data.markers.map(m => ({ id: m.id, name: m.name, coordinate: m.coordinate })), [data.markers]);
   const touching = useRef(false);
   const lastSelection = useRef(selectedId);
-  const mounted = useRef(false);
+  // True from the first render: Android can report the one layout before effects run, and dropping it
+  // leaves no viewport, so the map is never created and never times out. Cleanup still sets it false.
+  const mounted = useRef(true);
   const foreground = useRef(AppState.currentState === 'active');
   const pose = useRef<MapState['properties'] | null>(null);
   const transitioning = useRef(false);

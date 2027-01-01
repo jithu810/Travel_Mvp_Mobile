@@ -29,6 +29,7 @@ import { buildMapData, hasCoordinates } from '@/lib/journey/map-data';
 import { selectedStopId } from '@/lib/journey/story-layout';
 import { customizedTravel } from '@/lib/journey/customized-travel';
 import { canOpenTravelMode } from '@/lib/journey/travel-preview';
+import { clearTripStart, tripStartRequested } from '@/lib/journey/trip-start-intent';
 import { useTripRecovery } from '@/hooks/use-trip-recovery';
 import type { PublicJourney } from '@/types/journey';
 
@@ -46,6 +47,8 @@ export default function TravelModeScreen() {
   const [locationRequesting, setLocationRequesting] = useState(false);
   const recovery = useTripRecovery(routeId, canOpenTravelMode(available) ? available.id : null, locationRequesting);
   const [leaving, setLeaving] = useState(false);
+  // A swipe that never became a trip ends with this screen; a later visit must not start by itself.
+  useEffect(() => () => clearTripStart(routeId), [routeId]);
   useBuddyScreen({ suppressed: leaving || !canOpenTravelMode(available) });
   const exit = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -96,6 +99,14 @@ export function TravelModeContent({ journey, onExit, refreshNotice, resumeChecki
   useEffect(() => { onLocationRequesting?.(requesting); }, [requesting, onLocationRequesting]);
   // Begin waits while a saved trip is being checked, so a resume offer never lands on a live trip.
   const beginBlocked = requesting || resumeChecking || location.status === 'denied' || Platform.OS === 'web';
+  // A swipe on the journey page already asked to start: begin once location is allowed and no saved
+  // trip is waiting. A refusal starts nothing; allowing it later on this screen does.
+  useEffect(() => {
+    if (!tripStartRequested(journey.id)) return;
+    if (session.status !== 'ready') { clearTripStart(journey.id); return; }
+    if (resumeChecking) return;
+    if (location.status === 'permitted' || (location.status === 'unavailable' && location.reason === 'services-disabled')) void location.begin();
+  }, [journey.id, session.status, resumeChecking, location]);
   const compactRouteStatus = navigation.message.startsWith('Waiting for GPS:') ? 'Waiting for an accurate GPS fix' : navigation.message;
   const showLocationStatus = (session.status === 'active' && location.status === 'tracking' && location.position?.directionSource !== 'course') || Platform.OS === 'web' || ['ready', 'requesting', 'weak', 'unavailable', 'denied', 'stopped'].includes(location.status);
   const [confirmation, setConfirmation] = useState<{ action: 'finish' | 'new' | 'complete'; session: TripSession; stopId?: string; epoch: number } | null>(null);

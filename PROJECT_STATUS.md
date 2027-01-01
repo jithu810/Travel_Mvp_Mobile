@@ -1,3 +1,11 @@
+## Swipe starts the trip directly - 2027-01-01
+
+Local on feature/swipe-starts-trip from origin/develop (owner request, P111). Swiping on a journey, Start Journey and Use all stops now open Travel Mode and start the timer and GPS, without a second Begin Trip tap. Android still asks for location the first time. If location is refused nothing starts; allowing it later on that screen starts the trip. A saved trip is still offered first, and a resumed trip stays paused. The request is kept in memory only (src/lib/journey/trip-start-intent.ts), so an outside link cannot start a trip, and it is dropped when Travel Mode closes. Begin Trip stays for the other cases. The texts now say that starting uses your location. No layout, backend, data or dependency change.
+
+Also fixed here: after an app restart the map could stay on "Loading map..." with no Retry. Android reports the map's size once, sometimes before the component has finished starting, and that report was dropped, so no map was ever created (src/components/journey/map/native-map.tsx).
+
+Checks: full suite (1,587 tests), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app, location already allowed: the slider text, one swipe starting the timer and GPS, a saved trip offered first and Discard starting a new one. The map hung in all three tries before the fix (two right after a restart), and loaded after the one restart tried with it. Not checked on a phone: refusing location, device location off, Resume, Start Journey, Use all stops, large text, short screens, TalkBack. No independent review.
+
 ## Pop-up for the number on the app icon - 2027-01-01
 
 Local on feature/app-icon-number-tip from origin/develop (owner request, P109). On Oppo phones the number on the app icon starts switched off, and an app cannot switch it on. After notifications are allowed, Home shows a second small pop-up once per phone: Turn on opens the phone's notification settings for the app, Not now and Back close it. Phones that already allowed notifications see it once too. Account settings has a new Notification settings row. Other brands see only the row (src/components/notifications/push-prompt.tsx, adapter.native.ts). No backend or dependency change.

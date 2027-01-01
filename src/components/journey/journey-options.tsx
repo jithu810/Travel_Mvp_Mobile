@@ -90,7 +90,7 @@ export function JourneyOptions({ id, creatorId, onUse, inlineFeedback = false, m
   </View>;
   const actions = <View style={styles.card}>
     <View style={styles.buttons}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Use This Journey" accessibilityHint="Use all stops. Opens Travel Mode. Begin Trip starts the timer and location tracking." onPress={onUse} style={({ pressed }) => [styles.use, pressed && { opacity: 0.7 }]}><Text style={styles.useLabel}>↗ Use all stops</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Use This Journey" accessibilityHint="Use all stops. Starts the trip timer and uses your location." onPress={onUse} style={({ pressed }) => [styles.use, pressed && { opacity: 0.7 }]}><Text style={styles.useLabel}>↗ Use all stops</Text></Pressable>
     <Pressable accessibilityRole="button" disabled={auth.loading || busy || (state.blocked && !state.copyId)} accessibilityState={{ disabled: auth.loading || busy || (state.blocked && !state.copyId) }}
       onPress={() => { if (isOwner) editJourney(); else if (state.copyId) router.push({ pathname: '/create', params: { draft: state.copyId } }); else copy(); }} accessibilityLabel={isOwner ? 'Edit journey' : state.copyId ? "Open private copy" : "Remix This Journey"} accessibilityHint={isOwner ? 'Edit and republish your journey.' : 'Requires sign-in. Creates or opens your private draft.'} style={({ pressed }) => [styles.remix, (auth.loading || busy || (state.blocked && !state.copyId) || pressed) && { opacity: 0.65 }]}>
       {busy ? <ActivityIndicator color={pilotColor(colors.ink)} /> : <Text style={styles.remixLabel}>{isOwner ? 'Edit journey' : state.copyId ? 'My draft ↗' : '↻ Remix'}</Text>}

@@ -34,7 +34,7 @@ function harness(runEffects = true) {
     },
   };
   return { hooks, lateUpdates: () => lateUpdates,
-    render: (component, props) => { cursor = 0; effects = []; const tree = component(props); effects.forEach(effect => effect()); return tree; },
+    render: (component, props, beforeEffects) => { cursor = 0; effects = []; const tree = component(props); beforeEffects?.(tree); effects.forEach(effect => effect()); return tree; },
     dispose: () => { disposed = true; slots.forEach(slot => slot?.cleanup?.()); },
   };
 }
@@ -46,6 +46,7 @@ function load(path, modules, hooks = harness(false).hooks, timers = globalThis) 
   const module = { exports: {} };
   const require = name => { if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme;
     if(name==='@/lib/discovery/journey-feed-session')return load('src/lib/discovery/journey-feed-session.ts',{'./model':{discoveryLimit:100,isJourneyId:()=>true}});
+    if(name==='@/lib/journey/trip-start-intent')return tripStartIntent;
     if(name==='@/hooks/use-journey-buddy')return {useBuddyCelebration:()=>()=>{},useBuddyScreen(){},useBuddySuppression(){},...modules[name]};
     if(name==='@/hooks/use-map-buddy')return modules[name] || {useMapBuddy:()=>({enabled:false,visible:false,openHelp(){}})};
     if(name==='@/hooks/use-buddy-map-image')return modules[name] || {useBuddyMapImage:()=>({ready:true,failed:false,version:0,ref:{current:null},onLoad(){},onError(){},onLayout(){},retry(){}})};
@@ -123,6 +124,7 @@ const guidanceModel = load('src/lib/journey/turn-guidance.ts', {});
 const navigationModel = load('src/lib/journey/navigation.ts', { './turn-guidance': guidanceModel, './off-route': load('src/lib/journey/off-route.ts', { './turn-guidance': guidanceModel }) });
 const arrivalModel = load('src/lib/journey/arrival.ts', { './navigation': navigationModel, './turn-guidance': guidanceModel });
 const cameraModel = load('src/lib/journey/travel-camera.ts', { './navigation': navigationModel });
+const tripStartIntent = load('src/lib/journey/trip-start-intent.ts', {});
 const sessionMocks = store => ({
   '@/lib/journey/navigation': navigationModel,
   '@/hooks/use-trip-arrival': { useTripArrival: () => ({ prompt: null, message: 'Arrival needs reliable GPS', confirm() {}, dismiss() {} }) },
@@ -238,6 +240,7 @@ test('Story preserves map browsing while Use opens Travel directly and Remix rem
   find(tree, 'JourneyOptions').props.onUse();
   tree = h.render(Screen, props);
   assert.deepEqual(routes, [{ pathname: '/travel/[id]', params: { id: journeyId } }]);
+  assert.equal(tripStartIntent.tripStartRequested(journeyId), true, 'The start request stays out of the route'); tripStartIntent.clearTripStart(journeyId);
   assert.equal(find(tree, 'StorySheet').props.visible, false, 'Use skips the intermediate map');
   assert.equal(all(tree, 'JourneyMap').length, 0);
   focus(); tree = h.render(Screen, props);
@@ -582,6 +585,70 @@ test('Travel renders permission, weak-fix and unavailable states honestly withou
   h.dispose();
 });
 
+test('a swipe starts the trip once location is allowed, and never after a refusal, a saved trip or a later visit', () => {
+  const journey = { id: journeyId, title: 'Coast', stops: [{ ...stop('first'), sequence: 0 }] };
+  const open = (gps, resumeChecking = false) => {
+    const h = harness(), store = sessionModel.createTripStore(), view = { begins: 0, gps, resumeChecking, store };
+    const { TravelModeContent } = load('src/app/travel/[id].tsx', {
+      ...sessionMocks(store),
+      '@/hooks/use-trip-location': { useTripLocation: () => ({ position: null, canAskAgain: true, ...view.gps, begin: () => { view.begins++; store.transition(journey, 'begin', store.get(journeyId)); }, retry() {} }) },
+      'expo-router': {}, 'react-native': { ...native, ScrollView: 'ScrollView' },
+      'react-native-safe-area-context': {}, '@/components/discovery/ui': ui,
+      '@/components/journey/map/journey-map': { JourneyMap: 'JourneyMap' }, '@/components/journey/map-itinerary': { MapItinerary: 'MapItinerary' },
+      '@/hooks/use-load': {}, '@/lib/discovery/queries': {}, '@/lib/discovery/model': {}, '@/lib/journey/map-data': mapData,
+      '@/lib/journey/story-layout': layout, '@/lib/journey/travel-preview': eligibility,
+    }, h.hooks);
+    view.render = () => h.render(TravelModeContent, { journey, onExit() {}, resumeChecking: view.resumeChecking });
+    view.dispose = () => h.dispose();
+    return view;
+  };
+  tripStartIntent.clearTripStart(journeyId);
+  let view = open({ status: 'permitted' }); view.render();
+  assert.equal(view.begins, 0, 'Opening Travel Mode without a swipe still waits for Begin Trip'); view.dispose();
+
+  tripStartIntent.requestTripStart('another-journey');
+  view = open({ status: 'permitted' }); view.render(); assert.equal(view.begins, 0, 'A swipe belongs to one journey'); view.dispose();
+
+  tripStartIntent.requestTripStart(journeyId);
+  view = open({ status: 'requesting' }, true); view.render(); assert.equal(view.begins, 0);
+  view.gps = { status: 'permitted' }; view.render(); assert.equal(view.begins, 0, 'Waits while a saved trip is checked');
+  view.resumeChecking = false; view.render(); assert.equal(view.begins, 1); assert.equal(view.store.get(journeyId).status, 'active');
+  view.render(); assert.equal(view.begins, 1); assert.equal(tripStartIntent.tripStartRequested(journeyId), false, 'Used once');
+  view.store.transition(journey, 'finish', view.store.get(journeyId)); view.render();
+  view.store.transition(journey, 'new', view.store.get(journeyId)); view.render();
+  assert.equal(view.begins, 1, 'Start a new trip still waits for Begin Trip'); view.dispose();
+
+  tripStartIntent.requestTripStart(journeyId);
+  view = open({ status: 'denied' }); view.render(); assert.equal(view.begins, 0); assert.equal(view.store.get(journeyId).status, 'ready', 'A refusal starts nothing');
+  view.gps = { status: 'permitted' }; view.render(); assert.equal(view.begins, 1, 'Allowing it on this screen starts the trip'); view.dispose();
+
+  tripStartIntent.requestTripStart(journeyId);
+  view = open({ status: 'unavailable', reason: 'temporary' }); view.render(); assert.equal(view.begins, 0);
+  view.gps = { status: 'unavailable', reason: 'services-disabled' }; view.render(); assert.equal(view.begins, 1, 'Like Begin Trip, the timer runs while device location is off'); view.dispose();
+
+  tripStartIntent.requestTripStart(journeyId);
+  view = open({ status: 'permitted' }, true); view.store.transition(journey, 'begin', view.store.get(journeyId)); view.store.transition(journey, 'pause', view.store.get(journeyId));
+  view.render(); view.resumeChecking = false; view.render();
+  assert.equal(view.begins, 0); assert.equal(view.store.get(journeyId).status, 'paused', 'A resumed trip stays paused'); assert.equal(tripStartIntent.tripStartRequested(journeyId), false); view.dispose();
+});
+
+test('leaving Travel Mode drops a swipe that never became a trip', () => {
+  const h = harness(), store = sessionModel.createTripStore();
+  const { default: Screen } = load('src/app/travel/[id].tsx', {
+    ...sessionMocks(store),
+    'expo-router': { useRouter: () => ({ canGoBack: () => true, back() {}, replace() {} }), useLocalSearchParams: () => ({ id: journeyId }), useFocusEffect: callback => h.hooks.useEffect(callback, [callback]) },
+    'react-native': { ...native, BackHandler: { addEventListener: () => ({ remove() {} }) } },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/components/discovery/ui': ui,
+    '@/hooks/use-trip-recovery': { useTripRecovery: () => ({ checking: false, notice: null, retryNotice: null, retry() {}, signedIn: false }) },
+    '@/components/journey/map/journey-map': { JourneyMap: 'JourneyMap' }, '@/components/journey/map-itinerary': { MapItinerary: 'MapItinerary' },
+    '@/hooks/use-load': { useLoad: () => ({ data: null, loading: true, error: null, retry() {} }) }, '@/lib/discovery/queries': {}, '@/lib/discovery/model': {},
+    '@/lib/journey/map-data': mapData, '@/lib/journey/story-layout': layout, '@/lib/journey/travel-preview': eligibility,
+  }, h.hooks);
+  tripStartIntent.requestTripStart(journeyId); h.render(Screen, {});
+  assert.equal(tripStartIntent.tripStartRequested(journeyId), true);
+  h.dispose(); assert.equal(tripStartIntent.tripStartRequested(journeyId), false);
+});
+
 test('Travel location hook gates Begin, stops synchronously on store transitions, and disposes on exit', async () => {
   const h = harness(); const store = sessionModel.createTripStore();
   const journey = { id: journeyId, title: 'Coast', stops: [{ ...stop('first'), sequence: 0 }] };
@@ -764,7 +831,7 @@ function nativeMapHarness(stops, extraNative = {}, timers = globalThis, store = 
     ...(typeof extraModules === 'function' ? extraModules(h.hooks) : extraModules),
   }, h.hooks, timers);
   const props = { data: mapData.buildMapData(stops), stops, selectedId: stops[0]?.id, retry: () => {}, presentation: 'expanded' };
-  const render = () => h.render(Component, props);
+  const render = beforeEffects => h.render(Component, props, beforeEffects);
   const measure = (width = 390, height = 500) => {
     let tree = render();
     all(tree, 'View').find(item => item.props.onLayout).props.onLayout({nativeEvent:{layout:{width,height}}});
@@ -774,6 +841,15 @@ function nativeMapHarness(stops, extraNative = {}, timers = globalThis, store = 
 }
 const mappedStop = (id, sequence, longitude, latitude) => ({...stop(id), sequence, longitude, latitude});
 const source = (tree, id) => all(tree, 'ShapeSource').find(item => item.props.id === id);
+
+test('a layout reported before effects run still creates the map, and one after unmount is ignored', () => {
+  const h = nativeMapHarness([mappedStop('first', 0, 76, 8), mappedStop('second', 1, 77, 9)]);
+  const layout = tree => all(tree, 'View').find(item => item.props.onLayout).props.onLayout({ nativeEvent: { layout: { width: 390, height: 844 } } });
+  h.props.navigationMode = true;
+  assert.equal(find(h.render(layout), 'MapView'), null);
+  const tree = h.render(); assert.ok(find(tree, 'MapView'), 'Android reports this layout only once');
+  h.dispose(); layout(tree); assert.equal(h.lateUpdates(), 0);
+});
 
 test('immersive Travel frames and positions native controls above the measured sheet and highlights the real destination', () => {
   const h = nativeMapHarness([mappedStop('first', 0, 76, 8), mappedStop('second', 1, 77, 9)]);
