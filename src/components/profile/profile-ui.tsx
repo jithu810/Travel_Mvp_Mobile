@@ -39,9 +39,9 @@ export type { ProfileIdentityStats } from './profile-stats-row';
 export type ProfileBadge = { label: string; level: 1 | 2 | 3 | 4 };
 
 // Order: route cover, photo over its edge, name, handle + level, bio, then `connections` (counts row + buttons, owned by ProfileConnections).
-// `coverActive` is false while the cover is scrolled away.
-export function ProfileIdentity({ name, username, bio, avatar, count = null, connections, badge, coverActive = true }: {
-  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; connections?: ReactNode; badge?: ProfileBadge | null; coverActive?: boolean;
+// `coverActive` is false while the cover is scrolled away. `pending`: nothing is known yet, so grey shapes hold the place.
+export function ProfileIdentity({ name, username, bio, avatar, count = null, connections, badge, coverActive = true, pending = false }: {
+  name: string; username?: string | null; bio?: string | null; avatar?: string | null; count?: number | null; connections?: ReactNode; badge?: ProfileBadge | null; coverActive?: boolean; pending?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const size = width < 360 ? 84 : 92;
@@ -51,9 +51,11 @@ export function ProfileIdentity({ name, username, bio, avatar, count = null, con
   return <View {...protection} style={s.identity}>
     <View style={s.cover}><RouteCover active={coverActive} /></View>
     <View style={[s.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
-      {avatar ? <JourneyPhoto uri={avatar} ratio={1} thumbnail label={name + ' avatar'} /> : <Text accessibilityLabel={name + ' avatar placeholder'} style={s.initial}>{name.slice(0, 1).toUpperCase()}</Text>}
+      {pending ? null : avatar ? <JourneyPhoto uri={avatar} ratio={1} thumbnail label={name + ' avatar'} /> : <Text accessibilityLabel={name + ' avatar placeholder'} style={s.initial}>{name.slice(0, 1).toUpperCase()}</Text>}
     </View>
-    <View style={s.identityCopy}>
+    {pending ? <View accessible accessibilityLabel="Loading your profile" style={s.identityCopy}>
+      <View style={s.pendingName} /><View style={s.pendingHandle} />
+    </View> : <View style={s.identityCopy}>
       <Text accessibilityRole="header" accessibilityLabel={name} numberOfLines={2} style={s.name}>{name}</Text>
       <View style={s.handleRow}>
         {username && <Text style={s.handle}>@{username}</Text>}
@@ -61,7 +63,7 @@ export function ProfileIdentity({ name, username, bio, avatar, count = null, con
           <Feather name="award" size={13} accessible={false} style={s.badgeIcon} /><Text accessible={false} style={s.badgeText}>{badge.label}</Text>
         </View>}
       </View>
-    </View>
+    </View>}
     {bio && <Text numberOfLines={bio.length > 90 && !bioExpanded ? 2 : undefined} style={s.bio}>{bio}</Text>}
     {bio && bio.length > 90 && <Pressable accessibilityRole="button" accessibilityLabel={bioExpanded ? 'Show less biography' : 'Read full biography'} accessibilityState={{ expanded: bioExpanded }} onPress={() => setExpandedBio(bioExpanded ? null : bio)} style={({ pressed }) => [s.bioToggle, pressed && s.pressed]}><Text style={s.bioToggleText}>{bioExpanded ? 'Less' : 'More'}</Text></Pressable>}
     {connections}

@@ -67,7 +67,7 @@ function accountScreen() {
     '@/hooks/action-intent': { useActionIntent: () => ({ cancel() {} }) },
     '@/hooks/use-load': { useLoad: () => { const state = [drafts, published, saved, stats][calls++ % 4]; states.push(state); return state; } },
     '@/lib/remix/queries': { loadPrivateDrafts: async () => [], withDraftSources: rows => rows }, '@/hooks/use-draft-credits': { useDraftCredits: () => new Map() },
-    '@/lib/profile/queries': { loadPublishedProfileJourneys: async () => [], loadProfileStats: async () => null }, '@/lib/profile/edit-queries': { loadOwnProfile: async () => ({}) },
+    '@/lib/profile/queries': { loadPublishedProfileJourneys: async () => [], loadProfileStats: async () => null }, '@/lib/profile/edit-queries': { loadOwnProfile: async () => ({}) }, '@/lib/profile/account-memory': { accountProfile: own => own, recallAccount: () => ({}), rememberAccount() {} },
     '@/lib/discovery/model': { safePhoto: () => null }, '@/lib/auth/queries': { signOutAccount: async () => {} },
     '@/lib/create/recovery-store': { creationRecovery: { clearUser: async () => {} } }, '@/lib/journey/trip-recovery-store': { tripPersistence: { clearUser: async () => {} } },
     '@/lib/social/saved-queries': { loadSavedJourneys: async () => [] },

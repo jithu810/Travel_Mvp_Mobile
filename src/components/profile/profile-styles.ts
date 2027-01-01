@@ -37,6 +37,9 @@ export const profileUIStyles = darkPilotStyles(StyleSheet.create({
   avatar: { marginTop: -coverOverlap - 10, overflow: 'hidden', backgroundColor: theme.lavender, borderWidth: 3, borderColor: colors.paper, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   initial: { color: colors.ink, fontSize: 34, fontWeight: '600' }, identityCopy: { alignSelf: 'stretch', alignItems: 'center', gap: 2 },
   name: { color: theme.text, fontSize: 22, lineHeight: 28, letterSpacing: -0.4, fontWeight: '700', textAlign: 'center' },
+  // As tall as the name and handle lines, so nothing moves when they arrive.
+  pendingName: { width: 150, height: 20, marginVertical: 4, borderRadius: 10, backgroundColor: theme.lavender },
+  pendingHandle: { width: 190, height: 12, marginVertical: 3, borderRadius: 6, backgroundColor: theme.lavender },
   handleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 10 },
   handle: { color: theme.muted, fontSize: 13, lineHeight: 18 }, bio: { color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
   bioToggle: { minWidth: 64, minHeight: 48, marginVertical: -12, alignItems: 'center', justifyContent: 'center' },

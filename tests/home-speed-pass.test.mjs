@@ -146,7 +146,7 @@ function ownProfileApi() {
   const api = load('src/lib/profile/edit-queries.ts', {
     '../supabase/client': { supabase: client }, '../discovery/request-cache': { createRequestCache: (max, ttl) => requestCache.createRequestCache(max, ttl, () => now) },
     '../create/id': { randomUUID: () => uid(99) }, '../create/photo-device': { readPreparedPhoto: async () => new ArrayBuffer(1) },
-    '../create/photo-model': { MAX_PHOTO_BYTES: 15 * 1024 * 1024, MAX_PHOTO_SIDE: 2048 }, './edit-model': editModel,
+    '../create/photo-model': { MAX_PHOTO_BYTES: 15 * 1024 * 1024, MAX_PHOTO_SIDE: 2048 }, './edit-model': editModel, './account-memory': load('src/lib/profile/account-memory.ts', { '../media/image-cache-key': load('src/lib/media/image-cache-key.ts') }),
   });
   const profileReads = () => reads.filter(r => !r.write).length;
   return { api, reads, profileReads, setViewer: v => { viewer = v; }, setNow: v => { now = v; }, setUpdateError: v => { updateError = v; }, setSignOutError: v => { signOutError = v; },
@@ -298,7 +298,7 @@ function searchScreen({ mountedFocused = true, signedIn = false } = {}) {
   };
 }
 
-function navAvatar({ mountedFocused = true } = {}) {
+function navAvatar({ mountedFocused = true, metadata = {} } = {}) {
   const h = hooks(); let focus, loaderCalls = 0;
   const own = ownProfileApi();
   const useLoad = load('src/hooks/use-load.ts', { react: h.api }).useLoad;
@@ -309,9 +309,9 @@ function navAvatar({ mountedFocused = true } = {}) {
     'react-native-safe-area-context': { useSafeAreaInsets: () => ({ bottom: 0, left: 0, right: 0 }) },
     'expo-router': { useRouter: () => ({ navigate() {} }), useGlobalSearchParams: () => ({}), usePathname: () => '/search', useFocusEffect: fn => { focus = fn; }, useNavigation: () => ({ isFocused: () => mountedFocused }) },
     '@/theme/dark-pilot': lightPilotTheme, '@/theme/mobile-theme': appMobileTheme,
-    '@/hooks/session-context': { useSessionState: () => ({ session: { user: { id: uid(1), user_metadata: {} } } }) }, '@/hooks/use-load': { useLoad },
+    '@/hooks/session-context': { useSessionState: () => ({ session: { user: { id: uid(1), user_metadata: metadata } } }) }, '@/hooks/use-load': { useLoad },
     '@/lib/profile/edit-queries': { loadOwnProfileCached: (id, sig) => { loaderCalls++; return own.api.loadOwnProfileCached(id, sig); } },
-    '@/lib/discovery/model': { safePhoto: () => null }, '@/hooks/use-buddy-geometry': buddyGeometryStub, '@/hooks/use-chat': { useChatSummary: () => null },
+    '@/lib/discovery/model': { safePhoto: value => value ?? null }, '@/hooks/use-buddy-geometry': buddyGeometryStub, '@/hooks/use-chat': { useChatSummary: () => null },
     '@/hooks/use-navigation-scroll': { NavigationCompactContext: { Provider: 'CompactProvider' }, NavigationControlContext: { Provider: 'ControlProvider' }, useNavigationAnimation: () => ({ compact: false, progress: { interpolate: ({ outputRange }) => outputRange[0] } }) },
     '@/lib/release-flags': { messagesEnabled: () => true, buddyAiEnabled: () => false },
   });
@@ -321,6 +321,13 @@ function navAvatar({ mountedFocused = true } = {}) {
   return { loads: () => loaderCalls, profileReads: own.profileReads, setNow: own.setNow, render, focus() { return focus(); }, dispose: () => h.dispose() };
 }
 
+test('Navigation avatar never shows the login photo while the profile loads, only when the loaded profile has none', async () => {
+  const s = navAvatar({ metadata: { avatar_url: 'https://login.test/old.jpg' } });
+  try {
+    assert.equal(walk(s.render()).some(n => n.type === 'Image'), false, 'Neutral icon while loading'); await tick();
+    assert.equal(walk(s.render()).find(n => n.type === 'Image').props.source.uri, 'https://login.test/old.jpg');
+  } finally { s.dispose(); }
+});
 const screens = [['Home', homeScreen], ['Search', searchScreen], ['Navigation avatar', navAvatar]];
 for (const [name, make] of screens) {
   test(name + ' focused at mount: mount plus first focus is one load; a later focus refreshes', async () => {

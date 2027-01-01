@@ -11,6 +11,7 @@ new Function('exports', ts.transpileModule(readFileSync('src/theme/mobile-theme.
 
 const realBadge={};new Function('exports',ts.transpileModule(readFileSync('src/lib/profile/badge.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(realBadge);
 const jsx=(type,props)=>({type,props});
+function accountMemory(clock=Date){const run=(file,require)=>{const exports={};new Function('require','exports','Date',ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(require,exports,clock);return exports;};const keys=run('src/lib/media/image-cache-key.ts');return run('src/lib/profile/account-memory.ts',name=>{assert.equal(name,'../media/image-cache-key');return keys;});}
 const native=Object.fromEntries(['View','Text','Image','Pressable','FlatList','ScrollView','Modal','ActivityIndicator','RefreshControl'].map(n=>[n,n]));
 native.StyleSheet={create:s=>s};let width=360;native.useWindowDimensions=()=>({width,height:800});
 native.AppState={addEventListener:()=>({remove(){}})};
@@ -23,7 +24,7 @@ function hooks(){let slots=[],cursor=0,effects=[];return {
 };}
 function load(path,modules={},react=hooks().react){
   modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/lib/profile/badge':realBadge,...modules};
-  modules={'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'./route-cover':{RouteCover:'RouteCover'},'@/lib/profile/route-cover':{coverOverlap:46},'@/hooks/use-cover-scroll':{useCoverScroll:onScroll=>({onCoverScroll:onScroll,coverShown:true})},...modules};
+  modules={'@/lib/profile/account-memory':accountMemory(),'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'./route-cover':{RouteCover:'RouteCover'},'@/lib/profile/route-cover':{coverOverlap:46},'@/hooks/use-cover-scroll':{useCoverScroll:onScroll=>({onCoverScroll:onScroll,coverShown:true})},...modules};
   modules={'@/components/notifications/push-cards':{PushReminderBar:'PushReminderBar'},'@/components/BuddyChatPanel':{BuddyChatPanel:'BuddyChatPanel'},'@/lib/chat/outbox-store':{clearChatOutbox:async()=>{}},'@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},'@/components/profile/settings-list':{SettingsGroup:'SettingsGroup',SettingsInfo:'SettingsInfo',SettingsRow:'SettingsRow'},'@/components/safety/policy-links':{PolicyRows:'PolicyRows'},'@/components/journey/story-sheet':{StorySheet:'StorySheet'},'@/components/buddy/travel-preferences-settings':{TravelPreferencesSettings:'TravelPreferencesSettings'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async()=>{}}},...modules};const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
   modules={'@/hooks/use-journey-buddy':{useBuddyScreen(state){buddyScreens.push(state);},useBuddyGreetingsReset:()=>()=>{},useBuddyPreference:()=>({loaded:true,enabled:false,error:null,setEnabled(){}})},...modules};
   new Function('require','exports','__DEV__',code)(name=>{ if (name === '@/lib/media/photo-cache') return { clearPhotoCache: async () => {} }; if (name === '@/components/profile/delete-account-request') return { DeleteAccountRequest: 'DeleteAccountRequest' }; if (name === '@/components/safety/safety-settings') return { BlockedPeopleRow: 'BlockedPeopleRow' }; if (name === '@/hooks/use-blocked-creators') return { useBlockedCreators: () => noneBlocked, useBlockedHold: () => false }; if (name === '@/lib/safety/blocked-list') return { forgetBlocked: async () => {} }; if (name === '@/components/safety/profile-safety') return { useProfileSafety: () => ({ blocked: false, onMore: undefined, sheet: null, notice: null }) }; if (name === '@/lib/release-flags') return { messagesEnabled: () => true, buddyAiEnabled: () => false };  if (name === '@/theme/dark-pilot') return lightPilotTheme; if (name === '@/theme/mobile-theme') return appMobileTheme; return name==='@/theme/mobile-theme'?mobileTheme:name==='@/components/discovery/thumbnail-photo'?{ThumbnailPhoto:'JourneyPhoto'}:name==='./profile-styles'?load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}):name==='react'?react:name==='@/components/delete-draft-action'?{DeleteDraftAction:'DeleteDraftAction'}:name==='@/lib/remix/model'?{draftRemixCredit:source=>source===undefined?'Remix of another journey':source===null?'Remixed from an original journey that is currently unavailable.':'Remix of '+source.title+' · by '+source.creatorName}:name==='@/components/branded-loading'?{BrandedLoading:'BrandedLoading'}:name==='@/components/art/journey-art'?{JourneyArt:'JourneyArt',StopArt:'StopArt'}:name==='@/lib/art/journey-art'?{artSeed:(id,stops)=>'seed:'+id+':'+(stops||[]).length}:name==='react/jsx-runtime'?{jsx,jsxs:jsx,Fragment:'Fragment'}:name==='react-native'?native:name.endsWith('.png')?1:name in modules?modules[name]:(()=>{throw Error(name);})(); },exports,false);return exports;}
@@ -62,15 +63,15 @@ test('profile journey and draft cards retain their routes, truthful facts and ph
 });
 
 const buddyScreens=[];
-function accountHarness(initialParams={}){const h=hooks(),routes=[],loaders=[],feedCalls=[];let params=initialParams;let auth={loading:false,session:{access_token:'token-owner',user:{id:uid,email:'private@example.test',user_metadata:{display_name:'Real owner'}}}},finish,fail=false,calls=0,cancels=0;const recoveryCleared=[],tripsCleared=[];
+function accountHarness(initialParams={},memory=accountMemory()){const h=hooks(),routes=[],loaders=[],feedCalls=[];let params=initialParams;let auth={loading:false,session:{access_token:'token-owner',user:{id:uid,email:'private@example.test',user_metadata:{display_name:'Real owner'}}}},finish,fail=false,calls=0,cancels=0;const recoveryCleared=[],tripsCleared=[];
   let draftRefreshes=0;const draftState={data:[{id:'draft',title:'Actual draft'}],refresh(){draftRefreshes++;},retry(){},loading:false};const publishedState={data:{profile:null,journeys:[journey]},refresh(){},retry(){},loading:false};const savedState={data:[],refresh(){},retry(){},loading:false};let statsRefreshes=0;const statsState={data:{friends:3,followers:24,following:11},refresh(){statsRefreshes++;},retry(){},loading:false};
   const components=Object.fromEntries(['ProfileHeader','ProfileIdentity','ProfileCollections','ProfileDraftCard','ProfileJourneyCard'].map(n=>[n,n]));components.profileStyles=load('src/components/profile/profile-styles.ts',{'@/components/discovery/ui':ui}).profileStyles;
-  const modules={'expo-router':{useLocalSearchParams:()=>params,useRouter:()=>({push:r=>routes.push(r),setParams:update=>{params={...params,...update};}}),useFocusEffect:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/profile/profile-ui':components,
+  const modules={'@/lib/profile/account-memory':memory,'expo-router':{useLocalSearchParams:()=>params,useRouter:()=>({push:r=>routes.push(r),setParams:update=>{params={...params,...update};}}),useFocusEffect:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'@/components/discovery/ui':ui,'@/components/profile/profile-ui':components,
     '@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:(...args)=>{feedCalls.push(args);return 'profile-session';}}},
     '@/hooks/session-context':{useSessionState:()=>auth},'@/hooks/action-intent':{useActionIntent:()=>({cancel(){cancels++;}})},
     '@/hooks/use-load':{useLoad:fn=>{loaders.push(fn);return [draftState,publishedState,savedState,statsState][(loaders.length-1)%4];}},
     '@/lib/remix/queries':{loadPrivateDrafts:async()=>draftState.data,withDraftSources:(drafts,cards)=>drafts.map(d=>d.sourceId&&cards.has(d.sourceId)?{...d,source:cards.get(d.sourceId)}:d)},'@/hooks/use-draft-credits':{useDraftCredits:()=>new Map()},'@/lib/profile/queries':{loadPublicProfile:async()=>null,loadPublishedProfileJourneys:async()=>[journey],loadProfileStats:async()=>null},
-    '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null}),loadOwnProfileCached:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null})},'@/lib/discovery/model':{safePhoto:()=>null},'@/lib/auth/queries':{signOutAccount:()=>{calls++;return new Promise((resolve,reject)=>{finish=()=>fail?reject(Error('failure')):resolve();});}},
+    '@/lib/profile/edit-queries':{loadOwnProfile:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null}),loadOwnProfileCached:async()=>({id:uid,username:'real',displayName:'Real owner',bio:'',avatarPreview:null})},'@/lib/discovery/model':{safePhoto:value=>value??null},'@/lib/auth/queries':{signOutAccount:()=>{calls++;return new Promise((resolve,reject)=>{finish=()=>fail?reject(Error('failure')):resolve();});}},
     '@/lib/social/saved-queries':{loadSavedJourneys:async()=>savedState.data},
     '@/lib/create/recovery-store':{creationRecovery:{clearUser:async user=>{recoveryCleared.push(user);}}},
     '@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async user=>{tripsCleared.push(user);}}}};
@@ -90,6 +91,44 @@ test('Account tabs preserve private draft entry, published cards, settings actio
   h.setFail(false);all(tree,'Action').find(n=>n.props.label==='Sign out').props.onPress();h.finish();await new Promise(setImmediate);assert.equal(all(h.render(),'Modal')[0].props.visible,false);
   assert.deepEqual(h.recoveryCleared,[uid],'Sign-out clears only the signed-out user recovery copies');
   assert.deepEqual(h.tripsCleared,[uid],'Sign-out clears the signed-out user unfinished trip copy');
+});
+const ownDetails={id:uid,username:'real',displayName:'Real owner',bio:null,avatar:'https://test/now.jpg',hasPhoto:true};
+const loginDetails={loading:false,session:{access_token:'t',user:{id:uid,user_metadata:{display_name:'Old login name',avatar_url:'https://login.test/old.jpg',bio:'Old bio'}}}};
+const identity=h=>all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0].props;
+test('Account never shows login details while the profile loads; a settled profile wins, also without a bio or a working photo',()=>{
+  const h=accountHarness();h.setAuth(loginDetails);h.publishedState.data=null;h.publishedState.loading=true;
+  let shown=identity(h);assert.equal(shown.pending,true);assert.equal(shown.avatar,null);assert.equal(shown.bio,null);assert.notEqual(shown.name,'Old login name');
+  h.publishedState.loading=false;h.publishedState.data={profile:{...ownDetails,avatar:null},journeys:[journey]};
+  shown=identity(h);assert.equal(shown.pending,false);assert.equal(shown.name,'Real owner');assert.equal(shown.bio,null,'A removed bio does not come back');assert.equal(shown.avatar,null,'An unavailable photo is not replaced by the login photo');
+  h.publishedState.data={profile:{...ownDetails,avatar:null,hasPhoto:false},journeys:[]};assert.equal(identity(h).avatar,'https://login.test/old.jpg','No profile photo yet: the login photo is fine');
+});
+test('a reopened Account shows the last details, journeys and counts at once; another account never sees them',async()=>{
+  const memory=accountMemory(),first=accountHarness({},memory);first.render();
+  await first.loaders[1](new AbortController().signal);const gone=new AbortController();gone.abort();
+  memory.rememberAccount(uid,{profile:ownDetails,stats:{friends:3,followers:24}});
+  const h=accountHarness({},memory);h.setAuth(loginDetails);for(const state of [h.publishedState,h.statsState]){state.data=null;state.loading=true;}
+  let shown=identity(h);assert.equal(shown.pending,false);assert.equal(shown.name,'Real owner');assert.equal(shown.avatar,'https://test/now.jpg');assert.deepEqual(shown.connections.props.stats,{journeys:1,friends:3,followers:24});
+  assert.equal(all(h.render(),'FlatList')[0].props.data.length,1);
+  const other='99999999-9999-4999-8999-999999999999';h.setAuth({loading:false,session:{access_token:'t',user:{id:other,user_metadata:{}}}});
+  shown=identity(h);assert.equal(shown.pending,true);assert.equal(shown.avatar,null);assert.equal(all(h.render(),'FlatList')[0].props.data.length,0);
+  memory.forgetAccount();await first.loaders[1](gone.signal);assert.deepEqual(memory.recallAccount(uid),{},'A load that ends after leaving is not remembered');
+});
+test('remembered details expire before their photo links do, and new counts do not extend them',()=>{
+  let now=0;const memory=accountMemory({now:()=>now}),minute=60000;
+  memory.rememberAccount(uid,{profile:ownDetails});now=49*minute;memory.rememberAccount(uid,{stats:{friends:1,followers:1}});
+  assert.equal(memory.recallAccount(uid).profile,ownDetails);assert.deepEqual(memory.recallAccount(undefined),{});now=51*minute;assert.deepEqual(memory.recallAccount(uid),{});
+});
+test('a refresh keeps the link of the same photo until it is old, and takes a changed photo at once',()=>{
+  let now=0;const memory=accountMemory({now:()=>now}),minute=60000,link=(file,token)=>'https://project.example.test/storage/v1/object/sign/profile-avatars/me/'+file+'?token='+token;
+  const load=(file,token,name='A')=>{memory.rememberAccount(uid,{profile:{...ownDetails,displayName:name,avatar:link(file,token)}});return memory.recallAccount(uid).profile;};
+  load('one.jpg','1');now=30*minute;let shown=load('one.jpg','2','B');assert.equal(shown.avatar,link('one.jpg','1'));assert.equal(shown.displayName,'B','Other details are still updated');
+  now=51*minute;assert.deepEqual(memory.recallAccount(uid),{},'A kept link does not become younger');assert.equal(load('one.jpg','3').avatar,link('one.jpg','3'));
+  assert.equal(load('two.jpg','4').avatar,link('two.jpg','4'));
+  now=90*minute;assert.equal(memory.recallAccount(uid).profile.avatar,link('two.jpg','4'),'A new photo starts a new age');
+});
+test('the waiting identity holds its place with grey shapes and no invented name',()=>{
+  const tree=shared().ProfileIdentity({name:'Traveler',pending:true});
+  assert.equal(all(tree,'JourneyPhoto').length,0);assert.equal(all(tree,'Text').length,0);assert.ok(all(tree,'View').some(n=>n.props.accessibilityLabel==='Loading your profile'));
 });
 test('Account gates private content while signed out/loading and preserves draft failure/empty recovery',()=>{
   const h=accountHarness({collection:'drafts'});h.setAuth({loading:true,session:null});assert.equal(all(h.render(),'FlatList').length,0);

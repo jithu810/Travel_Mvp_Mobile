@@ -17,6 +17,7 @@ import { useDraftCredits } from '@/hooks/use-draft-credits';
 import { loadProfileStats, loadPublishedProfileJourneys } from '@/lib/profile/queries';
 import { travellerLevel } from '@/lib/profile/badge';
 import { loadOwnProfile } from '@/lib/profile/edit-queries';
+import { accountProfile, recallAccount, rememberAccount } from '@/lib/profile/account-memory';
 import { safePhoto } from '@/lib/discovery/model';
 import { signOutAccount } from '@/lib/auth/queries';
 import { clearPhotoCache } from '@/lib/media/photo-cache';
@@ -64,7 +65,9 @@ export default function AccountScreen() {
   const publicLoader = useCallback(async (signal: AbortSignal) => {
     if (!userId) return { profile: null, journeys: [] as PublicJourney[] };
     const [own, journeys] = await Promise.all([loadOwnProfile(userId, signal), loadPublishedProfileJourneys(userId, signal)]);
-    return { profile: { id: own.id, username: own.username, displayName: own.displayName, bio: own.bio, avatar: own.avatarPreview }, journeys };
+    const profile = accountProfile(own);
+    if (!signal.aborted) rememberAccount(userId, { profile, journeys });
+    return { profile, journeys };
   }, [userId]);
   const published = useLoad(publicLoader);
   // Private Saved is loaded only when selected and the current session is settled.
@@ -76,7 +79,11 @@ export default function AccountScreen() {
   }, [tab, auth.loading, auth.error, userId, accessToken, blockedCreators, blockHold]);
   const saved = useLoad(savedLoader);
   // Follower counts: fail-soft (null shows a dash), refreshed with the profile.
-  const statsLoader = useCallback((signal: AbortSignal) => userId ? loadProfileStats(userId, signal) : Promise.resolve(null), [userId]);
+  const statsLoader = useCallback(async (signal: AbortSignal) => {
+    const counts = userId ? await loadProfileStats(userId, signal) : null;
+    if (userId && counts && !signal.aborted) rememberAccount(userId, { stats: counts });
+    return counts;
+  }, [userId]);
   const stats = useLoad(statsLoader), refreshStats = stats.refresh;
   const [settings, setSettings] = useState(false), [busy, setBusy] = useState(false);
   const signOutLock = useRef(false);
@@ -114,15 +121,19 @@ export default function AccountScreen() {
     // Unsaved Create work and unfinished-trip copies on this device belong to the signed-out account only.
     try { await signOutAccount(); void clearPhotoCache(); if (userId) { void creationRecovery.clearUser(userId); void tripPersistence.clearUser(userId); void clearChatOutbox(userId); void forgetBlocked(userId); } setSettings(false); } catch { setError('Couldn’t sign out. Please retry.'); } finally { signOutLock.current = false; setBusy(false); }
   }
-  const profile = published.data?.profile;
-  const name = profile?.displayName || (typeof metadata?.display_name === 'string' && metadata.display_name.trim() ? metadata.display_name.trim() : 'Traveler');
+  // The last loaded details show at once and are refreshed behind. Login details (often an older name and photo) are
+  // never shown while the profile loads, only when it is settled and has none.
+  const remembered = recallAccount(userId);
+  const profile = remembered.profile ?? published.data?.profile, journeys = published.data?.journeys ?? remembered.journeys;
+  const counts = stats.data ?? remembered.stats, pending = !profile && published.loading;
+  const name = profile?.displayName || (!pending && typeof metadata?.display_name === 'string' && metadata.display_name.trim() ? metadata.display_name.trim() : 'Traveler');
   const metadataAvatar = safePhoto(metadata?.avatar_url);
-  const avatar = profile?.avatar || (metadataAvatar?.startsWith('https:') ? metadataAvatar : null);
-  const bio = profile?.bio || (typeof metadata?.bio === 'string' ? metadata.bio : null);
+  const avatar = profile?.avatar || (!pending && !profile?.hasPhoto && metadataAvatar?.startsWith('https:') ? metadataAvatar : null);
+  const bio = profile ? profile.bio : !pending && typeof metadata?.bio === 'string' ? metadata.bio : null;
   const savedVisible = !auth.loading && !auth.error && userId && accessToken;
   const rows: Row[] = tab === 'drafts' ? withDraftSources(drafts.data || [], credits, blockedCreators).map(draft => ({ kind: 'draft', draft }))
     : tab === 'saved' ? (savedVisible ? saved.data || [] : []).filter(journey => !journey.creatorId || !blockedCreators.has(journey.creatorId)).map(journey => ({ kind: 'saved', journey }))
-      : (published.data?.journeys || []).map(journey => ({ kind: 'published', journey }));
+      : (journeys || []).map(journey => ({ kind: 'published', journey }));
   const collection = tab === 'drafts' ? drafts : tab === 'saved' ? saved : published;
   const loading = collection.loading || (tab === 'saved' && blockHold);
   const collectionError = tab === 'saved' && !savedVisible ? auth.error || 'Sign in again to see your saved journeys.' : collection.error;
@@ -146,12 +157,12 @@ export default function AccountScreen() {
         refreshControl={<RefreshControl refreshing={collection.refreshing} onRefresh={refresh} tintColor={colors.ink} />}
         renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
         ListHeaderComponent={<View style={grid ? s.accountInset : undefined}>
-          <ProfileIdentity coverActive={coverShown} name={name} username={profile?.username || null} bio={bio} avatar={avatar}
-            badge={published.data ? travellerLevel(published.data.journeys) : null}
+          <ProfileIdentity pending={pending} coverActive={coverShown} name={name} username={profile?.username || null} bio={bio} avatar={avatar}
+            badge={journeys ? travellerLevel(journeys) : null}
             connections={userId ? <ProfileConnections key={userId} targetId={userId} name={name} compact onChanged={refreshStats}
-              stats={{ journeys: published.data ? published.data.journeys.length : null, friends: stats.data?.friends ?? null, followers: stats.data?.followers ?? null }} /> : null} />
+              stats={{ journeys: journeys ? journeys.length : null, friends: counts?.friends ?? null, followers: counts?.followers ?? null }} /> : null} />
           {deleteMessage ? <Text accessibilityLiveRegion="polite" style={s.notice}>{deleteMessage}</Text> : null}
-          <ProfileCollections publishedCount={published.data ? published.data.journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
+          <ProfileCollections publishedCount={journeys ? journeys.length : null} draftCount={drafts.data ? drafts.data.length : null} savedCount={tab === 'saved' && savedVisible && saved.data ? saved.data.length : null} selected={tab} onSelect={setTab} />
           {tab !== 'published' && <View style={s.section}><View style={s.sectionTop}><Text accessibilityRole="header" style={s.heading}>{collectionTitle}</Text><Text style={s.sectionNote}>{tab === 'drafts' ? 'Only you · Continue editing' : 'Only you · For later'}</Text></View></View>}
           {(error || auth.error) && <Text accessibilityRole="alert" style={ui.body}>{error || auth.error}</Text>}
           {collectionError && rows.length > 0 && <Message title="Couldn’t refresh journeys" body={collectionError} retry={retry} />}
