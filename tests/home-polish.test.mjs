@@ -76,7 +76,7 @@ function nodes(tree) {
 }
 const colors = { paper: '#fff' };
 test('shared Search route highlights Search, Messages highlights Messages and journey pages highlight no tab', () => {
-  for (const [path, view, active] of [['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'search'], ['/journey/a', undefined, null], ['/customized/a', undefined, null], ['/account', undefined, 'account'], ['/messages', undefined, 'messages'], ['/notifications', undefined, 'notifications']]) {
+  for (const [path, view, active] of [['/', undefined, 'explore'], ['/discover', undefined, 'explore'], ['/search', undefined, 'search'], ['/search', 'search', 'search'], ['/search', 'stories', 'search'], ['/journey/a', undefined, null], ['/customized/a', undefined, null], ['/account', undefined, 'account'], ['/messages', undefined, 'messages'], ['/notifications', undefined, 'notifications']]) {
     const nav = load('src/components/floating-navigation.tsx', {
       'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path, useGlobalSearchParams: () => ({ view }) },
       'react-native-safe-area-context': {},
@@ -153,7 +153,8 @@ test('Home embeds place search; Account and navigation retain existing routes an
     '@/lib/discovery/queries': { invalidatePublicJourneys:()=>refreshOrder.push('invalidate'), loadPublicJourney: () => {}, loadDiscoveryEntries: () => {} },
   });
   const tree = home.default();
-  const all = nodes(tree);
+  assert.ok(!nodes(tree).some(n => n.props?.accessibilityLabel === 'Explore'), 'Home draws no bar of its own: two bars showed while switching tabs');
+  const all = [...nodes(tree), ...nodes(navigation.FloatingNavigation({ active: 'explore' }))];
   assert.ok(!all.some(n => ['Journey Creator logo', 'Journey Buddy logo'].includes(n.props?.accessibilityLabel)));
   const page = [tree.props.children].flat()[0], header = page.props.children[1];
   assert.equal(header.props.style[0].flexDirection, 'row');
@@ -218,7 +219,7 @@ test('Home embeds place search; Account and navigation retain existing routes an
   assert.equal(nav.props.onStartShouldSetResponder(), true);
   assert.equal(nav.props.onResponderTerminationRequest(), false);
   const panel = all.find(n => n.type === 'Panel');
-  assert.equal(panel.props.bottomClearance, bottomInset + 142);
+  assert.equal(panel.props.bottomClearance, bottomInset + 144);
   assert.ok(!nodes(panel).includes(nav));
   for (const child of nav.props.children.slice(1)) {
     assert.equal(child.props.style({ pressed: false })[0].flex, 1);
@@ -229,7 +230,7 @@ test('Home embeds place search; Account and navigation retain existing routes an
 function guideHome({ params = {}, state = null }) {
   const pushed = [], setParams = [];
   const home = load('src/app/discover.tsx', {
-    '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
+    '@/components/floating-navigation': { navigationHeight: 58 },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), useRouter: () => ({ push: route => pushed.push(route), setParams: value => setParams.push(value) }), useFocusEffect: () => {}, useLocalSearchParams: () => params },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ bottom: 0 }) },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' },
@@ -498,16 +499,18 @@ test('shared navigation selects each destination and frame includes only standar
   for (const path of ['/search', '/create', '/account', '/notifications', '/journey/a', '/customized/a', '/profile/traveler', '/', '/discover', '/auth', '/draft/a', '/travel/a', '/customize/a']) {
     const nav = load('src/components/floating-navigation.tsx', { 'expo-router': { useNavigation:()=>({isFocused:()=>true}), usePathname: () => path }, 'react-native-safe-area-context': {} });
     const tree = nav.MainNavigationFrame({ children: 'screen' }).props.children.props.children;
-    const expected = ['/search', '/create', '/account', '/notifications', '/journey/a', '/customized/a', '/profile/traveler'].includes(path);
+    const expected = ['/search', '/create', '/account', '/notifications', '/journey/a', '/customized/a', '/profile/traveler', '/', '/discover'].includes(path);
     assert.equal(Boolean(tree.props.children[1]), expected, path);
-    assert.equal(Boolean(tree.props.children[0].props.style[1]), expected);
-    if (expected) assert.equal(tree.props.children[0].props.style[1].paddingBottom, 72);
+    assert.deepEqual(Object.keys(tree.props.children[0].props.style), ['flex'], 'The stack keeps one size on every route, so no leaving screen stretches');
   }
+  const { screenContentStyle } = load('src/components/floating-navigation.tsx', { 'expo-router': {}, 'react-native-safe-area-context': {} });
+  for (const route of ['search', 'create', 'account', 'messages', 'notifications', 'journey/[id]', 'journey-feed', 'customized/[id]', 'profile/edit', 'profile/[username]']) assert.equal(screenContentStyle(route).paddingBottom, 74, route);
+  for (const route of ['index', 'discover', 'auth', 'draft/[id]', 'travel/[id]', 'customize/[id]', 'chat/[id]']) assert.equal(screenContentStyle(route).paddingBottom, undefined, route);
 });
 test('Home retains navigation and its live globe through loading, refreshing and errors',()=>{
   let collection={data:[],loading:false};
   const home=load('src/app/discover.tsx',{
-    '@/components/floating-navigation':{FloatingNavigation:'Navigation'},
+    '@/components/floating-navigation':{navigationHeight: 58},
     '../../assets/journey-creator-logo.png':'logo',
     'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect:()=>{}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
@@ -519,10 +522,8 @@ test('Home retains navigation and its live globe through loading, refreshing and
   });
   const tree = home.default(), all = nodes(tree), page = [tree.props.children].flat()[0], children = page.props.children;
   assert.equal([tree.props.children].flat().filter(Boolean).map(n => n.type).join(), "View,BuddyIntro,PushPrompt", "Only modals sit beside the page");
-  assert.equal(children.filter(Boolean).length, 6, 'Buddy floating overlay adds no Home layout node');
+  assert.equal(children.filter(Boolean).length, 5, 'Buddy floating overlay adds no Home layout node');
   assert.equal(children[2].type, 'View');
-  assert.equal(children[5].type, 'Navigation');
-  assert.equal(all.find(n => n.type === 'Navigation').props.active, 'explore');
   assert.ok(all.some(n => n.type === 'Globe'));
   collection={data:null,loading:true};let loadingTree=home.default();
   assert.ok(nodes(loadingTree).some(n=>n.type==='BrandedLoading'));
@@ -540,7 +541,7 @@ test('Home retains light native-screen status icons during dark loading and glob
   'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect:focus},
   'react-native':{Platform:{OS:'android'},Keyboard:{dismiss(){}}},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({top:30,bottom:20})},
-  '@/components/floating-navigation':{FloatingNavigation:'Navigation'},'@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
+  '@/components/floating-navigation':{navigationHeight: 58},'@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
   '@/hooks/use-load':{useLoad:()=>({refresh(){},...collection})},'@/lib/discovery/map':{worldCamera:{centerCoordinate:[35,18]},discoveryPoints:()=>({features:[]})},'@/lib/discovery/travel':{discoveryRoute:()=>null},'@/lib/discovery/presentation':{spaceColor:'#080F1E'},'@/lib/discovery/queries':{loadDiscoveryEntries(){},loadPublicJourney(){}},
  },null,hooks).default;
  const render=()=>{cursor=0;return Home();};
@@ -606,7 +607,7 @@ test('Home explicit refresh retries failed cached images without resetting panel
  const photo={...journey,coverThumbnail:'https://example.invalid/thumb.jpg'};
  const rows=Array.from({length:61},(_,i)=>({...photo,id:String(i)}));
  const Home=load('src/app/discover.tsx',{
-  '@/components/floating-navigation':{FloatingNavigation:'Navigation'},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect(){}},
+  '@/components/floating-navigation':{navigationHeight: 58},'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({}),useFocusEffect(){}},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
   '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
   '@/hooks/use-load':{useLoad:()=>({data:rows.map(journey=>({journey})),loading:false,refresh(){}})},
@@ -635,7 +636,7 @@ test('Home explicit refresh retries failed cached images without resetting panel
 test('R2: Home shows "Unfinished trip" with Resume for the signed-in user copy and keeps the panel clear',()=>{
   const routes=[];let trip=null;
   const home=load('src/app/discover.tsx',{
-    '@/components/floating-navigation':{FloatingNavigation:'Navigation'},
+    '@/components/floating-navigation':{navigationHeight: 58},
     'expo-router':{useNavigation:()=>({isFocused:()=>true}), useRouter:()=>({push:route=>routes.push(route)}),useFocusEffect:()=>{}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
     '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},

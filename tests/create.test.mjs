@@ -139,7 +139,7 @@ test('entry, auth return, private/public routes and existing map reuse remain ex
   assert.ok(screen.includes("context: 'create'")); assert.ok(screen.includes('prompted.current = true'));
   assert.ok(screen.includes('initial={draft.data}'));
   assert.ok(screen.includes('<JourneyMap stops={stops}')); assert.ok(screen.includes('key={auth.session.user.id}'));
-  assert.ok(screen.includes('if (publishedId) return')); assert.ok(readFileSync('src/app/discover.tsx', 'utf8').includes('<FloatingNavigation ')); assert.ok(readFileSync('src/components/floating-navigation.tsx', 'utf8').includes("route: '/create'"));
+  assert.ok(screen.includes('if (publishedId) return')); assert.ok(!readFileSync('src/app/discover.tsx', 'utf8').includes('<FloatingNavigation'), 'The shared frame owns the only bar'); assert.ok(readFileSync('src/components/floating-navigation.tsx', 'utf8').includes("route: '/create'"));
 });
 
 test('secure UUIDs are new valid v4 IDs; cancelled saves never reach the RPC', async () => {

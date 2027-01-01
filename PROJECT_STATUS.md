@@ -1,3 +1,9 @@
+## One bottom bar and no false "!" after a like - 2027-01-01
+
+On bug/ui-fixes-closed-test from origin/develop (owner reports). Home no longer draws its own bottom bar: the shared frame shows one bar on every main page, so it stays still while tabs change. Room for the bar is now fixed per screen (screenContentStyle) instead of padding the whole stack, which had resized the leaving screen and stretched Home. The "!" beside the heart no longer appears after a successful Like or Save; errors and share problems still show it. Positions are unchanged. No backend, data or dependency change.
+
+Checks: full suite (1,558), typecheck and lint pass. Seen on one Android phone (CPH2813) in the development app: Explore to Search and back recorded frame by frame, and the journey, Create and Account pages. Not checked on a phone: a real Like or Save, Notifications, profile pages, large text, TalkBack. No independent review. While Home first loads, the bar may show over the loading screen.
+
 ## Review fixes for the + screen's globe - 2026-12-31
 
 On bug/guided-create-fixes from origin/develop. One independent review of PRs #76, #77 and #78 found seven problems, all on the + screen and all fixed here: the globe is framed again under the group after the keyboard closes; Buddy stays visible for "Let's go!" while a new journey is created; short headers keep the plain globe; the globe waits while Buddy's help is open; a standing group rests after 10 seconds; the speech bubble fits larger text; and the group leaves with a globe that crashes.

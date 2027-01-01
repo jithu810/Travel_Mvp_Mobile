@@ -921,7 +921,7 @@ test('Home native globe flies to real destinations, replaces repeated flights, m
 test('Home selection wires coordinates and repeat flight versions without navigation; journey Locate restores its existing flow', () => {
   const h=harness(),routes=[];
   const {default:Home}=load('src/app/discover.tsx',{
-    '@/components/create/place-picker':{PlacePicker:'PlacePicker'},'@/components/floating-navigation':{FloatingNavigation:'Navigation'},
+    '@/components/create/place-picker':{PlacePicker:'PlacePicker'},'@/components/floating-navigation':{navigationHeight: 58},
     '../../assets/journey-creator-logo.png':'logo','expo-router':{useNavigation:()=>({isFocused:()=>true}),useRouter:()=>({push:r=>routes.push(r)}),useFocusEffect:()=>{}},
     'react-native-safe-area-context':{SafeAreaView:'SafeAreaView',useSafeAreaInsets:()=>({bottom:24})},
     '@/components/discovery/globe/discovery-globe':{DiscoveryGlobe:'Globe'},'@/components/discovery/discovery-panel':{DiscoveryPanel:'Panel'},
@@ -935,7 +935,7 @@ test('Home selection wires coordinates and repeat flight versions without naviga
   const next={...place,longitude:77};all(tree,'PlacePicker')[0].props.onSelect(next);tree=h.render(Home,{});globe=all(tree,'Globe')[0];assert.equal(globe.props.destination,next);assert.equal(globe.props.destinationVersion,2);
   all(tree,'PlacePicker')[0].props.onSelect(next);tree=h.render(Home,{});assert.equal(all(tree,'Globe')[0].props.destinationVersion,3);assert.deepEqual(routes,[]);
   all(tree,'Panel')[0].props.onLocate('journey');tree=h.render(Home,{});globe=all(tree,'Globe')[0];assert.equal(globe.props.destination,null);assert.equal(globe.props.destinationMode,false);assert.equal(globe.props.selectionId,'journey');assert.equal(globe.props.locateVersion,1);
-  assert.equal(all(tree,'Navigation')[0].props.active,'explore');assert.equal(all(tree,'PlacePicker')[0].props.dismissVersion,1);
+  assert.equal(all(tree,'PlacePicker')[0].props.dismissVersion,1);
 });
 
 
@@ -943,7 +943,7 @@ test('Home proximity uses only already-granted recent location; denied, missing 
   for (const mode of ['denied','granted','missing','error']) {
     const h=harness();let positionReads=0,permissionRequests=0;
     const {default:Home}=load('src/app/discover.tsx',{
-      '@/components/create/place-picker':{PlacePicker:'PlacePicker'},'@/components/floating-navigation':{FloatingNavigation:'Navigation'},
+      '@/components/create/place-picker':{PlacePicker:'PlacePicker'},'@/components/floating-navigation':{navigationHeight: 58},
       '../../assets/journey-creator-logo.png':'logo','expo-router':{useNavigation:()=>({isFocused:()=>true}),useRouter:()=>({}),useFocusEffect:fn=>h.hooks.useEffect(fn,[fn])},
       'react-native':{StatusBar:{pushStackEntry(){},popStackEntry(){}}},
       'expo-location':{getForegroundPermissionsAsync:async()=>{if(mode==='error')throw Error('Unavailable');return {granted:mode!=='denied'};},requestForegroundPermissionsAsync:async()=>{permissionRequests++;throw Error('No prompt allowed');},getLastKnownPositionAsync:async options=>{positionReads++;assert.equal(options.maxAge,300000);return mode==='missing'?null:{coords:{longitude:76,latitude:9}};}},

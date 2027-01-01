@@ -224,7 +224,7 @@ function homeScreen(h, getAuth, publicLoader, timers) {
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     'expo-router': { useNavigation:()=>({isFocused:()=>true}), Stack: { Screen: 'StackScreen' }, useRouter: () => ({ push() {} }), useLocalSearchParams: () => ({}), useFocusEffect() {} },
     '@/theme/mobile-theme': { theme: {}, primaryControl: {} }, '@/components/branded-loading': { BrandedLoading: 'BrandedLoading' }, '@/components/buddy/buddy-intro': { BuddyIntro: 'BuddyIntro' },
-    '@/components/create/place-picker': { PlacePicker: 'PlacePicker' }, '@/components/floating-navigation': { FloatingNavigation: 'Navigation' },
+    '@/components/create/place-picker': { PlacePicker: 'PlacePicker' }, '@/components/floating-navigation': { navigationHeight: 58 },
     '@/components/discovery/globe/discovery-globe': { DiscoveryGlobe: 'Globe' }, '@/components/discovery/discovery-panel': { DiscoveryPanel: 'Panel' },
     '@/hooks/use-discovery-viewer': viewerHook(h, getAuth, timers), '@/hooks/use-load': { useLoad: load('src/hooks/use-load.ts', { react: h.hooks }).useLoad },
     '@/lib/discovery/map': { discoveryPoints: () => ({ features: [] }), worldCamera: { centerCoordinate: [35, 18] } },

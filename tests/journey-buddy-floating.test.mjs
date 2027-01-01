@@ -290,6 +290,6 @@ test('main-page enabled/off geometry has no Buddy spacer, padding, margin or hei
     '@/hooks/session-context': {}, '@/hooks/use-load': {}, '@/hooks/use-chat': {}, '@/lib/profile/edit-queries': {}, '@/lib/discovery/model': {}, '@/hooks/use-buddy-geometry': { useBuddyProtectedBounds: () => ({ enabled }) } });
   for (path of ['/journey/id', '/journey-feed', '/create', '/search', '/account', '/profile/name']) {
     enabled = false; const off = MainNavigationFrame({ children: 'SCREEN' }).props.children.props.children; enabled = true; const on = MainNavigationFrame({ children: 'SCREEN' }).props.children.props.children;
-    assert.deepEqual(on, off, path); assert.equal(on.props.children[0].props.children, 'SCREEN'); assert.equal(on.props.children[0].props.style[1].paddingBottom, 72, 'Only pre-existing navigation clearance remains');
+    assert.deepEqual(on, off, path); assert.equal(on.props.children[0].props.children, 'SCREEN'); assert.deepEqual(Object.keys(on.props.children[0].props.style), ['flex'], 'The frame adds no clearance of its own');
   }
 });
