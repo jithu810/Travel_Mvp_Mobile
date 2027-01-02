@@ -5,6 +5,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, AppState, FlatList, Modal, Pressable, RefreshControl, ScrollView, Switch, Text, View } from 'react-native';
 import { useBuddyGreetingsReset, useBuddyPreference, useBuddyScreen } from '@/hooks/use-journey-buddy';
 import { useBuddyProtectedBounds, useBuddyScroll } from '@/hooks/use-buddy-geometry';
+import { useDraftCovers } from '@/hooks/use-draft-covers';
+import { loginName } from '@/lib/profile/login-name';
 import { useCoverScroll } from '@/hooks/use-cover-scroll';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, colors, Message, ui } from '@/components/discovery/ui';
@@ -127,10 +129,11 @@ export default function AccountScreen() {
   const remembered = recallAccount(userId);
   const profile = remembered.profile ?? published.data?.profile, journeys = published.data?.journeys ?? remembered.journeys;
   const counts = stats.data ?? remembered.stats, pending = !profile && published.loading;
-  const name = profile?.displayName || (!pending && typeof metadata?.display_name === 'string' && metadata.display_name.trim() ? metadata.display_name.trim() : 'Traveler');
+  const name = profile?.displayName || (!pending && loginName(metadata)) || 'Traveler';
   const metadataAvatar = safePhoto(metadata?.avatar_url);
   const avatar = profile?.avatar || (!pending && !profile?.hasPhoto && metadataAvatar?.startsWith('https:') ? metadataAvatar : null);
   const bio = profile ? profile.bio : !pending && typeof metadata?.bio === 'string' ? metadata.bio : null;
+  const coverOf = useDraftCovers(drafts.data, userId);
   const savedVisible = !auth.loading && !auth.error && userId && accessToken;
   const rows: Row[] = tab === 'drafts' ? withDraftSources(drafts.data || [], credits, blockedCreators).map(draft => ({ kind: 'draft', draft }))
     : tab === 'saved' ? (savedVisible ? saved.data || [] : []).filter(journey => !journey.creatorId || !blockedCreators.has(journey.creatorId)).map(journey => ({ kind: 'saved', journey }))
@@ -156,7 +159,7 @@ export default function AccountScreen() {
       : <FlatList {...scroll} onScroll={onCoverScroll} key={tab === 'drafts' ? 'draft-list' : 'journey-grid-3'} numColumns={tab === 'drafts' ? 1 : 3} columnWrapperStyle={grid ? s.seamlessGridRow : undefined}
         data={rows} keyExtractor={row => row.kind + ':' + (row.kind === 'draft' ? row.draft.id : row.journey.id)} contentContainerStyle={grid ? s.accountGridContent : s.content} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={collection.refreshing} onRefresh={refresh} tintColor={colors.ink} />}
-        renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
+        renderItem={({ item, index }) => item.kind === 'draft' ? <ProfileDraftCard draft={item.draft} cover={coverOf(item.draft)} onDeleted={() => { setDeleteMessage('Draft deleted.'); refreshDrafts(); }} /> : <ProfileJourneyCard journey={item.journey} edgeToEdge separators={{ left: index % 3 !== 0, top: index >= 3 }} onPress={() => openJourney(item.journey.id)} />}
         ListHeaderComponent={<View style={grid ? s.accountInset : undefined}>
           <ProfileIdentity pending={pending} coverActive={coverShown} name={name} username={profile?.username || null} bio={bio} avatar={avatar}
             badge={journeys ? travellerLevel(journeys) : null}

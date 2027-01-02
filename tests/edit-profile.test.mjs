@@ -67,16 +67,16 @@ test('save coordinator locks repeated saves and reuses an uploaded avatar after 
 });
 
 function all(tree,type){if(!tree||typeof tree!=='object')return [];return [...((tree.type===type||tree.type?.name===type)?[tree]:[]),...[tree.props?.children].flat(Infinity).flatMap(t=>all(t,type))];}
-function editorHarness(){let slots=[],cursor=0,effects=[],updates=0,uploadCount=0,fail=null,resolveUpdate;const routes=[],alerts=[];const photos={candidates:{},errors:{},busyKey:null,isBusy:()=>false,select(key,source){photos.picked={key,source};},remove(key){delete photos.candidates[key];},acceptSaved(){photos.candidates={};}};
+function editorHarness(patch={},suggestedName=''){let slots=[],cursor=0,effects=[],updates=0,uploadCount=0,fail=null,resolveUpdate;const routes=[],alerts=[];const photos={candidates:{},errors:{},busyKey:null,isBusy:()=>false,select(key,source){photos.picked={key,source};},remove(key){delete photos.candidates[key];},acceptSaved(){photos.candidates={};}};
   const memo=(fn,deps)=>{const i=cursor++;if(!slots[i]||deps.some((d,j)=>d!==slots[i].deps[j]))slots[i]={value:fn(),deps};return slots[i].value;};
   const react={useState:init=>{const i=cursor++;if(!(i in slots))slots[i]=typeof init==='function'?init():init;return [slots[i],v=>{slots[i]=typeof v==='function'?v(slots[i]):v;}];},useRef:init=>{const i=cursor++;return slots[i]??={current:init};},useMemo:memo,useCallback:(fn,deps)=>memo(()=>fn,deps),useEffect:(fn,deps)=>{const i=cursor++;if(!slots[i]||deps.some((d,j)=>d!==slots[i][j])){slots[i]=deps;effects.push(fn);}}};
   const native=Object.fromEntries(['View','Text','TextInput','Pressable','ScrollView','KeyboardAvoidingView','ActivityIndicator'].map(n=>[n,n]));native.StyleSheet={create:s=>s};native.Platform={OS:'android'};native.Alert={alert:(...args)=>alerts.push(args)};
-  const modules={'@/hooks/use-tab-navigation':{useUnsavedPage(){}},'react':react,'react-native':native,'expo-router':{useRouter:()=>({replace:r=>routes.push(r),push:r=>routes.push(r),canGoBack:()=>true,back:()=>routes.push('back')}),useNavigation:()=>({dispatch:r=>routes.push(r)}),useFocusEffect:()=>{}},'expo-router/react-navigation':{usePreventRemove:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
+  const modules={'@/lib/profile/login-name':{loginName:()=>''},'@/hooks/use-tab-navigation':{useUnsavedPage(){}},'react':react,'react-native':native,'expo-router':{useRouter:()=>({replace:r=>routes.push(r),push:r=>routes.push(r),canGoBack:()=>true,back:()=>routes.push('back')}),useNavigation:()=>({dispatch:r=>routes.push(r)}),useFocusEffect:()=>{}},'expo-router/react-navigation':{usePreventRemove:()=>{}},'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
     '@/components/discovery/ui':{Action:'Action',Message:'Message',ui:{},colors:{}},'@/components/discovery/journey-photo':{JourneyPhoto:'JourneyPhoto'},'@/components/safety/terms-gate':{ScreenTermsGate:'ScreenTermsGate'},'@/hooks/session-context':{useSessionState:()=>({session:{user:{id:uid}}})},'@/hooks/use-load':{useLoad:()=>({data:profile})},'@/hooks/use-local-photos':{useLocalPhotos:()=>photos},'@/lib/profile/edit-model':model,
     '@/lib/profile/edit-queries':{loadOwnProfile:async()=>profile,uploadProfileAvatar:async()=>{uploadCount++;return 'profile-avatars/'+uid+'/new.jpg';},updateOwnProfile:async input=>{updates++;if(fail)throw fail;return new Promise(resolve=>{resolveUpdate=()=>resolve({...input,id:uid,avatarPreview:'https://test/new'});});}}};
   const {ProfileEditor}=load('src/app/profile/edit.tsx',modules);
   const termsRef={current:{}};
-  const render=()=>{cursor=0;effects=[];const tree=ProfileEditor({profile,ownerId:uid,termsRef,onReload:()=>routes.push('reload')});effects.forEach(f=>f());return tree;};
+  const render=()=>{cursor=0;effects=[];const tree=ProfileEditor({profile:{...profile,...patch},suggestedName,ownerId:uid,termsRef,onReload:()=>routes.push('reload')});effects.forEach(f=>f());return tree;};
   return {render,termsRef,routes,alerts,photos,updates:()=>updates,uploads:()=>uploadCount,setFail:e=>fail=e,finish:()=>resolveUpdate()};
 }
 test('editor prefills, selects a local preview without upload, locks Save, confirms actual save then returns to refreshed Account',async()=>{
@@ -110,4 +110,12 @@ test('a saved edit is what Account shows next; a failed or unconfirmed save forg
   await h.queries.updateOwnProfile(fields,uid,signal());assert.equal(h.memory.recallAccount(uid).profile.displayName,'Real name');assert.equal(h.memory.recallAccount(uid).profile.hasPhoto,false);
   h.setTransport(true);await assert.rejects(()=>h.queries.updateOwnProfile(fields,uid,signal()));assert.deepEqual(h.memory.recallAccount(uid),{});
   h.memory.rememberAccount(uid,{profile:{id:uid}});h.queries.clearOwnProfileCache();assert.deepEqual(h.memory.recallAccount(uid),{},'Sign-out clears them');
+});
+test('a profile without a name is filled in from the login; leaving does not ask, Save is ready, and a saved name always wins',()=>{
+  const name=h=>all(h.render(),'TextInput').find(n=>n.props.accessibilityLabel==='Display name');
+  const h=editorHarness({displayName:''},'Asha Example');assert.equal(name(h).props.value,'Asha Example');
+  assert.equal(h.termsRef.current.keep(),true,'The filled-in name alone is not an unsaved change');
+  assert.ok(all(h.render(),'Action').some(n=>/save/i.test(n.props.label)&&!n.props.disabled),'It can be saved as it is');
+  name(h).props.onChangeText('Asha');h.render();assert.equal(h.termsRef.current.keep(),false,'The user’s own edit is');
+  assert.equal(name(editorHarness({displayName:'Chosen'},'Asha Example')).props.value,'Chosen');
 });

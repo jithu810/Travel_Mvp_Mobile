@@ -19,6 +19,8 @@ import { createPhotoSaveController } from '@/lib/create/photo-save';
 import { checkPhotoDraft, uploadJourneyPhoto } from '@/lib/create/photo-queries';
 import { prepareThumbnail, removeThumbnail } from '@/lib/create/thumbnail-device';
 import { useEditorPhotos } from '@/hooks/use-editor-photos';
+import { useDraftCovers } from '@/hooks/use-draft-covers';
+import { JourneyPhoto } from '@/components/discovery/journey-photo';
 import { useLocalPhotos } from '@/hooks/use-local-photos';
 import { PhotoField } from '@/components/create/photo-field';
 import { MemoryEditorSheet } from '@/components/create/memory-editor-sheet';
@@ -438,6 +440,7 @@ export function DraftShortcuts({ ownerId, keyboardHidden = false, onTitles }: { 
   // Shares this one load with the automatic "Journey N" title.
   const loaded = drafts.error ? null : drafts.data;
   useEffect(() => { onTitles?.(loaded ? loaded.map(draft => draft.title) : null); }, [loaded, onTitles]);
+  const coverOf = useDraftCovers(drafts.data, ownerId);
   const [historyWidth, setHistoryWidth] = useState(0);
   const cardWidth = Math.max(0, Math.min(320, (historyWidth || 280) - 24));
   return <View {...protection} style={keyboardHidden ? [createStyles.history, { display: 'none' }] : createStyles.history} accessibilityElementsHidden={keyboardHidden} onLayout={event => { protection.onLayout(); setHistoryWidth(event.nativeEvent.layout.width); }}>
@@ -450,7 +453,7 @@ export function DraftShortcuts({ ownerId, keyboardHidden = false, onTitles }: { 
         style={createStyles.historyScroll} contentContainerStyle={createStyles.historyItems} showsHorizontalScrollIndicator={false} directionalLockEnabled keyboardShouldPersistTaps="handled">
         {drafts.data.map(draft => <Pressable key={draft.id} accessibilityRole="button" accessibilityLabel={'Continue: ' + draft.title}
           onPress={() => router.push({ pathname: '/create', params: { draft: draft.id } })} style={({ pressed }) => [createStyles.draftCard, { width: cardWidth }, pressed && { opacity: 0.75 }]}>
-          <View accessible={false} style={createStyles.draftIcon}><Text style={createStyles.draftIconText}>↗</Text></View>
+          <View accessible={false} importantForAccessibility="no-hide-descendants" style={createStyles.draftIcon}>{coverOf(draft) ? <JourneyPhoto uri={coverOf(draft)} ratio={1} thumbnail label="Draft cover" /> : <Text style={createStyles.draftIconText}>↗</Text>}</View>
           <View style={createStyles.draftCopy}><Text numberOfLines={2} style={createStyles.draftTitle}>{draft.title}</Text><Text style={createStyles.draftStatus}>Private draft · Continue editing</Text></View>
           <Text accessible={false} style={createStyles.draftArrow}>›</Text>
         </Pressable>)}
@@ -549,7 +552,7 @@ const createStyles = darkPilotStyles(StyleSheet.create({
   historyItems: { gap: 10, paddingHorizontal: 2, paddingTop: 3, paddingBottom: 8, alignItems: 'stretch' },
   historyHeading: { fontSize: 16, lineHeight: 22, fontWeight: '700', color: colors.ink, flex: 1, minWidth: 0 },
   draftCard: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 22, backgroundColor: theme.surface, borderWidth: 1, borderColor: '#FFFFFF', boxShadow: '0 3px 5px rgba(57, 49, 29, 0.13)' },
-  draftIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: theme.lavender, experimental_backgroundImage: 'linear-gradient(145deg, #DBEEE4 0%, #D9E8F6 100%)', alignItems: 'center', justifyContent: 'center' },
+  draftIcon: { width: 40, height: 40, borderRadius: 14, overflow: 'hidden', backgroundColor: theme.lavender, experimental_backgroundImage: 'linear-gradient(145deg, #DBEEE4 0%, #D9E8F6 100%)', alignItems: 'center', justifyContent: 'center' },
   draftIconText: { color: colors.ink, fontSize: 22 },
   draftCopy: { flex: 1, minWidth: 0, gap: 4 },
   draftTitle: { color: colors.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' },

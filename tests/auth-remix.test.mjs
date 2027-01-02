@@ -194,7 +194,7 @@ test('owner drafts use authenticated detail/list/media contracts and reject othe
   assert.equal(result.cover, 'https://example.org/private-photo');
   assert.ok(calls.some(call => call[0] === 'signed' && call[1] === 'journey-media'));
   const drafts = await queries.loadPrivateDrafts(uid, new AbortController().signal);
-  assert.deepEqual(drafts, [{ id: copyId, title: 'Original' }]);
+  assert.deepEqual(drafts, [{ id: copyId, title: 'Original', coverPath: 'journey-media/owner/cover.jpg' }]);
   assert.ok(calls.some(call => call[0] === 'get_account_journeys' && call[1].collection === 'drafts'));
   viewer = other; await assert.rejects(() => queries.loadPrivateDraft(copyId, uid, new AbortController().signal)); viewer = uid;
 });

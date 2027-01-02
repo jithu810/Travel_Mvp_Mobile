@@ -1,3 +1,9 @@
+## Google name, header icon and draft covers - 2027-01-02
+
+Local on feature/closed-test-fixes from origin/develop (P118, P119, P120, found in the phone test). Without a saved display name, Account shows the name from the login (typed at sign-up, or Google's) and Edit profile has it filled in. Other people see it only after Save: until then they see the automatic username, because the database stores no name at sign-up. That part is unchanged and is an owner decision. The shared page header shows the app icon instead of "JC" (assets/header-icon.png, 152 px copy of the launcher icon, same 38 dp box). Your drafts on Create and the Drafts tab on Account show the draft's cover photo in the same box as the arrow, which stays when there is no cover. The cover path was already in the drafts answer; the links are signed in one request (src/hooks/use-draft-covers.ts). No backend, data or dependency change.
+
+Checks: full suite (1,595 tests), typecheck and lint pass. Not checked on a phone. No independent review.
+
 ## Buddy on from the start, notification question after sign-in - 2027-01-02
 
 Local on feature/buddy-on-and-notification-prompt from origin/develop (owner request, P116 and P117). On a new install Buddy is on. "Explore myself" skips the guide and keeps him; a phone with a stored off stays off, and a failed read keeps him off. He waits behind the Meet Buddy card, so his first greeting is not spent unseen. "Never miss a buddy request" now shows on whichever page opens after sign-in, once it has settled and no pop-up, keyboard or pending action is in the way; still once per account. It never shows over sign-in or Travel Mode. On Home it still comes after Meet Buddy. The Oppo icon number pop-up follows the same rule. No layout, backend, data or dependency change.
