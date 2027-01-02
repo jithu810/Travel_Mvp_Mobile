@@ -1,3 +1,7 @@
+## Google name, header icon and draft covers - 2027-01-02
+
+Local on feature/closed-test-fixes (P118, P119, P120). Next: one new build for the closed test, then a phone check. Open decision: store the sign-up name on the public profile (database change).
+
 ## Buddy on from the start, notification question after sign-in - 2027-01-02
 
 Local on feature/buddy-on-and-notification-prompt (P116, P117). Next: phone check on a fresh install (Meet Buddy, Explore myself, sign-in from Home and from Account), then a new build for the closed test.

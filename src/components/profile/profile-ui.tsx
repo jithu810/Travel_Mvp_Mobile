@@ -107,13 +107,13 @@ export function ProfileJourneyCard({ journey, onPress, edgeToEdge = false, separ
   </Pressable>;
 }
 
-export function ProfileDraftCard({ draft, onDeleted }: { draft: { id: string; title: string; sourceId?: string; source?: RemixSource | null }; onDeleted: () => void }) {
+export function ProfileDraftCard({ draft, cover = null, onDeleted }: { cover?: string | null; draft: { id: string; title: string; sourceId?: string; source?: RemixSource | null }; onDeleted: () => void }) {
   const router = useRouter();
   const protection = useBuddyProtectedBounds();
   return <View {...protection} style={s.card}>
     <Pressable accessibilityRole="button" accessibilityLabel={'Continue: ' + draft.title + (draft.sourceId ? ', ' + draftRemixCredit(draft.source) : '')} onPress={() => router.push({ pathname: '/create', params: { draft: draft.id } })}
       style={({ pressed }) => [s.draftMain, pressed && s.pressed]}>
-      <View accessible={false} style={s.draftPlaceholder}><Text style={s.draftSymbol}>↗</Text></View>
+      <View accessible={false} importantForAccessibility="no-hide-descendants" style={[s.draftPlaceholder, { overflow: 'hidden' }]}>{cover ? <JourneyPhoto uri={cover} fill thumbnail label="Draft cover" /> : <Text style={s.draftSymbol}>↗</Text>}</View>
       <View style={s.cardCopy}><Text numberOfLines={2} style={s.cardTitle}>{draft.title}</Text>{draft.sourceId && <Text testID="draft-remix-credit" numberOfLines={1} style={s.remixCredit}>{draftRemixCredit(draft.source)}</Text>}<Text style={s.continueText}>Continue editing →</Text></View>
     </Pressable>
     <View style={s.draftFooter}><Text style={s.privateLabel}>Private draft</Text><DeleteDraftAction draft={draft} onDeleted={onDeleted} /></View>

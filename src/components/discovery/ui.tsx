@@ -2,7 +2,7 @@ import { usePilotColor, darkPilotStyles } from '@/theme/dark-pilot';
 import { theme, primaryControl } from '@/theme/mobile-theme';
 import type { ReactNode } from 'react';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useBuddyProtectedBounds } from '@/hooks/use-buddy-geometry';
 
 export const colors = { paper: theme.background, ink: theme.text, muted: theme.muted, green: theme.accent, line: theme.border, white: theme.white, pale: theme.lavender };
@@ -15,7 +15,7 @@ export function ScreenHeader({ title, back = false, right, compact = false }: { 
     {back ? <Pressable accessibilityRole="button" accessibilityLabel="Go back"
       onPress={() => router.canGoBack() ? router.back() : router.replace('/discover')} style={[ui.back, compact && ui.compactBack]}>
       <Text style={ui.backText}>‹</Text>
-    </Pressable> : <View style={ui.logo}><Text style={ui.logoText}>JC</Text></View>}
+    </Pressable> : <Image source={require('../../../assets/header-icon.png')} accessible={false} style={ui.logo} />}
     <Text numberOfLines={1} style={ui.headerTitle}>{title}</Text>{right}
   </View>;
 }
@@ -49,8 +49,7 @@ const lightUi = darkPilotStyles(StyleSheet.create({
   header: { minHeight: 76, paddingHorizontal: 22, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   compactHeader: { minHeight: 56, paddingVertical: 6, paddingHorizontal: 16, gap: 10 },
   compactBack: { width: 48, height: 48, borderRadius: 14 },
-  logo: { backgroundColor: colors.ink, width: 38, height: 38, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  logoText: { color: colors.paper, fontWeight: '700', fontSize: 15 },
+  logo: { width: 38, height: 38, borderRadius: 12 },
   headerTitle: { flex: 1, color: colors.ink, fontWeight: '600', fontSize: 18 },
   back: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: colors.pale },
   backText: { fontSize: 34, lineHeight: 38, color: colors.ink },

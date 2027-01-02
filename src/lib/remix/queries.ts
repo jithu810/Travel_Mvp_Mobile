@@ -27,7 +27,7 @@ export async function loadPrivateDraft(id: string, userId: string, signal: Abort
   const photo = (path: string | null) => path?.startsWith('journey-media/') ? resolved.get(path) ?? null : path;
   return { ...draft, cover: photo(draft.cover), stops: draft.stops.map(stop => ({ ...stop, photo: photo(stop.photo) })) };
 }
-export type PrivateDraftSummary = { id: string; title: string; sourceId?: string; source?: RemixSource | null };
+export type PrivateDraftSummary = { id: string; title: string; coverPath?: string; sourceId?: string; source?: RemixSource | null };
 // Bounds the Account list's parent lookups: distinct ids only, a small cap,
 // limited concurrency and a short per-lookup deadline.
 export const draftSourceLookupLimit = 12;
@@ -80,7 +80,8 @@ export async function loadPrivateDrafts(userId: string, signal: AbortSignal, opt
     const row = object(value);
     if (!(row && row.creator_id === userId && row.status === 'draft' && row.is_demo === false && typeof row.id === 'string' && isJourneyId(row.id) && typeof row.title === 'string')) return [];
     const sourceId = sources.get(row.id);
-    return [sourceId ? { id: row.id, title: row.title, sourceId } : { id: row.id, title: row.title }];
+    const coverPath = typeof row.cover_image_path === 'string' ? row.cover_image_path : '';
+    return [{ id: row.id, title: row.title, ...(coverPath ? { coverPath } : {}), ...(sourceId ? { sourceId } : {}) }];
   });
   return drafts;
 }

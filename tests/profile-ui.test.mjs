@@ -22,7 +22,9 @@ function hooks(){let slots=[],cursor=0,effects=[];return {
     useCallback:fn=>fn,useEffect:(fn,deps)=>{let i=cursor++;if(!slots[i]||deps.some((v,j)=>v!==slots[i][j])){slots[i]=deps;effects.push(fn);}}},
   render(fn){cursor=0;effects=[];const tree=fn();effects.forEach(f=>f());return tree;},
 };}
+const nameModule={};new Function('exports',ts.transpileModule(readFileSync('src/lib/profile/login-name.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(nameModule);
 function load(path,modules={},react=hooks().react){
+  modules={'@/lib/profile/login-name':nameModule,'@/hooks/use-draft-covers':{useDraftCovers:()=>draft=>draft.coverPath??null},...modules};
   modules={'@/lib/discovery/journey-feed-session':{journeyFeedSessions:{create:()=>null}},'@/lib/profile/badge':realBadge,...modules};
   modules={'@/lib/profile/account-memory':accountMemory(),'@expo/vector-icons/Feather':{__esModule:true,default:'Feather'},'./route-cover':{RouteCover:'RouteCover'},'@/lib/profile/route-cover':{coverOverlap:46},'@/hooks/use-cover-scroll':{useCoverScroll:onScroll=>({onCoverScroll:onScroll,coverShown:true})},...modules};
   modules={'@/components/notifications/push-cards':{PushReminderBar:'PushReminderBar'},'@/components/BuddyChatPanel':{BuddyChatPanel:'BuddyChatPanel'},'@/lib/chat/outbox-store':{clearChatOutbox:async()=>{}},'@/components/profile/profile-connections':{ProfileConnections:'ProfileConnections'},'@/components/profile/settings-list':{SettingsGroup:'SettingsGroup',SettingsInfo:'SettingsInfo',SettingsRow:'SettingsRow'},'@/components/safety/policy-links':{PolicyRows:'PolicyRows'},'@/components/journey/story-sheet':{StorySheet:'StorySheet'},'@/components/buddy/travel-preferences-settings':{TravelPreferencesSettings:'TravelPreferencesSettings'},'@/hooks/use-buddy-geometry':buddyGeometryStub,'@/lib/journey/trip-recovery-store':{tripPersistence:{clearUser:async()=>{}}},...modules};const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
@@ -56,6 +58,7 @@ test('profile journey and draft cards retain their routes, truthful facts and ph
   assert.ok(all(unknown,'Text').some(n=>n.props.children===0),'An empty journey truthfully shows zero stops');
   const draft=components.ProfileDraftCard({draft:{id:'private',title:'Real private draft'}});all(draft,'Pressable')[0].props.onPress();assert.deepEqual(routes.at(-1),{pathname:'/create',params:{draft:'private'}});
   assert.equal(all(draft,'JourneyPhoto').length,0,'No fabricated cover for title-only draft projection');
+  assert.equal(all(components.ProfileDraftCard({draft:{id:'private',title:'With cover'},cover:'https://signed.test/c.jpg'}),'JourneyPhoto')[0].props.uri,'https://signed.test/c.jpg');
   const header=components.ProfileHeader({onSettings:()=>routes.push('settings')});all(header,'Pressable')[0].props.onPress();assert.equal(routes.at(-1),'back');all(header,'Pressable')[1].props.onPress();assert.equal(routes.at(-1),'settings');
   assert.equal(all(header,'Pressable').length,2,'Header only exposes working back and settings actions');
   const visitor=components.ProfileHeader({onSettings(){},onMore:()=>routes.push('more'),cover:true});assert.deepEqual(all(visitor,'Pressable').map(n=>n.props.accessibilityLabel),['Go back','Report or block this person']);
@@ -95,6 +98,10 @@ test('Account tabs preserve private draft entry, published cards, settings actio
 const ownDetails={id:uid,username:'real',displayName:'Real owner',bio:null,avatar:'https://test/now.jpg',hasPhoto:true};
 const loginDetails={loading:false,session:{access_token:'t',user:{id:uid,user_metadata:{display_name:'Old login name',avatar_url:'https://login.test/old.jpg',bio:'Old bio'}}}};
 const identity=h=>all(all(h.render(),'FlatList')[0].props.ListHeaderComponent,'ProfileIdentity')[0].props;
+test('Account shows the Google name when neither a saved nor a typed name exists',()=>{
+  const h=accountHarness();h.setAuth({loading:false,session:{access_token:'t',user:{id:uid,user_metadata:{full_name:' Asha Example '}}}});assert.equal(identity(h).name,'Asha Example');
+  h.setAuth({loading:false,session:{access_token:'t',user:{id:uid,user_metadata:{}}}});assert.equal(identity(h).name,'Traveler');
+});
 test('Account never shows login details while the profile loads; a settled profile wins, also without a bio or a working photo',()=>{
   const h=accountHarness();h.setAuth(loginDetails);h.publishedState.data=null;h.publishedState.loading=true;
   let shown=identity(h);assert.equal(shown.pending,true);assert.equal(shown.avatar,null);assert.equal(shown.bio,null);assert.notEqual(shown.name,'Old login name');

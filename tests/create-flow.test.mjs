@@ -46,6 +46,7 @@ function load(file, modules, hooks=harness().hooks, timers=globalThis) {
     if(name==='@/components/create/memory-deck')return {MemoryDeck:'MemoryDeck'};
     if(name==='@/components/remix/source-attribution')return {SourceAttribution:'SourceAttribution'};
     if(name==='@/lib/remix/model')return load('src/lib/remix/model.ts',{'../discovery/model':load('src/lib/discovery/model.ts',{'../../types/journey':load('src/types/journey.ts',{})})});
+    if(name.endsWith('/header-icon.png'))return 'header-icon';if(name==='@/hooks/use-draft-covers')return {useDraftCovers:()=>draft=>draft.coverPath?'https://signed.test/'+draft.coverPath:null};if(name==='@/components/discovery/journey-photo'&&!modules[name])return {JourneyPhoto:'JourneyPhoto'};
     if(name==='@/components/create/editor-action-icon')return {EditorActionIcon:'EditorActionIcon'};
     if(name==='react-native-safe-area-context')return {useSafeAreaInsets:()=>({top:24,bottom:24,left:0,right:0}),...modules[name]};
     if(name==='@/lib/media/image-variants')return load('src/lib/media/image-variants.ts',{});
@@ -511,6 +512,9 @@ test('private history resumes actual drafts and keeps all-drafts, empty, loading
   const buttons=all(tree,'Pressable');assert.equal(buttons.length,5);assert.equal(all(tree,'Action').length,0);assert.equal(all(tree,'ScrollView').length,1);assert.equal(all(tree,'ScrollView')[0].props.accessibilityLabel,'Private draft history');assert.equal(tree.props.style.flexShrink,0);assert.equal(all(tree,'ScrollView')[0].props.horizontal,true);
   buttons.find(n=>n.props.accessibilityLabel==='Continue: Coastal escape').props.onPress();assert.deepEqual(routes.at(-1),{pathname:'/create',params:{draft:id}});
   buttons.find(n=>n.props.accessibilityLabel==='All private drafts').props.onPress();assert.deepEqual(routes.at(-1),{pathname:'/account',params:{collection:'drafts'}});
+  assert.equal(all(tree,'JourneyPhoto').length,0);assert.equal(all(tree,'Text').filter(n=>n.props.children==='↗').length,4,'Without a cover the arrow stays');
+  state={data:[{id,title:'Coastal escape',coverPath:'c.jpg'},{id:uid,title:'Family trip'}]};tree=DraftShortcuts({ownerId:uid});
+  assert.deepEqual(all(tree,'JourneyPhoto').map(n=>n.props.uri),['https://signed.test/c.jpg']);assert.equal(all(tree,'Text').filter(n=>n.props.children==='↗').length,1);
   state={data:[]};tree=DraftShortcuts({ownerId:uid});assert.ok(all(tree,'Text').some(n=>n.props.children==='Your saved drafts will appear here.'));
   state={loading:true};tree=DraftShortcuts({ownerId:uid});assert.equal(all(tree,'ActivityIndicator')[0].props.accessibilityLabel,'Loading private drafts');
   const retry=()=>{};state={error:'Offline',retry};tree=DraftShortcuts({ownerId:uid});assert.equal(all(tree,'Message')[0].props.retry,retry);
