@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { primaryControl } from '@/theme/mobile-theme';
 import { colors } from '@/components/discovery/ui';
-import { useBuddyIntro } from '@/hooks/use-journey-buddy';
+import { useBuddyIntro, useBuddySuppression } from '@/hooks/use-journey-buddy';
 import { useSessionState } from '@/hooks/session-context';
 import { BuddySprite } from './buddy-sprite';
 import type { FirstOutcome } from '@/lib/first-outcome';
@@ -14,7 +14,10 @@ import type { FirstOutcome } from '@/lib/first-outcome';
 export function BuddyIntro({ ready, choosing = false, onGuide, onChoose, onClose }: { ready: boolean; choosing?: boolean; onGuide?: () => void; onChoose?: (goal: FirstOutcome) => void; onClose?: () => void }) {
   const s = lightStyles_s;
   const intro = useBuddyIntro(), auth = useSessionState();
-  if (!ready || auth.loading || (!intro.visible && !choosing)) return null;
+  const shown = ready && !auth.loading && (intro.visible || choosing);
+  // Buddy is on behind this card: he waits, so his first greeting is not spent unseen.
+  useBuddySuppression(shown);
+  if (!shown) return null;
   const close = () => { if (intro.visible) intro.skip(); onClose?.(); };
   const choose = (goal: FirstOutcome) => { if (intro.visible) intro.guide(false); onChoose?.(goal); };
   return <Modal transparent statusBarTranslucent visible animationType="fade" onRequestClose={close}>
@@ -33,7 +36,7 @@ export function BuddyIntro({ ready, choosing = false, onGuide, onChoose, onClose
           <Pressable accessibilityRole="button" accessibilityLabel="Guide me" accessibilityHint="Choose finding a journey or keeping a memory with Buddy." onPress={() => onGuide ? onGuide() : intro.guide()} style={({ pressed }) => [s.primary, pressed && s.pressed]}>
             <Text style={s.primaryText}>Guide me</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Explore myself" accessibilityHint="Keeps Buddy hidden." onPress={close} style={({ pressed }) => [s.secondary, pressed && s.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Explore myself" accessibilityHint="Skips the guide. Buddy stays on." onPress={close} style={({ pressed }) => [s.secondary, pressed && s.pressed]}>
             <Text style={s.secondaryText}>Explore myself</Text>
           </Pressable>
         </View>}

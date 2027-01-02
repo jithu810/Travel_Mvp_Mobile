@@ -83,12 +83,12 @@ test('store reaction cooldown spans actor remounts and route visits; tour surviv
 });
 function deferred() { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 
-test('Buddy preference starts hidden, ignores old key/invalid data, and survives remount', async () => {
+test('Buddy preference is on for a fresh install once loaded, ignores old key/invalid data, and survives remount', async () => {
   const values = new Map([['travel-companion-enabled', 'true']]), reads = [];
   const storage = { getItem: async key => { reads.push(key); return values.get(key) ?? null; }, setItem: async (key, value) => values.set(key, value) };
   const preference = createBuddyPreference(storage);
   assert.deepEqual(preference.get(), { enabled: false, loaded: false, chosen: false, error: null });
-  await preference.load(); assert.equal(preference.get().enabled, false); assert.deepEqual(reads, [BUDDY_PREFERENCE_KEY]);
+  await preference.load(); assert.equal(preference.get().enabled, true, 'No stored choice: Buddy is on'); assert.deepEqual(reads, [BUDDY_PREFERENCE_KEY]);
   assert.equal(preference.get().chosen, false, 'A fresh install has made no Buddy choice yet');
   await preference.setEnabled(true); assert.equal(preference.get().chosen, true);
   const reopened = createBuddyPreference(storage); await reopened.load(); assert.equal(reopened.get().enabled, true); assert.equal(reopened.get().chosen, true);
@@ -98,7 +98,7 @@ test('first-use choice: a stored off keeps Buddy hidden and counts as chosen; a 
   const values = new Map(), storage = { getItem: async key => values.get(key) ?? null, setItem: async (key, value) => values.set(key, value) };
   const fresh = createBuddyPreference(storage); await fresh.load(); assert.equal(fresh.get().chosen, false);
   await fresh.setEnabled(false); assert.deepEqual(fresh.get(), { loaded: true, enabled: false, chosen: true, error: null });
-  const reopened = createBuddyPreference(storage); await reopened.load(); assert.equal(reopened.get().chosen, true, 'Explore myself is remembered');
+  const reopened = createBuddyPreference(storage); await reopened.load(); assert.equal(reopened.get().chosen, true, 'Switching Buddy off is remembered'); assert.equal(reopened.get().enabled, false, 'Switched off stays off');
   const broken = createBuddyPreference({ getItem: async () => { throw Error('read'); }, setItem: async () => {} }); await broken.load();
   assert.equal(broken.get().chosen, true); assert.equal(broken.get().enabled, false);
 });
@@ -545,7 +545,7 @@ test('actual touch boundary initializes keyboard suppression, never captures res
   const x = await integrationHarness(), render = () => x.h.render(x.module.BuddyTouchBoundary, { children: 'app' });
   let tree = render(); assert.equal(tree.props.onStartShouldSetResponder, undefined); assert.equal(x.api.store.current().suppressed, true, 'Already open keyboard suppresses Buddy');
   x.keyboard.get('keyboardDidHide')(); assert.equal(x.api.store.current().suppressed, false);
-  tree.props.onTouchStart(); tree.props.onTouchEnd(); assert.equal(x.timers.jobs.size, 0, 'Disabled means no interaction timer');
+  await x.api.preference.setEnabled(false); tree.props.onTouchStart(); tree.props.onTouchEnd(); assert.equal(x.timers.jobs.size, 0, 'Disabled means no interaction timer');
   await x.api.preference.setEnabled(true); tree.props.onTouchStart(); assert.equal(x.api.store.current().interacting, true); tree.props.onTouchEnd(); assert.equal(x.timers.jobs.size, 1);
   tree.props.onTouchEnd({ nativeEvent: { touches: [{}] } }); assert.equal(x.timers.jobs.size, 0, 'Remaining pinch finger keeps walking paused'); assert.equal(x.api.store.current().interacting, true);
   tree.props.onTouchEnd({ nativeEvent: { touches: [] } }); assert.equal(x.timers.jobs.size, 1);
@@ -933,7 +933,7 @@ test('Home ambient animation still yields to own drag, help, reduced motion, suc
   h.actorHooks.dispose(); h.hostHooks.dispose();
   const other = await hostHarness(true); tree = settleActor(other); await tick(); tree = settleActor(other); other.api.store.interaction(true); tree = settleActor(other); assert.equal(all(tree, 'BuddySprite')[0].props.animate, false, 'Non-Home touch behavior remains unchanged'); other.actorHooks.dispose(); other.hostHooks.dispose();
 });
-test('first-use intro: offered once on a fresh install; Guide me turns Buddy on with tour step 1, Explore myself keeps it hidden', async () => {
+test('first-use intro: offered once on a fresh install; Guide me starts tour step 1, Explore myself keeps Buddy on without the tour', async () => {
   const x = await integrationHarness(); let intro;
   const render = () => x.h.render(() => { intro = x.module.useBuddyIntro(); return null; });
   render(); assert.equal(intro.visible, true, 'No stored choice: offer the introduction');
@@ -941,22 +941,24 @@ test('first-use intro: offered once on a fresh install; Guide me turns Buddy on 
   assert.equal(intro.visible, false); assert.equal(x.api.preference.get().enabled, true); assert.equal(x.api.store.getTour(), 0, 'Guide me starts the existing three-step tour');
   const y = await integrationHarness(); let other; y.h.render(() => { other = y.module.useBuddyIntro(); return null; });
   other.skip(); y.h.render(() => { other = y.module.useBuddyIntro(); return null; });
-  assert.equal(other.visible, false); assert.equal(y.api.preference.get().enabled, false); assert.equal(y.api.store.getTour(), null);
+  assert.equal(other.visible, false); assert.equal(y.api.preference.get().enabled, true); assert.equal(y.api.store.getTour(), null);
   const stored = { store: createBuddyStore(), preference: createBuddyPreference({ getItem: async () => 'false', setItem: async () => {} }), greetings: createBuddyGreetings({ getItem: async () => null, setItem: async () => {}, removeItem: async () => {} }) };
   const z = await integrationHarness(stored); let returning; z.h.render(() => { returning = z.module.useBuddyIntro(); return null; });
   assert.equal(returning.visible, false, 'A remembered choice never repeats the introduction');
 });
 test('first-use intro card waits for a focused, loaded Home and session restore, offers both choices with labels matching their text, and Back means Explore myself', () => {
-  const calls = []; let visible = true, sessionLoading = true;
+  const calls = []; let visible = true, sessionLoading = true, buddyWaits;
   const { BuddyIntro } = load('src/components/buddy/buddy-intro.tsx', { 'react/jsx-runtime': runtime,
     'react-native': { Modal: 'Modal', ScrollView: 'ScrollView', Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: x => x } },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/theme/mobile-theme': { primaryControl: {} }, '@/components/discovery/ui': { colors: {} },
-    '@/hooks/use-journey-buddy': { useBuddyIntro: () => ({ visible, guide: () => calls.push('guide'), skip: () => calls.push('skip') }) }, './buddy-sprite': { BuddySprite: 'BuddySprite' },
+    '@/hooks/use-journey-buddy': { useBuddyIntro: () => ({ visible, guide: () => calls.push('guide'), skip: () => calls.push('skip') }), useBuddySuppression: value => { buddyWaits = value; } }, './buddy-sprite': { BuddySprite: 'BuddySprite' },
     '@/hooks/session-context': { useSessionState: () => ({ loading: sessionLoading }) } });
   assert.equal(BuddyIntro({ ready: false }), null, 'Never before Home is focused and loaded');
   assert.equal(BuddyIntro({ ready: true }), null, 'Never while session restore keeps the startup loader up');
+  assert.equal(buddyWaits, false);
   sessionLoading = false;
   const tree = BuddyIntro({ ready: true }), nodes = all(tree);
+  assert.equal(buddyWaits, true, 'Buddy waits behind the card');
   const press = label => nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel === label);
   const texts = nodes.filter(n => n.type === 'Text').map(n => n.props.children);
   assert.ok(texts.includes('Guide me') && texts.includes('Explore myself'));
@@ -964,7 +966,7 @@ test('first-use intro card waits for a focused, loaded Home and session restore,
   press('Guide me').props.onPress(); press('Explore myself').props.onPress(); tree.props.onRequestClose();
   assert.deepEqual(calls, ['guide', 'skip', 'skip']);
   assert.equal(nodes.find(n => n.type === 'BuddySprite').props.animate, false, 'Static sprite: no motion in the introduction');
-  visible = false; assert.equal(BuddyIntro({ ready: true }), null);
+  visible = false; assert.equal(BuddyIntro({ ready: true }), null); assert.equal(buddyWaits, false);
 });
 test('turning Buddy off, including a failed save after Guide me, drops the pending tour so it cannot reopen later', async () => {
   let api = null, fail = true; const store = createBuddyStore(); const h = hooks();
@@ -1080,4 +1082,11 @@ test('feed route presents Buddy and yields to one map, sheets and background thr
  assert.equal(h.renderHost().props.children,false,'Sheet suppression remains in force');
  h.api.store.screen(h.owner,{path:'/journey-feed',state:{floating:true},act(){}});h.api.store.environment('/journey-feed',false);
  assert.equal(h.renderHost().props.children,false,'Background never presents Buddy');h.actorHooks.dispose();h.hostHooks.dispose();
+});
+test('covered: a pop-up, keyboard or loader over the current page only', () => {
+  const store = createBuddyStore(), sheet = {};
+  store.environment('/account', true); assert.equal(store.covered(), false);
+  store.block(sheet, '/search', true); assert.equal(store.covered(), false, 'Another page does not count');
+  store.block(sheet, '/account', true); assert.equal(store.covered(), true);
+  store.block(sheet, '/account', false); assert.equal(store.covered(), false);
 });

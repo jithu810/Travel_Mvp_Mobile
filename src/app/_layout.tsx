@@ -9,6 +9,7 @@ import { SessionProvider } from '@/hooks/session-context';
 import { BlockedListSync } from '@/hooks/use-blocked-creators';
 import { BuddyTouchBoundary, JourneyBuddyProvider } from '@/hooks/use-journey-buddy';
 import { JourneyBuddyHost } from '@/components/buddy/journey-buddy-host';
+import { PushPromptOffHome } from '@/components/notifications/push-prompt';
 import { PushRuntime } from '@/hooks/use-push';
 
 // The launch route renders public Discovery directly; keep the root back-stack anchor.
@@ -24,7 +25,7 @@ export default function RootLayout() {
         <Stack.Screen name="journey/[id]" />
         <Stack.Screen name="travel/[id]" />
         <Stack.Screen name="profile/edit" /><Stack.Screen name="profile/[username]" />
-      </Stack></MainNavigationFrame><JourneyBuddyHost /><StartupLoading /></BuddyTouchBoundary></View>
+      </Stack></MainNavigationFrame><JourneyBuddyHost /><PushPromptOffHome /><StartupLoading /></BuddyTouchBoundary></View>
     </JourneyBuddyProvider></ActionIntentProvider></SessionProvider>
   );
 }

@@ -21,6 +21,7 @@ test('root stack retains public Home and every existing feature route', () => {
   for (const route of ['index', 'discover', 'create', 'search', 'auth', 'account', 'draft/[id]', 'journey/[id]', 'profile/[username]']) {
     assert.ok(layout.includes('name="' + route + '"'), route + ' remains registered');
   }
+  assert.ok(layout.includes('<PushPromptOffHome />'), 'the notification question also shows off Home');
   const discovery = readFileSync('src/app/discover.tsx', 'utf8');
   assert.ok(discovery.includes('useLoad(loadDiscoveryEntries)'));
   // Home reads the session only to hide the viewer's own journeys; the public load never waits for it.
