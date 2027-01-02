@@ -20,7 +20,7 @@ function chooser() {
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/theme/mobile-theme': { primaryControl: {} },
     '@/components/discovery/ui': { colors: {} }, './buddy-sprite': { BuddySprite: 'BuddySprite' },
     '@/hooks/session-context': { useSessionState: () => ({ loading: false }) },
-    '@/hooks/use-journey-buddy': { useBuddyIntro: () => ({ visible, guide: tour => calls.push(['guide',tour]), skip: () => calls.push(['skip']) }) },
+    '@/hooks/use-journey-buddy': { useBuddyIntro: () => ({ visible, guide: tour => calls.push(['guide',tour]), skip: () => calls.push(['skip']) }), useBuddySuppression: () => {} },
   });
   return { calls, stored: () => { visible = false; }, render: props => BuddyIntro({ ready: true, ...props }) };
 }

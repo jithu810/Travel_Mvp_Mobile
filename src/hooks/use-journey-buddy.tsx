@@ -43,18 +43,20 @@ export function useBuddyGreetingsReset() {
   const api = useBuddyApi();
   return useCallback(() => { if (api) { resetBuddyContext(api.store); api.greetings.reset(); } }, [api]);
 }
-// First use only: offered once while no on/off choice is stored. Guide me turns Buddy on and opens
-// the existing three-step tour (the actor opens help when it mounts with a tour step set).
+// First use only: offered once while no on/off choice is stored. Both answers keep Buddy on. Guide me also
+// opens the existing three-step tour (the actor opens help when it mounts with a tour step set).
 export function useBuddyIntro() {
   const api = useBuddyApi();
   const value = useSyncExternalStore(api?.preference.subscribe ?? noopSubscribe, api?.preference.get ?? absentPreference, absentPreference);
   // Map help and the tour bubble, the Buddy sheets known outside the actor.
   const sheetOpen = useSyncExternalStore(api?.store.subscribe ?? noopSubscribe, () => !!api && (!!api.store.getMapHelp() || api.store.getTour() !== null), () => false);
+  // A pop-up, the keyboard or the startup loader is over the current page.
+  const covered = useSyncExternalStore(api?.store.subscribe ?? noopSubscribe, () => !!api?.store.covered(), () => false);
   return {
-    sheetOpen,
+    sheetOpen, covered,
     visible: !!api && value.loaded && !value.chosen,
     guide: (tour = true) => { if (!api) return; api.store.setTour(tour ? 0 : null); void api.preference.setEnabled(true); },
-    skip: () => { void api?.preference.setEnabled(false); },
+    skip: () => { if (!api) return; api.store.setTour(null); void api.preference.setEnabled(true); },
   };
 }
 // Registration never subscribes to animation state. Latest callbacks are committed before publication.

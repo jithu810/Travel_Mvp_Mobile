@@ -1,3 +1,9 @@
+## Buddy on from the start, notification question after sign-in - 2027-01-02
+
+Local on feature/buddy-on-and-notification-prompt from origin/develop (owner request, P116 and P117). On a new install Buddy is on. "Explore myself" skips the guide and keeps him; a phone with a stored off stays off, and a failed read keeps him off. He waits behind the Meet Buddy card, so his first greeting is not spent unseen. "Never miss a buddy request" now shows on whichever page opens after sign-in, once it has settled and no pop-up, keyboard or pending action is in the way; still once per account. It never shows over sign-in or Travel Mode. On Home it still comes after Meet Buddy. The Oppo icon number pop-up follows the same rule. No layout, backend, data or dependency change.
+
+Checks: full suite (1,590 tests) had one failure, a test that expected Buddy off on a new install; after correcting it the affected files pass. Typecheck and lint pass. Not checked on a phone. No independent review.
+
 ## Swipe starts the trip directly - 2027-01-01
 
 Local on feature/swipe-starts-trip from origin/develop (owner request, P111). Swiping on a journey, Start Journey and Use all stops now open Travel Mode and start the timer and GPS, without a second Begin Trip tap. Android still asks for location the first time. If location is refused nothing starts; allowing it later on that screen starts the trip. A saved trip is still offered first, and a resumed trip stays paused. The request is kept in memory only (src/lib/journey/trip-start-intent.ts), so an outside link cannot start a trip, and it is dropped when Travel Mode closes. Begin Trip stays for the other cases. The texts now say that starting uses your location. No layout, backend, data or dependency change.

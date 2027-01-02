@@ -91,7 +91,7 @@ const press = (view, label) => { const node = nodes(view.tree).find(n => n.type 
 function boot(phone) {
   const { react, mount } = runtime();
   const auth = { loading: false, error: null, session: null };
-  const buddy = { loaded: true, visible: false };
+  const buddy = { loaded: true, visible: false, covered: false }, place = { path: '/', pending: null };
   const listeners = {}, appState = new Set(), routes = [], unreadRefreshes = [];
   const step = async name => { phone.log.push(name); if (phone.fail[name]) await phone.fail[name](); };
   const sub = name => fn => { listeners[name] = fn; return { remove: () => { if (listeners[name] === fn) delete listeners[name]; } }; };
@@ -166,16 +166,16 @@ function boot(phone) {
   });
   const common = { react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'react-native': reactNative, '@/hooks/use-push': hooks, '@/lib/notifications/model': model, '@/lib/notifications/push': push };
   const prompt = load('src/components/notifications/push-prompt.tsx', {
-    ...common, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/components/buddy/buddy-intro': { introStyles: {} },
+    ...common, 'expo-router': { usePathname: () => place.path }, '@/hooks/action-intent': { useActionIntent: () => ({ pending: place.pending }) }, 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, '@/components/buddy/buddy-intro': { introStyles: {} },
     '@/components/buddy/buddy-sprite': { BuddySprite: 'BuddySprite' }, '@/hooks/session-context': session,
-    '@/hooks/use-journey-buddy': { useBuddyIntro: () => ({ visible: buddy.visible }), useBuddyPreference: () => ({ loaded: buddy.loaded }) },
+    '@/hooks/use-journey-buddy': { useBuddyIntro: () => ({ visible: buddy.visible, covered: buddy.covered }), useBuddyPreference: () => ({ loaded: buddy.loaded }) },
   });
   const cards = load('src/components/notifications/push-cards.tsx', {
     ...common, '@expo/vector-icons/Feather': { __esModule: true, default: 'Feather' },
     '@/theme/dark-pilot': { darkPilotStyles: value => value }, '@/theme/mobile-theme': { theme: {}, primaryControl: {} },
   });
   const app = {
-    phone, push, model, hooks, routes, listeners, unreadRefreshes, marks, allRead, auth, buddy, mount, react,
+    phone, push, model, hooks, routes, listeners, unreadRefreshes, marks, allRead, auth, buddy, place, mount, react,
     runtime: null,
     async start(userId = null) {
       phone.account = userId ?? phone.account;
@@ -190,6 +190,12 @@ function boot(phone) {
     signOutAccount: () => queries.signOutAccount(),
     async resume() { appState.forEach(fn => fn('active')); await settle(); },
     async home(patch = {}) { const view = mount(prompt.PushPrompt, { homeReady: true, busy: false, ...patch }); await settle(); return view; },
+    // The copy beside the screens. nodes() cannot run its hooks, so the inner prompt is mounted with the props it gets.
+    offHome() {
+      const outer = mount(prompt.PushPromptOffHome), inner = mount(prompt.PushPrompt, outer.tree.props);
+      const sync = async () => { outer.update(); inner.update(outer.tree.props); await settle(); };
+      return { inner, sync, async go(path) { place.path = path; await sync(); }, unmount() { outer.unmount(); inner.unmount(); } };
+    },
     async card(userId) { const view = mount(cards.PushCard, { userId }); await settle(); return view; },
     async reminder(userId) { const view = mount(cards.PushReminder, { userId }); await settle(); return view; },
   };
@@ -265,6 +271,38 @@ test('ask screen: not above an intro or sheet, not off Home, not signed out, not
     assert.equal(open(await (await boot(other).start('a')).home()), false, JSON.stringify(patch));
   }
   assert.equal(open(await (await boot(makePhone({ granted: false })).start()).home()), false, 'signed out');
+});
+
+test('ask screen off Home: after sign-in on the page that opens, once it has settled; never over sign-in, a trip or Home', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const phone = makePhone({ granted: false }), app = await boot(phone).start('a'), view = app.offHome();
+    const wait = async ms => { mock.timers.tick(ms); await view.sync(); };
+    const asked = () => [...phone.store.keys()].some(key => key.startsWith('push:ask:'));
+    app.buddy.visible = true; // Meet Buddy waits on Home and does not hold back other pages.
+    for (const path of ['/', '/index', '/discover', '/auth', '/travel/j1']) { await view.go(path); await wait(2000); assert.equal(open(view.inner), false, path); }
+    assert.equal(asked(), false, 'nothing is used up there');
+    await view.go('/account'); await wait(799); assert.equal(open(view.inner), false, 'not while the page changes');
+    await wait(1); assert.ok(open(view.inner));
+    assert.equal(texts(view.inner)[0], 'Never miss a buddy request');
+    press(view.inner, 'Not now'); assert.equal(open(view.inner), false);
+    await view.go('/search'); await wait(2000); assert.equal(open(view.inner), false, 'once per account');
+    app.buddy.visible = false; assert.equal(open(await app.home()), false, 'and not again on Home');
+    view.unmount();
+  } finally { mock.timers.reset(); }
+});
+
+test('ask screen off Home: waits for an open sheet and for the action that led to sign-in', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const phone = makePhone({ granted: false }), app = await boot(phone).start('a'), view = app.offHome();
+    app.place.pending = { token: 1 };
+    await view.go('/journey/j1'); mock.timers.tick(2000); await view.sync(); assert.equal(open(view.inner), false, 'the action comes first');
+    app.place.pending = null; app.buddy.covered = true; await view.sync(); assert.equal(open(view.inner), false, 'then its sheet');
+    assert.equal(phone.store.has('push:ask:a'), false);
+    app.buddy.covered = false; await view.sync(); assert.ok(open(view.inner));
+    view.unmount();
+  } finally { mock.timers.reset(); }
 });
 
 test('icon number: right after allowing on an Oppo phone, once per phone, and Turn on opens the phone settings', async () => {

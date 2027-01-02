@@ -140,6 +140,7 @@ export function createBuddyStore() {
       if (value) { if (blockers.get(token) !== path) { if (path === snapshot.path) celebration = null; blockers.set(token, path); publish(); } }
       else if (blockers.delete(token)) publish();
     },
+    covered: () => [...blockers.values()].includes(snapshot.path),
     current() {
       const path = snapshot.path;
       const entries = [...screens.values()].filter(e => e.path === path);

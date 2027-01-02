@@ -1,3 +1,7 @@
+## Buddy on from the start, notification question after sign-in - 2027-01-02
+
+Local on feature/buddy-on-and-notification-prompt (P116, P117). Next: phone check on a fresh install (Meet Buddy, Explore myself, sign-in from Home and from Account), then a new build for the closed test.
+
 ## Phone push in the app - 2026-12-31
 
 Local on feature/push-notifications (P85). Next: Firebase file as an EAS file variable, a new development build, then a phone check of the permission box, delivery, taps and sign-out.

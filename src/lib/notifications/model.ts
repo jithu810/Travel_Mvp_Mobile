@@ -10,6 +10,9 @@ export const isOff = (state: PushState) => state.available && state.loaded && !s
 export const canAsk = (state: PushState, view: { userId: string | null; homeReady: boolean; introPending: boolean }) =>
   isOff(state) && state.canAskAgain && !!view.userId && view.homeReady && !view.introPending;
 
+/** Pages other than Home that may show these pop-ups. Home has its own; never over sign-in or a running trip. */
+export const asksOffHome = (path: string) => !['/', '/index', '/discover', '/auth'].includes(path) && !path.startsWith('/travel/');
+
 /** The icon number tip: after notifications are allowed, only on phones where that number starts switched off. */
 export const canTipIconNumber = (state: PushState, startsOff: boolean, view: { userId: string | null; homeReady: boolean; introPending: boolean }) =>
   startsOff && state.available && state.loaded && state.granted && !!view.userId && view.homeReady && !view.introPending;
